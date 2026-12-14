@@ -72,8 +72,9 @@ public class AiAssistant {
 	 */
 	public Answer ask(String kind, String promptVersion, String instructions, String content, String outputSchema,
 			int maxOutputTokens, String user, Long tenderId) {
+		// The model thinks before answering: a memoir or a form read with its DCE can take minutes.
 		return ask(kind, promptVersion, instructions, content, outputSchema, maxOutputTokens, user, tenderId,
-				Duration.ofMinutes(2));
+				properties.requestTimeout());
 	}
 
 	/** @param timeout how long to wait for a long answer, at most the analysis timeout */

@@ -1275,10 +1275,6 @@ td.number {
   min-width: 14rem;
 }
 
-.filter-bar {
-  padding: 1rem 1.25rem;
-}
-
 .filter-fields {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
@@ -1304,28 +1300,343 @@ td.number {
 
 /* Two filters per line on a phone: every filter stays, half the scrolling. */
 @media (max-width: 520px) {
-  .filter-bar {
-    padding: 0.9rem;
-  }
-
   .filter-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.6rem;
   }
 }
 
-.filter-actions {
+/* Filters of a list: chips on the page, every filter in a side panel. */
+.filter-chips {
   display: flex;
   flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.filter-chip {
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem 1rem;
-  margin-top: 0.9rem;
-  padding-top: 0.9rem;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 0.85rem;
+  box-shadow: none;
+}
+
+.filter-chip .count {
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.filter-chip.active {
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+}
+
+.filter-chip.active button {
+  min-height: 2rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.85rem;
+  box-shadow: none;
+}
+
+.filter-chip-open {
+  max-width: 28rem;
+  padding: 0.2rem 0.3rem 0.2rem 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+
+.filter-chip-remove {
+  padding: 0.2rem 0.7rem 0.2rem 0.3rem;
+  font-size: 1rem;
+}
+
+.filter-chip.active button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.filter-drawer {
+  width: min(26rem, 100vw);
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-lg);
+}
+
+.filter-drawer[open] {
+  animation: drawer-in 0.18s ease-out;
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-drawer[open] {
+    animation: none;
+  }
+}
+
+.filter-drawer::backdrop,
+.map-dialog::backdrop {
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.filter-drawer form {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.filter-drawer-head,
+.map-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.filter-drawer-head h2,
+.map-dialog-head h2 {
+  margin: 0 auto 0 0;
+  font-size: 1.05rem;
+}
+
+.filter-drawer-head .secondary,
+.map-dialog-head .secondary {
+  min-height: 2rem;
+  padding: 0 0.6rem;
+  font-size: 1.2rem;
+}
+
+.filter-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.drawer-section {
+  border-bottom: 1px solid var(--border);
+}
+
+.drawer-section > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.drawer-section > summary:hover {
+  background: var(--row-hover);
+}
+
+.drawer-section .fold-count {
+  color: var(--primary);
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+
+.drawer-section > .fold-body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0 1rem 1rem;
+}
+
+.drawer-section label,
+.department-picker-label {
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.filter-drawer-body > .hint {
+  margin: 0.75rem 1rem;
+}
+
+.filter-drawer-foot {
+  padding: 0.75rem 1rem;
   border-top: 1px solid var(--border);
 }
 
-.filter-actions .hint {
-  margin: 0 0 0 auto;
+.filter-drawer-foot .primary {
+  width: 100%;
+}
+
+.department-picker {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.department-picker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.department-picker-row > span {
+  flex: 1 1 100%;
+  font-size: 0.9rem;
+}
+
+/* The map of France to pick departments or regions. */
+.map-dialog {
+  width: min(56rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-lg);
+}
+
+.map-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.map-dialog-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+  gap: 1rem;
+  padding: 1rem;
+  overflow-y: auto;
+}
+
+@media (max-width: 720px) {
+  .map-dialog-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.map-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.map-modes .radio {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.france-map {
+  display: block;
+  width: 100%;
+  max-height: 60dvh;
+}
+
+.france-map .department {
+  fill: var(--surface-3);
+  stroke: var(--surface);
+  stroke-width: 0.8;
+  cursor: pointer;
+  transition: fill var(--transition);
+}
+
+.france-map .department:hover,
+.france-map .department.hovered {
+  fill: var(--primary-border);
+}
+
+.france-map .department.selected {
+  fill: var(--primary);
+}
+
+.france-map .department.selected:hover,
+.france-map .department.selected.hovered {
+  fill: var(--primary-hover);
+}
+
+.france-map .department:focus {
+  outline: none;
+}
+
+.france-map .department:focus-visible {
+  stroke: var(--foreground);
+  stroke-width: 1.6;
+}
+
+.map-selection {
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  font-size: 0.88rem;
+  align-self: start;
+}
+
+.map-selection h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.map-selection-group + .map-selection-group {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+
+.map-selection-region {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.map-selection ul {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-selection li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.map-dialog-foot {
+  justify-content: flex-end;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.map-dialog-foot .secondary {
+  margin-right: auto;
 }
 
 .list-toolbar {
@@ -2798,9 +3109,9 @@ th.number {
   background: var(--surface);
 }
 
+/* A price computed from the detail reads as any other price; its tooltip says where it comes from. */
 .estimate-grid td input.computed {
-  font-style: italic;
-  color: var(--muted);
+  color: var(--foreground);
 }
 
 .estimate-grid td.missing {
@@ -2946,16 +3257,6 @@ th.number {
   margin: 0.6rem 0.4rem 0.3rem;
   padding: 0;
   border-top: 1px solid var(--border);
-}
-
-/* Filters folded under « Filtres »: the count of active filters shows while closed. */
-.filter-bar.fold > summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
-.filter-bar.fold > .fold-body {
-  margin-top: 0.9rem;
 }
 
 /* Settings: one folded card per setting, its title as large as a heading. */
@@ -6359,7 +6660,7 @@ a.key-link:hover {
 /* The costing sheet: a wide grid scrolled sideways, its summary on the right as in a costing software. */
 .estimate-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 21rem;
+  grid-template-columns: minmax(0, 1fr) 25rem;
   align-items: start;
   gap: 1rem;
 }
@@ -6513,45 +6814,163 @@ a.key-link:hover {
   font-weight: 650;
 }
 
-.estimate-summary-table td.margin {
-  background: color-mix(in srgb, var(--success-soft) 80%, transparent);
-  color: var(--success);
-  font-weight: 650;
+/* The colours of the families, those of the ring, filling their cells as in a costing sheet. */
+.estimate-summary {
+  --est-supply: #a8c6ec;
+  --est-labor: #c2c4c8;
+  --est-supply-margin: #c6dd72;
+  --est-labor-margin: #93c01f;
+  --est-site: #f2c78f;
+  --est-fill-text: #1f2937;
 }
 
-.estimate-summary-table tr.total th,
-.estimate-summary-table tr.total td {
-  border-bottom: 0;
-  font-weight: 700;
+:root[data-theme="dark"] .estimate-summary {
+  --est-supply: #4f6f9c;
+  --est-labor: #5b6270;
+  --est-supply-margin: #7f9a2c;
+  --est-labor-margin: #5f8a10;
+  --est-site: #9c6a2c;
+  --est-fill-text: #f3f4f6;
 }
 
-.estimate-summary-facts {
-  display: grid;
-  gap: 0.25rem;
-  margin: 0;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .estimate-summary {
+    --est-supply: #4f6f9c;
+    --est-labor: #5b6270;
+    --est-supply-margin: #7f9a2c;
+    --est-labor-margin: #5f8a10;
+  --est-site: #9c6a2c;
+    --est-fill-text: #f3f4f6;
+  }
 }
 
-.estimate-summary-facts > div {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.3rem 0.6rem;
-  border-left: 3px solid var(--primary);
+.legend-swatch {
+  width: 0.8rem;
+  height: 0.8rem;
+  flex: none;
+  border-radius: 2px;
+}
+
+.estimate-summary-table thead th {
   background: var(--surface-2);
-  font-size: 0.88rem;
 }
 
-.estimate-summary-facts dt {
+.estimate-summary-table td[class^="fill-"] {
+  color: var(--est-fill-text);
   font-weight: 600;
 }
 
-.estimate-summary-facts dd {
+.estimate-summary-table td.fill-supply { background: var(--est-supply); }
+.estimate-summary-table td.fill-labor { background: var(--est-labor); }
+.estimate-summary-table td.fill-supply-margin { background: var(--est-supply-margin); }
+.estimate-summary-table td.fill-labor-margin { background: var(--est-labor-margin); }
+.estimate-summary-table td.fill-site { background: var(--est-site); }
+
+.estimate-summary-table tr.total th,
+.estimate-summary-table tr.total td {
+  background: var(--surface-2);
+  font-weight: 700;
+}
+
+.estimate-summary-table tr.undetailed th,
+.estimate-summary-table tr.undetailed td {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* The ratios of the sheet, each with its (i). */
+.estimate-indicators {
+  display: grid;
+  margin: 0;
+  font-size: 0.84rem;
+}
+
+.estimate-indicators > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.4rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.estimate-indicators dt {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.estimate-indicators dd {
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
 
-.estimate-summary-facts > .strong {
-  font-size: 0.98rem;
+.indicator-help {
+  display: inline-flex;
+  color: var(--accent);
+  cursor: help;
+}
+
+/* The total of the quote: a heading, then each figure in a filled cell. */
+.estimate-total {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.estimate-total h3 {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-size: 0.85rem;
   font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.estimate-total dl {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0.5rem;
+}
+
+.estimate-total dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.86rem;
+}
+
+.estimate-total dt {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+}
+
+.estimate-total dt .icon {
+  color: var(--muted);
+}
+
+.estimate-total dd {
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.estimate-total dl > .strong {
+  font-size: 1rem;
+}
+
+.estimate-total dl > .strong dd {
+  font-weight: 750;
 }
 
 /* The margin revision: a dialog in the colours of the sheet. */
@@ -6598,11 +7017,25 @@ a.key-link:hover {
   color: var(--muted);
 }
 
+/* The choices of a part side by side, as in the costing sheet. */
+.margin-dialog .radio-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
 .margin-dialog .radio {
   display: inline-flex;
+  flex-direction: row;
   align-items: center;
-  gap: 0.3rem;
-  margin-right: 1.25rem;
+  gap: 0.4rem;
+  margin: 0;
+  font-weight: 500;
+}
+
+.margin-dialog .radio input {
+  margin: 0;
 }
 
 .margin-dialog .margin-input input {
@@ -6665,16 +7098,6 @@ a.key-link:hover {
   border-top-left-radius: 4px;
 }
 
-/* The scroll bar repeated above the costing sheet. */
-.estimate-scroll-top {
-  overflow-x: auto;
-  overflow-y: hidden;
-  margin-bottom: 0.25rem;
-}
-
-.estimate-scroll-top > div {
-  height: 1px;
-}
 
 /* The open tab flows into its card, as in a browser: no line between them, curved feet on each side. */
 .substeps-bar {
@@ -6811,6 +7234,11 @@ a.key-link:hover {
   font-weight: 600;
 }
 
+/* Side by side, the two cards start on the same line (no gap of stacked parts). */
+.decision-columns .read-part + .read-part {
+  margin-top: 0;
+}
+
 .decision-columns .read-part {
   padding: 0.6rem 0.8rem;
   border: 1px solid var(--tone-border, var(--border));
@@ -6847,8 +7275,746 @@ a.key-link:hover {
   padding-left: 0.3rem;
 }
 
+/* The action to take stands out; its reason, under it, stays light. */
+.decision .decision-checks li {
+  font-weight: 600;
+}
+
 .decision-check-why {
   display: block;
   color: var(--muted);
   font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.decision > .decision-limits > summary {
+  font-weight: 600;
+}
+
+.decision-limits li {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+/* Side menu in dark blue, the colour of the tender bands, in both themes. */
+.app-sidebar {
+  background: var(--banner);
+  border-right-color: transparent;
+  color: #ffffff;
+}
+
+.app-sidebar .app-title,
+.app-sidebar .icon-button,
+.app-sidebar .app-user-name strong {
+  color: #ffffff;
+}
+
+.app-sidebar .icon-button:hover:not(:disabled),
+.app-nav a:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.app-nav a {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.app-nav a.active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.app-nav a.active .icon {
+  color: #ffffff;
+}
+
+.app-nav-group,
+.app-sidebar .app-user-name .muted {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.app-nav-group:empty,
+.app-sidebar .app-user {
+  border-top-color: rgba(255, 255, 255, 0.18);
+}
+
+.app-sidebar .avatar {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+/* The company logo at the head of the menu, on a white tile so it reads on the dark blue. */
+.app-logo {
+  display: block;
+  max-width: 100%;
+  height: 2.4rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  object-fit: contain;
+}
+
+/*
+ * A card under tabs is framed in its own colour: no grey line beside its band,
+ * the band flush with the tab above, and a square corner under the first tab,
+ * open or not.
+ */
+.substeps-panel > .read-block:first-child {
+  border-color: var(--read-fill, var(--border));
+  border-top-left-radius: 0;
+}
+
+/* Sections of several pages (Paramètres, Supervision): their own menu on the left, the page on the right. */
+.page-with-nav {
+  display: grid;
+  grid-template-columns: 14.5rem minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+.page-nav {
+  position: sticky;
+  top: 1rem;
+}
+
+.page-nav h1 {
+  margin: 0 0 1rem;
+}
+
+.page-nav nav {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.page-nav-group {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.page-nav-title {
+  padding: 0 0.65rem 0.25rem;
+  color: var(--subtle);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.page-nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--radius);
+  color: var(--foreground);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background var(--transition), color var(--transition);
+}
+
+.page-nav a .icon {
+  color: var(--muted);
+}
+
+.page-nav a:hover {
+  background: var(--surface-2);
+}
+
+.page-nav a[aria-current="page"] {
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.page-nav a[aria-current="page"] .icon {
+  color: var(--accent);
+}
+
+.page-nav-badge {
+  margin-left: auto;
+  padding: 0 0.45rem;
+  border: 1px solid var(--warning-border);
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.page-nav-content {
+  min-width: 0;
+  max-width: 64rem;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin: 0.35rem 0 1.25rem;
+}
+
+.page-head h2 {
+  margin: 0 0 0.2rem;
+  font-size: 1.3rem;
+}
+
+.page-head p {
+  margin: 0;
+}
+
+/* A block of settings: its head, its fields, its actions at the bottom on a grey band. */
+.settings-card {
+  padding: 0;
+  overflow: visible;
+}
+
+.settings-card-head {
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-card-head h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.settings-card-head p {
+  margin: 0.15rem 0 0;
+  font-size: 0.86rem;
+}
+
+.settings-card-body {
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+}
+
+.settings-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.settings-card-foot .error {
+  margin: 0 auto 0 0;
+}
+
+.settings-saved {
+  margin-right: auto;
+  color: var(--success);
+  font-weight: 500;
+}
+
+.settings-saved::before {
+  content: "✓ ";
+}
+
+.settings-rows {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 0.7rem 1rem;
+  margin: 0;
+}
+
+.settings-rows dt {
+  font-weight: 600;
+}
+
+.settings-rows dd {
+  margin: 0;
+}
+
+.settings-rows .hint {
+  display: block;
+  margin: 0;
+}
+
+.settings-fields {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 26rem;
+}
+
+.settings-fields label {
+  gap: 0.3rem;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+
+.settings-table {
+  width: 100%;
+}
+
+.settings-table td {
+  vertical-align: top;
+}
+
+.choice-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+
+.choice-tile {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.choice-tile:hover {
+  background: var(--surface-2);
+}
+
+.choice-tile:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.choice-tile:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+.choice-tile input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.choice-tile .icon {
+  color: var(--muted);
+}
+
+.choice-tile:has(input:checked) .icon {
+  color: var(--accent);
+}
+
+.choice-tile > span {
+  display: grid;
+  font-size: 0.86rem;
+}
+
+.switch-row {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+}
+
+.switch-row input {
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: 0;
+  accent-color: var(--primary);
+}
+
+@media (max-width: 900px) {
+  .page-with-nav {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .page-nav {
+    position: static;
+  }
+
+  .page-nav nav {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+  }
+
+  .page-nav-group {
+    display: flex;
+    gap: 0.25rem;
+  }
+
+  .page-nav-title {
+    display: none;
+  }
+
+  .page-nav a {
+    white-space: nowrap;
+  }
+
+  .settings-rows {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+
+  .settings-rows dd {
+    margin-bottom: 0.6rem;
+  }
+}
+
+/* What the costing sheet is doing, kept in view at the bottom of the screen. */
+.estimate-status {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  max-width: min(36rem, calc(100vw - 3rem));
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.9rem;
+}
+
+.estimate-status.error {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.estimate-status .link-button {
+  flex: none;
+  color: inherit;
+}
+
+.estimate-summary-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+/* Site costs and fixed charges: two tables typed into, their figures under each. */
+.extra-costs-dialog {
+  width: min(56rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+}
+
+.extra-costs-part {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 1rem;
+}
+
+.extra-costs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.extra-costs-head h3 {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.extra-costs-part .hint {
+  margin: 0;
+}
+
+.extra-costs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.extra-costs-table th {
+  padding: 0.45rem 0.5rem;
+  background: var(--primary-soft);
+  color: var(--accent);
+  font-weight: 650;
+  text-align: left;
+}
+
+.extra-costs-table th.number,
+.extra-costs-table td.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.extra-costs-table td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.extra-costs-table tr.company td {
+  background: var(--surface-2);
+}
+
+.extra-costs-table input,
+.extra-costs-table select {
+  width: 100%;
+  min-height: 2rem;
+  padding-top: 0.2rem;
+  padding-bottom: 0.2rem;
+}
+
+.extra-costs-table td:nth-child(2) {
+  width: 7rem;
+}
+
+.extra-costs-table td:nth-child(4) {
+  width: 9.5rem;
+}
+
+.extra-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.extra-value input {
+  width: 6.5rem;
+  text-align: right;
+}
+
+.badge.extra-local {
+  margin: 0;
+  background: var(--info-soft);
+  border-color: var(--info-border);
+  color: var(--info);
+}
+
+.badge.extra-company {
+  margin: 0;
+  background: var(--warning-soft);
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+
+.extra-costs-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem 0.6rem;
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.86rem;
+}
+
+.extra-costs-totals span {
+  color: var(--subtle);
+}
+
+/*
+ * The costing sheet scrolls in its own frame, as high as the screen under the top bar:
+ * the column headings stay on top and the side scroll bar at the bottom, always in view.
+ */
+.estimate-scroll {
+  overflow: auto;
+  max-height: calc(100dvh - var(--topbar-height) - 2rem);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.estimate-scroll .estimate-grid thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+/* The summary keeps in view beside the sheet, and scrolls itself when taller than the screen. */
+.estimate-summary {
+  top: calc(var(--topbar-height) + 1rem);
+  max-height: calc(100dvh - var(--topbar-height) - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Large amounts stay in their cell: whole euros in the table, figures wrapped under their label when needed. */
+.estimate-summary-table {
+  font-size: 0.78rem;
+}
+
+.estimate-summary-table th,
+.estimate-summary-table td {
+  padding-right: 0.3rem;
+  padding-left: 0.3rem;
+}
+
+.estimate-indicators > div {
+  flex-wrap: wrap;
+}
+
+.estimate-indicators dt {
+  flex: none;
+}
+
+.estimate-indicators dd {
+  margin-left: auto;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.estimate-total dl > div {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.estimate-total dd {
+  overflow-wrap: anywhere;
+}
+
+/* Each part of the summary keeps to its width, whatever the amounts. */
+.estimate-summary {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.estimate-summary-table {
+  table-layout: fixed;
+  font-size: 0.74rem;
+}
+
+.estimate-summary-table th:first-child { width: 20%; }
+.estimate-summary-table th:nth-child(2),
+.estimate-summary-table th:nth-child(3),
+.estimate-summary-table th:nth-child(4) { width: 22%; }
+.estimate-summary-table th:last-child { width: 14%; }
+
+.estimate-summary-table td:last-child {
+  white-space: nowrap;
+}
+
+.estimate-summary-table tbody th {
+  white-space: normal;
+  line-height: 1.15;
+}
+
+/* An amount is never cut: in the worst case it goes on two lines. */
+.estimate-summary-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * The costing sheet fits the screen, as a costing software: the head of the page on top,
+ * then the sheet and its summary fill the rest, each scrolled in its own frame. The page
+ * itself does not scroll: the headings, the side scroll bar and the summary stay in view,
+ * with the same space all around.
+ */
+.app-main:has(> .estimate-page),
+.app-main:has(.estimate-page) {
+  padding-bottom: 1rem;
+}
+
+@media (min-width: 1281px) {
+  .estimate-page {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - var(--topbar-height) - 2.75rem);
+  }
+
+  .estimate-page > * {
+    flex: none;
+  }
+
+  .estimate-page > .estimate-layout {
+    flex: 1 1 auto;
+    min-height: 22rem;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .estimate-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .estimate-main > * {
+    flex: none;
+  }
+
+  .estimate-main > .estimate-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .estimate-summary {
+    position: static;
+    height: 100%;
+    max-height: none;
+  }
+}
+
+@media (max-width: 1280px) {
+  .estimate-scroll {
+    max-height: 75dvh;
+  }
+
+  .estimate-summary {
+    position: static;
+    max-height: none;
+  }
+}
+
+.estimate-summary {
+  overflow-x: hidden;
+}
+
+/* Sticky headings need their own borders: with collapsed borders, the lines scrolled under show through. */
+.estimate-scroll .estimate-grid {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.estimate-scroll .estimate-grid th,
+.estimate-scroll .estimate-grid td {
+  border-width: 0 1px 1px 0;
+}
+
+.estimate-scroll .estimate-grid thead th {
+  border-top-width: 0;
+  background-clip: padding-box;
+  box-shadow: 0 1px 0 var(--border-strong);
+}
+
+.estimate-scroll .estimate-grid thead th.col-row {
+  background: #c5e4e8;
+}
+
+.estimate-total dt {
+  white-space: nowrap;
+}
+
+.estimate-total dd {
+  min-width: 0;
+}
+
+/* At a fixed height, the parts of the summary keep theirs and the panel scrolls: none is squeezed away. */
+.estimate-summary {
+  grid-auto-rows: max-content;
+  align-content: start;
+}
+
+/* One grid for every line of the total: the labels in one column, the grey cells all of the same width. */
+.estimate-total dl {
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0.3rem 0.6rem;
+}
+
+.estimate-total dl > div {
+  display: contents;
+}
+
+.estimate-total dl > .strong dt,
+.estimate-total dl > .strong dd {
+  font-size: 1rem;
 }

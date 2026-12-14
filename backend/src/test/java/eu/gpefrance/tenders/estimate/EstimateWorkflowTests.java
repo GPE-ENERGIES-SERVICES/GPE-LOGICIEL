@@ -170,6 +170,31 @@ class EstimateWorkflowTests {
 			.isLenientlyEqualTo("[{\"kind\": \"VALIDATED\"}, {\"kind\": \"NEW_VERSION\", \"detail\": \"Copie de la version 1\"}]");
 	}
 
+	@Autowired
+	private org.springframework.context.ApplicationEventPublisher events;
+
+	@Test
+	void theAnalysisOfTheDceStartsTheEstimateFromItsDpgfOnce() throws IOException {
+		Path stored = Path.of("target/test-storage/estimate-tests/dpgf.xlsx");
+		Files.createDirectories(stored.getParent());
+		Files.write(stored, TestSpreadsheets.xlsx());
+		jdbc.update("INSERT INTO dossier (tender_id, version, status, uploaded_at) VALUES (?, 1, 'DONE', now())",
+				tenderId);
+		jdbc.update("""
+				INSERT INTO document (dossier_id, file_name, storage_path, size_bytes, sha256, piece_type, state)
+				VALUES (1, 'DPGF.xlsx', 'estimate-tests/dpgf.xlsx', 1, 'x', 'DPGF', 'READ')""");
+		long analysisId = jdbc.queryForObject("""
+				INSERT INTO analysis (dossier_id, tender_id, status, model, prompt_version, input_fingerprint, created_at)
+				VALUES (1, ?, 'DONE', 'm', 'p', 'f', now()) RETURNING id""", Long.class, tenderId);
+
+		events.publishEvent(new eu.gpefrance.tenders.analysis.DceAnalysisDone(tenderId, analysisId));
+		events.publishEvent(new eu.gpefrance.tenders.analysis.DceAnalysisDone(tenderId, analysisId));
+
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM estimate WHERE tender_id = ?", Integer.class, tenderId))
+			.isEqualTo(1);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM estimate_item", Integer.class)).isEqualTo(6);
+	}
+
 	@Test
 	void importsTheLinesOfWorkOfAPriceSchedule() throws IOException {
 		Path stored = Path.of("target/test-storage/estimate-tests/dpgf.xlsx");

@@ -85,4 +85,19 @@ class UserServiceTests {
 				users.findById(marie.id()).orElseThrow().getPasswordHash())).isTrue();
 	}
 
+	@Test
+	void changesItsOwnPasswordOnlyWithTheCurrentOne() {
+		UserResponse marie = service
+			.create(new CreateUserRequest("marie@gpe.test", "Marie", "un-mot-de-passe-solide", Role.USER));
+
+		assertThatThrownBy(() -> service.changeOwnPassword(marie.id(), "pas-le-bon", "un-nouveau-mot-de-passe"))
+			.isInstanceOf(UserRuleException.class);
+		assertThat(passwordEncoder.matches("un-mot-de-passe-solide",
+				users.findById(marie.id()).orElseThrow().getPasswordHash())).isTrue();
+
+		service.changeOwnPassword(marie.id(), "un-mot-de-passe-solide", "un-nouveau-mot-de-passe");
+		assertThat(passwordEncoder.matches("un-nouveau-mot-de-passe",
+				users.findById(marie.id()).orElseThrow().getPasswordHash())).isTrue();
+	}
+
 }

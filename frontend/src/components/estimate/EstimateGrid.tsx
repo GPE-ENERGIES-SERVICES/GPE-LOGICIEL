@@ -228,26 +228,6 @@ const NEW_ITEM: ItemInput = {
  */
 export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestions, onChanged, onSuggestions }: Props) {
   const table = useRef<HTMLTableElement>(null);
-  // A second scroll bar above the grid, moved with the one below: the sheet is wider than the screen.
-  const topBar = useRef<HTMLDivElement>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  const [gridWidth, setGridWidth] = useState(0);
-
-  useEffect(() => {
-    const grid = table.current;
-    if (!grid) {
-      return;
-    }
-    const observer = new ResizeObserver(() => setGridWidth(grid.scrollWidth));
-    observer.observe(grid);
-    return () => observer.disconnect();
-  }, []);
-
-  const follow = (from: HTMLDivElement | null, to: HTMLDivElement | null) => {
-    if (from && to && to.scrollLeft !== from.scrollLeft) {
-      to.scrollLeft = from.scrollLeft;
-    }
-  };
   // Saves are sent one after the other: each answer holds the whole estimate.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -357,6 +337,10 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
       const changed = await change();
       return item.priceMode === "COMPOSED" ? changed : updateItem(item.id, { ...inputOf(item), priceMode: "COMPOSED" });
     });
+    // Hours without any rate of GPE: the line stays without price until its rate is typed.
+    if (field === "laborHours" && !component && !rates.some((rate) => rate.active && rate.type === "LABOR")) {
+      setError("Heures enregistrées, mais aucun taux horaire n'est saisi dans Paramètres du chiffrage : saisissez le Taux M.O. de la ligne pour la chiffrer.");
+    }
   };
 
   /** The new line is saved once it has a designation and the user leaves it. */
@@ -462,8 +446,17 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
     });
 
   const columnCount = COLUMNS.length + 2;
+  // The lines keep their own price; the site costs are spread over the prices sent, shown apart here.
+  const siteTotals: [string, number, boolean][] =
+    estimate.siteCostsHt > 0
+      ? [
+          ["Total HT hors frais", estimate.baseHt, false],
+          ["Frais chantier (répartis sur les prix)", estimate.siteCostsHt, false],
+        ]
+      : [];
   const totals: [string, number, boolean][] = [
-    ["Total HT", estimate.totalHt, true],
+    ...siteTotals,
+    [estimate.siteCostsHt > 0 ? "Total HT après frais" : "Total HT", estimate.totalHt, true],
     [`TVA ${formatRate(estimate.vatRate)}`, estimate.totalVat, false],
     ["Total TTC", estimate.totalTtc, true],
   ];
@@ -550,10 +543,8 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
           </span>
         ))}
       </p>
-      <div className="estimate-scroll-top" ref={topBar} onScroll={() => follow(topBar.current, scroller.current)} aria-hidden="true">
-        <div style={{ width: gridWidth }} />
-      </div>
-      <div className="estimate-scroll" ref={scroller} onScroll={() => follow(scroller.current, topBar.current)}>
+      {/* Scrolled in its own frame, filling the screen: the headings and the side scroll bar stay in view. */}
+      <div className="estimate-scroll">
       <table className="estimate-grid" ref={table}>
         <thead>
           <tr>
@@ -697,20 +688,30 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
           )}
         </tbody>
         <tfoot>
-          {totals.map(([label, value, strong], index) => (
+          {totals.map(([label, value, strong]) => (
             <tr key={String(label)} className={strong ? "total-strong" : undefined}>
               <td colSpan={COLUMNS.length - 1} className="col-total-label">
                 {label}
               </td>
               <td className="col-number">{formatMoney(value)}</td>
               <td className="col-number" />
-              <td className="col-actions muted">{index === 0 && saving > 0 ? "Enregistrement…" : ""}</td>
+              <td className="col-actions" />
             </tr>
           ))}
         </tfoot>
       </table>
       </div>
-      {error && <p className="banner error">{error}</p>}
+      {/* Fixed on the screen: on a sheet of a hundred lines, a message below it would not be seen. */}
+      {(error || saving > 0) && (
+        <div className={error ? "estimate-status error" : "estimate-status"} role={error ? "alert" : "status"}>
+          {error ?? "Enregistrement…"}
+          {error && (
+            <button type="button" className="link-button" onClick={() => setError(null)}>
+              Fermer
+            </button>
+          )}
+        </div>
+      )}
       {editable && (
         <p className="hint">
           Tapez directement dans les cases · Entrée = ligne suivante · Copier-coller depuis Excel : colonnes N°, Désignation,

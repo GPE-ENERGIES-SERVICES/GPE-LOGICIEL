@@ -226,6 +226,24 @@ public class EstimateController {
 	public record ImportRequest(@NotNull Long documentId) {
 	}
 
+	/** A site cost or a fixed charge: an amount in euros, or a rate of at most 100 %. */
+	public record ExtraLine(@jakarta.validation.constraints.Size(max = 30) String code,
+			@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(max = 200) String label,
+			@NotNull ExtraCost.Mode mode,
+			@NotNull @jakarta.validation.constraints.DecimalMin("0") @jakarta.validation.constraints.DecimalMax("99999999") java.math.BigDecimal amount) {
+	}
+
+	public record ExtraCosts(@NotNull @jakarta.validation.constraints.Size(max = 50) List<@Valid ExtraLine> siteCosts,
+			@NotNull @jakarta.validation.constraints.Size(max = 50) List<@Valid ExtraLine> fixedCharges) {
+	}
+
+	/** The site costs, spread over the prices, and the fixed charges of the estimate, replaced as a whole. */
+	@PutMapping("/api/estimates/{id}/extra-costs")
+	public EstimateResponse saveExtraCosts(@PathVariable Long id, @Valid @RequestBody ExtraCosts request,
+			@AuthenticationPrincipal AppUserPrincipal user) {
+		return service.saveExtraCosts(id, request.siteCosts(), request.fixedCharges(), user.displayName());
+	}
+
 	/** Lines pasted from a spreadsheet: changed when they have an id, added otherwise. */
 	@PostMapping("/api/estimates/{id}/items/batch")
 	public EstimateResponse saveItems(@PathVariable Long id, @Valid @RequestBody ItemBatch request,

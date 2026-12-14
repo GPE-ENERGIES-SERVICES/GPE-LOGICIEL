@@ -99,6 +99,7 @@ public class DpgfFillService {
 							+ " » de « " + document.getFileName() + " » : le DPGF n'est pas rempli.");
 				});
 			int written = 0;
+			java.util.Map<EstimateItem, BigDecimal> prices = estimate.saleUnitPrices();
 			for (EstimateItem item : estimate.getItems()) {
 				if (!documentId.equals(item.getSourceDocumentId()) || item.getSourceRow() == null) {
 					continue;
@@ -106,7 +107,7 @@ public class DpgfFillService {
 				Sheet sheet = workbook.getSheet(item.getSourceSheet());
 				Optional<FillColumns> sheetColumns = columns.getOrDefault(item.getSourceSheet(), Optional.empty());
 				Row row = sheet == null ? null : sheet.getRow(item.getSourceRow() - 1);
-				if (row != null && sheetColumns.isPresent() && write(row, sheetColumns.get(), item)) {
+				if (row != null && sheetColumns.isPresent() && write(row, sheetColumns.get(), item, prices.get(item))) {
 					written++;
 				}
 			}
@@ -194,9 +195,10 @@ public class DpgfFillService {
 	 * The quantity of the company in its column (in the quantity column when the
 	 * frame has none), the unit price, and the amount where no formula computes
 	 * it.
+	 * @param price the unit price sent: the price of the item with its share of the site costs
 	 * @return whether something was written
 	 */
-	static boolean write(Row row, FillColumns columns, EstimateItem item) {
+	static boolean write(Row row, FillColumns columns, EstimateItem item, BigDecimal price) {
 		// A line left without price is left as the frame gives it: no quantity of the company either.
 		if (item.getPriceMode() != PriceMode.TEXT && item.getUnitPrice() == null) {
 			return false;
@@ -218,7 +220,6 @@ public class DpgfFillService {
 			}
 			return written;
 		}
-		BigDecimal price = item.getUnitPrice();
 		if (price == null || isFormula(row, columns.unitPrice())) {
 			return written;
 		}

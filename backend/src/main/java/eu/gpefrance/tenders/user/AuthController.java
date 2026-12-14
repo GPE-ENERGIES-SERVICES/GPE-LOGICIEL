@@ -17,6 +17,7 @@ import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -26,6 +27,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -40,10 +43,13 @@ public class AuthController {
 
 	private final SessionAuthenticationStrategy sessionStrategy = new ChangeSessionIdAuthenticationStrategy();
 
+	private final UserService userService;
+
 	public AuthController(AuthenticationManager authenticationManager,
-			SecurityContextRepository securityContextRepository) {
+			SecurityContextRepository securityContextRepository, UserService userService) {
 		this.authenticationManager = authenticationManager;
 		this.securityContextRepository = securityContextRepository;
+		this.userService = userService;
 	}
 
 	/**
@@ -77,12 +83,24 @@ public class AuthController {
 		return CurrentUserResponse.from(principal);
 	}
 
+	/** The signed-in user changes his own password, giving the current one. */
+	@PutMapping("/password")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void changePassword(@AuthenticationPrincipal AppUserPrincipal principal,
+			@Valid @RequestBody ChangePasswordRequest request) {
+		userService.changeOwnPassword(principal.id(), request.currentPassword(), request.newPassword());
+	}
+
 	@ExceptionHandler(AuthenticationException.class)
 	public ResponseEntity<Void> loginFailed() {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 	}
 
 	public record LoginRequest(@NotBlank String email, @NotBlank String password) {
+	}
+
+	public record ChangePasswordRequest(@NotBlank String currentPassword,
+			@NotNull @Size(min = 12, max = 128, message = CreateUserRequest.PASSWORD_RULE) String newPassword) {
 	}
 
 	public record CurrentUserResponse(Long id, String email, String displayName, Role role) {

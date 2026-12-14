@@ -12,7 +12,14 @@ import {
 } from "@/lib/format";
 import { readingProgress } from "@/lib/progress";
 import { refreshData, useLoader } from "@/lib/useLoader";
-import { changeAiChoice, changePieceType, getDossiers, retryDossier, uploadDossier } from "@/services/documentApi";
+import {
+  changeAiChoice,
+  changePieceType,
+  deleteDossier,
+  getDossiers,
+  retryDossier,
+  uploadDossier,
+} from "@/services/documentApi";
 import { available, DEMO_DATA } from "@/services/http";
 import type { AiChoice, AiUse, DocumentInfo, Dossier, PieceType } from "@/types/document";
 
@@ -147,6 +154,7 @@ const NATURES: { title: string; types: PieceType[] }[] = [
 
 function DossierView({ dossier, onChanged }: { dossier: Dossier; onChanged: () => void }) {
   const [retrying, setRetrying] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const failed = dossier.documents.filter((document) => document.state === "FAILED").length;
   const notAnalysed = dossier.documents.filter(
     (document) => document.state === "FAILED" || document.state === "NOT_ANALYZED",
@@ -163,6 +171,23 @@ function DossierView({ dossier, onChanged }: { dossier: Dossier; onChanged: () =
     }
   };
 
+  const remove = async () => {
+    if (
+      !window.confirm(
+        `Supprimer la version ${dossier.version} du DCE, ses ${dossier.documents.length} fichiers et ses analyses ? Cette suppression est définitive. Les chiffrages déjà commencés sont gardés.`,
+      )
+    ) {
+      return;
+    }
+    setRemoveError(null);
+    try {
+      await deleteDossier(dossier.id);
+      onChanged();
+    } catch (err) {
+      setRemoveError(err instanceof Error ? err.message : "Suppression impossible.");
+    }
+  };
+
   const progress = readingProgress(dossier);
 
   return (
@@ -175,9 +200,15 @@ function DossierView({ dossier, onChanged }: { dossier: Dossier; onChanged: () =
           : `déposée le ${formatDateTime(dossier.uploadedAt)}${dossier.uploadedBy ? ` par ${dossier.uploadedBy}` : ""}`}
         <span className={dossier.status === "FAILED" ? "badge urgent" : "badge"}>
           {DOSSIER_STATUS_LABELS[dossier.status]}
-        </span>
+        </span>{" "}
+        {dossier.status !== "PROCESSING" && (
+          <button type="button" className="link-button danger" onClick={remove}>
+            Supprimer ce DCE
+          </button>
+        )}
       </p>
       {dossier.errorMessage && <p className="error">{dossier.errorMessage}</p>}
+      {removeError && <p className="error">{removeError}</p>}
       {notAnalysed > 0 && (
         <p className="hint">
           {notAnalysed} document{notAnalysed > 1 ? "s" : ""} non analysé{notAnalysed > 1 ? "s" : ""} : les

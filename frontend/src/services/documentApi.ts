@@ -29,6 +29,11 @@ export function uploadDossier(tenderId: number, files: FileList): Promise<Dossie
 }
 
 /** Reads again the documents whose reading failed. */
+/** Takes away a DCE deposited by mistake, with its documents and analyses. */
+export function deleteDossier(dossierId: number): Promise<void> {
+  return api(`/api/dossiers/${dossierId}`, { method: "DELETE" });
+}
+
 export function retryDossier(dossierId: number): Promise<void> {
   return api(`/api/dossiers/${dossierId}/retry`, { method: "POST" });
 }

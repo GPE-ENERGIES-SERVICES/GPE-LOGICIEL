@@ -6,7 +6,7 @@ import { useLoader } from "@/lib/useLoader";
 import { createUser, getUsers, updateUser } from "@/services/settingsApi";
 import type { Role, User } from "@/types/user";
 
-const ROLE_LABELS: Record<Role, string> = { USER: "Utilisateur", ADMIN: "Administrateur" };
+export const ROLE_LABELS: Record<Role, string> = { USER: "Utilisateur", ADMIN: "Administrateur" };
 
 function UserRow({ user, onSaved }: { user: User; onSaved: () => void }) {
   const [displayName, setDisplayName] = useState(user.displayName);

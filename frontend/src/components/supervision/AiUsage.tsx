@@ -399,7 +399,6 @@ export function AiUsagePanel({
   ];
   return (
     <section className="card" id="consommation-ia">
-      <h2>Consommation IA</h2>
       <div className="tabs" role="tablist" aria-label="Consommation IA">
         {tabs.map((tab) => (
           <button

@@ -13,13 +13,19 @@ const LEVELS = {
   LOW: { label: "Faible", className: "badge" },
 } as const;
 
-function ExampleBanner() {
+/** Before the analysis: the tabs are filled by the same run as the fiche IA. */
+function NotAnalysed() {
   return (
     <p className="banner info">
-      Aperçu avec des données d&apos;exemple. Cette étape sera remplie par la même analyse que la{" "}
-      <a href="#fiche">fiche IA</a> : un seul lancement lit le DCE et remplit la fiche, le RC / CCAP et le CCTP.
+      Pas encore d&apos;analyse. Lancez l&apos;analyse depuis la <a href="#fiche">fiche IA</a> : un seul lancement lit
+      le DCE et remplit la fiche, le RC / CCAP et le CCTP.
     </p>
   );
+}
+
+/** A tab with nothing read in the DCE. */
+function Empty() {
+  return <p className="muted">Rien de relevé dans le DCE pour cette partie.</p>;
 }
 
 function Source({ source }: { source: string | null }) {
@@ -27,10 +33,13 @@ function Source({ source }: { source: string | null }) {
 }
 
 function Points({ points }: { points: ReadPoint[] }) {
+  if (points.length === 0) {
+    return <Empty />;
+  }
   return (
     <dl className="read-points">
-      {points.map((point) => (
-        <div key={point.label}>
+      {points.map((point, index) => (
+        <div key={index}>
           <dt>
             {point.level && <span className={LEVELS[point.level].className}>{LEVELS[point.level].label}</span>}
             {point.label}
@@ -75,6 +84,9 @@ export function Block({
 }
 
 function Parts({ parts }: { parts: ReadPart[] }) {
+  if (parts.length === 0) {
+    return <Empty />;
+  }
   return parts.map((part) => (
     <div key={part.title} className="read-part">
       <h4>{part.title}</h4>
@@ -85,7 +97,7 @@ function Parts({ parts }: { parts: ReadPart[] }) {
 
 /** The RC (how to answer) then the CCAP (what the contract costs), read for the costing. */
 export function RcCcapSection({ tenderId }: { tenderId: number }) {
-  const { data, error } = useLoader(() => getRcCcapAnalysis(tenderId), `rc-ccap-${tenderId}`);
+  const { data, error } = useLoader(() => getRcCcapAnalysis(tenderId), String(tenderId));
   if (error) {
     return <p className="error">{error}</p>;
   }
@@ -94,7 +106,7 @@ export function RcCcapSection({ tenderId }: { tenderId: number }) {
   }
   return (
     <>
-      {data.example && <ExampleBanner />}
+      {!data.done && <NotAnalysed />}
       <SubSteps
         label="Parties de l'analyse RC / CCAP"
         steps={[
@@ -126,7 +138,7 @@ export function RcCcapSection({ tenderId }: { tenderId: number }) {
 
 /** The CCTP read for the costing: equipment, choices imposed, power, site, what to watch, then the choices of GPE. */
 export function CctpSection({ tenderId, choices }: { tenderId: number; choices?: React.ReactNode }) {
-  const { data, error } = useLoader(() => getCctpAnalysis(tenderId), `cctp-${tenderId}`);
+  const { data, error } = useLoader(() => getCctpAnalysis(tenderId), String(tenderId));
   if (error) {
     return <p className="error">{error}</p>;
   }
@@ -135,7 +147,7 @@ export function CctpSection({ tenderId, choices }: { tenderId: number; choices?:
   }
   return (
     <>
-      {data.example && <ExampleBanner />}
+      {!data.done && <NotAnalysed />}
 
       <SubSteps
         label="Parties de l'analyse du CCTP"
@@ -146,30 +158,34 @@ export function CctpSection({ tenderId, choices }: { tenderId: number; choices?:
             tone: "accent",
             content: (
               <Block icon="tag" tone="accent" title="Liste du matériel">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Désignation</th>
-                      <th>Exigence du CCTP</th>
-                      <th>Quantité</th>
-                      <th>Source</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.equipment.map((line) => (
-                      <tr key={line.designation}>
-                        <td>
-                          <strong>{line.designation}</strong>
-                        </td>
-                        <td>{line.requirement ?? <span className="muted">Libre</span>}</td>
-                        <td className="nowrap">{line.quantity ?? "—"}</td>
-                        <td>
-                          <Source source={line.source} />
-                        </td>
+                {data.equipment.length === 0 ? (
+                  <Empty />
+                ) : (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Désignation</th>
+                        <th>Exigence du CCTP</th>
+                        <th>Quantité</th>
+                        <th>Source</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {data.equipment.map((line, index) => (
+                        <tr key={index}>
+                          <td>
+                            <strong>{line.designation}</strong>
+                          </td>
+                          <td>{line.requirement ?? <span className="muted">Libre</span>}</td>
+                          <td className="nowrap">{line.quantity ?? "—"}</td>
+                          <td>
+                            <Source source={line.source} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
               </Block>
             ),
           },
@@ -189,30 +205,34 @@ export function CctpSection({ tenderId, choices }: { tenderId: number; choices?:
             tone: "success",
             content: (
               <Block icon="calculator" tone="success" title="Analyse de puissance">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Poste</th>
-                      <th>Puissance</th>
-                      <th>Remarque</th>
-                      <th>Source</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.power.map((line) => (
-                      <tr key={line.item}>
-                        <td>{line.item}</td>
-                        <td className="nowrap">
-                          <strong>{line.power}</strong>
-                        </td>
-                        <td>{line.note ?? ""}</td>
-                        <td>
-                          <Source source={line.source} />
-                        </td>
+                {data.power.length === 0 ? (
+                  <Empty />
+                ) : (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Poste</th>
+                        <th>Puissance</th>
+                        <th>Remarque</th>
+                        <th>Source</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {data.power.map((line, index) => (
+                        <tr key={index}>
+                          <td>{line.item}</td>
+                          <td className="nowrap">
+                            <strong>{line.power}</strong>
+                          </td>
+                          <td>{line.note ?? ""}</td>
+                          <td>
+                            <Source source={line.source} />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
                 {data.totalPower && (
                   <p className="read-total">
                     Total : <KeyValues text={data.totalPower} />

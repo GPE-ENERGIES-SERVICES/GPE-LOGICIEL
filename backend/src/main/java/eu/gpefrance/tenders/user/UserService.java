@@ -88,6 +88,20 @@ public class UserService {
 		return UserResponse.from(user);
 	}
 
+	/**
+	 * The password a user changes himself: the current one is asked again, so that an
+	 * open session left on a computer is not enough to take the account.
+	 */
+	@Transactional
+	public void changeOwnPassword(Long id, String currentPassword, String newPassword) {
+		AppUser user = users.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+		if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+			throw new UserRuleException("Le mot de passe actuel est incorrect");
+		}
+		user.changePassword(passwordEncoder.encode(newPassword));
+		log.info("Account {} changed its password", id);
+	}
+
 	private static boolean isBlank(String value) {
 		return value == null || value.isBlank();
 	}

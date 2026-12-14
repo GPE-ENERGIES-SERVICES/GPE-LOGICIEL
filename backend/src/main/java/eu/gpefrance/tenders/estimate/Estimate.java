@@ -25,6 +25,7 @@ import jakarta.persistence.MapKeyColumn;
 import jakarta.persistence.MapKeyEnumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
+import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
 /**
@@ -82,6 +83,17 @@ public class Estimate {
 
 	@Column(name = "incomplete_items", nullable = false)
 	private int incompleteItems;
+
+	@Column(name = "base_ht", nullable = false)
+	private BigDecimal baseHt = BigDecimal.ZERO;
+
+	@Column(name = "site_costs_ht", nullable = false)
+	private BigDecimal siteCostsHt = BigDecimal.ZERO;
+
+	@ElementCollection(fetch = FetchType.EAGER)
+	@CollectionTable(name = "estimate_extra_cost", joinColumns = @JoinColumn(name = "estimate_id"))
+	@OrderColumn(name = "position")
+	private List<ExtraCost> extraCosts = new ArrayList<>();
 
 	@Column(name = "created_by", updatable = false)
 	private String createdBy;
@@ -164,6 +176,7 @@ public class Estimate {
 	Estimate copy(int newVersion, String user, Instant now) {
 		Estimate copy = new Estimate(tenderId, lotNumber, newVersion, label, vatRate, coefficients, user, now);
 		items.forEach(item -> copy.add(item.copy()));
+		copy.extraCosts.addAll(extraCosts);
 		copy.recalculate();
 		return copy;
 	}
@@ -200,7 +213,7 @@ public class Estimate {
 	/** Computes again every figure of the items and the totals. */
 	void recalculate() {
 		EstimateCalculator.Result result = EstimateCalculator.compute(
-				items.stream().map(EstimateItem::line).toList(), coefficients, vatRate);
+				items.stream().map(EstimateItem::line).toList(), coefficients, vatRate, extraCosts(ExtraCost.Kind.SITE));
 		for (int i = 0; i < items.size(); i++) {
 			items.get(i).apply(result.lines().get(i));
 		}
@@ -210,6 +223,45 @@ public class Estimate {
 		totalTtc = result.totalTtc();
 		optionsHt = result.optionsHt();
 		incompleteItems = result.incompleteItems();
+		baseHt = result.baseHt();
+		siteCostsHt = result.siteCostsHt();
+	}
+
+	/** The site costs and the fixed charges of this estimate, replaced as a whole. */
+	void replaceExtraCosts(List<ExtraCost> costs) {
+		extraCosts.clear();
+		extraCosts.addAll(costs);
+	}
+
+	List<ExtraCost> extraCosts(ExtraCost.Kind kind) {
+		return extraCosts.stream().filter(cost -> cost.getKind() == kind).toList();
+	}
+
+	/**
+	 * The unit prices of the items as sent to the buyer, in their order: with
+	 * their share of the site costs (and the rounding, on one item), options
+	 * excepted.
+	 */
+	java.util.Map<EstimateItem, BigDecimal> saleUnitPrices() {
+		List<EstimateCalculator.Line> lines = items.stream().map(EstimateItem::line).toList();
+		List<EstimateCalculator.LineResult> results = lines.stream()
+			.map(line -> EstimateCalculator.line(line, coefficients))
+			.toList();
+		List<BigDecimal> prices = EstimateCalculator.salePrices(lines, results, baseHt, siteCostsHt);
+		java.util.Map<EstimateItem, BigDecimal> byItem = new java.util.IdentityHashMap<>();
+		for (int i = 0; i < items.size(); i++) {
+			byItem.put(items.get(i), prices.get(i));
+		}
+		return byItem;
+	}
+
+	/** Total of the items before the site costs. */
+	public BigDecimal getBaseHt() {
+		return baseHt;
+	}
+
+	public BigDecimal getSiteCostsHt() {
+		return siteCostsHt;
 	}
 
 	public Long getId() {

@@ -63,10 +63,77 @@ final class EstimateCalculator {
 	 * unknown
 	 */
 	record Result(List<LineResult> lines, BigDecimal totalCost, BigDecimal totalHt, BigDecimal totalVat,
-			BigDecimal totalTtc, BigDecimal optionsHt, int incompleteItems) {
+			BigDecimal totalTtc, BigDecimal optionsHt, int incompleteItems, BigDecimal baseHt,
+			BigDecimal siteCostsHt) {
 	}
 
 	static Result compute(List<Line> lines, Map<ComponentType, BigDecimal> coefficients, BigDecimal vatRate) {
+		return compute(lines, coefficients, vatRate, List.of());
+	}
+
+	/**
+	 * The share of the site costs on each euro of the items: site costs / total
+	 * of the items before them, 10 decimals; zero without site costs.
+	 */
+	static BigDecimal siteRate(BigDecimal siteCostsHt, BigDecimal baseHt) {
+		return siteCostsHt.signum() > 0 && baseHt.signum() > 0
+				? siteCostsHt.divide(baseHt, 10, RoundingMode.HALF_UP) : BigDecimal.ZERO;
+	}
+
+	/** An item that takes a share of the site costs: priced, with an amount, not an option. */
+	private static boolean spread(Line line, LineResult result) {
+		return !line.option() && line.mode() != PriceMode.TEXT && result.amount() != null;
+	}
+
+	/**
+	 * The unit prices sent to the buyer, item by item: each with its share of
+	 * the site costs, to the cent. The cents lost or gained by rounding prices
+	 * bought in large quantities go on the largest item of quantity 1, so that
+	 * the total is exactly the items plus the site costs, as typed.
+	 */
+	static List<BigDecimal> salePrices(List<Line> lines, List<LineResult> results, BigDecimal baseHt,
+			BigDecimal siteCostsHt) {
+		BigDecimal rate = siteRate(siteCostsHt, baseHt);
+		List<BigDecimal> prices = new java.util.ArrayList<>();
+		BigDecimal sold = BigDecimal.ZERO;
+		int largest = -1;
+		for (int i = 0; i < lines.size(); i++) {
+			Line line = lines.get(i);
+			LineResult result = results.get(i);
+			if (!spread(line, result) || rate.signum() == 0) {
+				prices.add(result.unitPrice());
+				continue;
+			}
+			BigDecimal price = salePrice(result.unitPrice(), rate);
+			prices.add(price);
+			sold = sold.add(cents(price.multiply(line.quantity())));
+			if (line.quantity().compareTo(BigDecimal.ONE) == 0
+					&& (largest < 0 || price.compareTo(prices.get(largest)) > 0)) {
+				largest = i;
+			}
+		}
+		BigDecimal rounding = baseHt.add(siteCostsHt).subtract(sold);
+		if (rate.signum() > 0 && largest >= 0 && rounding.signum() != 0
+				&& prices.get(largest).add(rounding).signum() > 0) {
+			prices.set(largest, prices.get(largest).add(rounding));
+		}
+		return prices;
+	}
+
+	/** The unit price sent to the buyer: the price of the item with its share of the site costs, to the cent. */
+	static BigDecimal salePrice(BigDecimal unitPrice, BigDecimal siteRate) {
+		return unitPrice == null || siteRate.signum() == 0 ? unitPrice
+				: cents(unitPrice.multiply(BigDecimal.ONE.add(siteRate)));
+	}
+
+	/**
+	 * With site costs, spread over the unit prices in proportion to each item
+	 * (options excluded): the total excluding tax is then the sum of the items
+	 * at the prices sent, unit price rounded to the cent x quantity, as the
+	 * buyer's schedule adds them up.
+	 */
+	static Result compute(List<Line> lines, Map<ComponentType, BigDecimal> coefficients, BigDecimal vatRate,
+			List<ExtraCost> siteCosts) {
 		BigDecimal totalHt = BigDecimal.ZERO;
 		BigDecimal optionsHt = BigDecimal.ZERO;
 		BigDecimal totalCost = BigDecimal.ZERO;
@@ -97,10 +164,23 @@ final class EstimateCalculator {
 				}
 			}
 		}
-		totalHt = cents(totalHt);
-		BigDecimal vat = cents(totalHt.multiply(vatRate));
-		return new Result(results, costKnown ? cents(totalCost) : null, totalHt, vat, totalHt.add(vat),
-				cents(optionsHt), incomplete);
+		BigDecimal baseHt = cents(totalHt);
+		BigDecimal siteCostsHt = cents(siteCosts.stream()
+			.map(cost -> cost.on(baseHt))
+			.reduce(BigDecimal.ZERO, BigDecimal::add));
+		List<BigDecimal> prices = salePrices(lines, results, baseHt, siteCostsHt);
+		BigDecimal sold = baseHt;
+		if (siteCostsHt.signum() > 0) {
+			sold = BigDecimal.ZERO;
+			for (int i = 0; i < lines.size(); i++) {
+				if (spread(lines.get(i), results.get(i))) {
+					sold = sold.add(cents(prices.get(i).multiply(lines.get(i).quantity())));
+				}
+			}
+		}
+		BigDecimal vat = cents(sold.multiply(vatRate));
+		return new Result(results, costKnown ? cents(totalCost) : null, sold, vat, sold.add(vat), cents(optionsHt),
+				incomplete, baseHt, siteCostsHt);
 	}
 
 	static LineResult line(Line line, Map<ComponentType, BigDecimal> coefficients) {
@@ -136,9 +216,15 @@ final class EstimateCalculator {
 	 * the item has no such cost or one of them is missing.
 	 */
 	record Split(BigDecimal supplyUnitCost, BigDecimal supplyCoefficient, BigDecimal supplyAmount,
-			BigDecimal laborHours, BigDecimal laborRate, BigDecimal laborCoefficient, BigDecimal laborAmount) {
+			BigDecimal laborHours, BigDecimal laborRate, BigDecimal laborCoefficient, BigDecimal laborAmount,
+			BigDecimal laborUnitCost) {
 	}
 
+	/**
+	 * For an item priced from its costs, the two amounts add up to its amount
+	 * (unit price rounded to the cent x quantity): the labour takes the
+	 * rounding, as the last column of a costing sheet.
+	 */
 	static Split split(Line line, Map<ComponentType, BigDecimal> coefficients) {
 		Family supply = new Family();
 		Family labor = new Family();
@@ -146,12 +232,26 @@ final class EstimateCalculator {
 			Family family = cost.type() == ComponentType.LABOR ? labor : supply;
 			family.add(cost, coefficients);
 		}
+		BigDecimal quantity = line.quantity();
 		BigDecimal hours = labor.present ? labor.hours.setScale(COST_SCALE, RoundingMode.HALF_UP) : null;
 		BigDecimal rate = labor.known() && labor.hours.signum() > 0
 				? labor.cost.divide(labor.hours, COST_SCALE, RoundingMode.HALF_UP) : null;
+		BigDecimal supplyAmount = supply.amount(quantity);
+		BigDecimal laborAmount = labor.amount(quantity);
+		boolean allKnown = (supply.present || labor.present) && (!supply.present || supply.known())
+				&& (!labor.present || labor.known());
+		if (line.mode() == PriceMode.COMPOSED && quantity != null && allKnown) {
+			BigDecimal amount = cents(cents(supply.sale.add(labor.sale)).multiply(quantity));
+			if (labor.present) {
+				laborAmount = supply.present ? amount.subtract(supplyAmount) : amount;
+			}
+			else {
+				supplyAmount = amount;
+			}
+		}
 		return new Split(supply.known() ? supply.cost.setScale(COST_SCALE, RoundingMode.HALF_UP) : null,
-				supply.coefficient(), supply.amount(line.quantity()), hours, rate, labor.coefficient(),
-				labor.amount(line.quantity()));
+				supply.coefficient(), supplyAmount, hours, rate, labor.coefficient(), laborAmount,
+				labor.known() ? labor.cost.setScale(COST_SCALE, RoundingMode.HALF_UP) : null);
 	}
 
 	/** The supplies or the labour of one unit of an item. */
@@ -208,6 +308,15 @@ final class EstimateCalculator {
 	 */
 	static BigDecimal coefficientForMargin(List<Line> lines, Map<ComponentType, BigDecimal> coefficients,
 			BigDecimal target, boolean supplies, boolean labor) {
+		return coefficientForMargin(lines, coefficients, target, supplies, labor, BigDecimal.ZERO);
+	}
+
+	/**
+	 * @param siteCosts site costs, sold at their cost: counted in the cost and in
+	 * the sale, they lower the rate of the margin, not its amount
+	 */
+	static BigDecimal coefficientForMargin(List<Line> lines, Map<ComponentType, BigDecimal> coefficients,
+			BigDecimal target, boolean supplies, boolean labor, BigDecimal siteCosts) {
 		if (target.signum() < 0 || target.compareTo(BigDecimal.ONE) >= 0) {
 			throw new IllegalArgumentException("La marge doit être comprise entre 0 et 100 %.");
 		}
@@ -234,6 +343,8 @@ final class EstimateCalculator {
 		if (chosenCost.signum() <= 0) {
 			throw new IllegalArgumentException("Aucun coût détaillé à ajuster : renseignez le détail des postes.");
 		}
+		totalCost = totalCost.add(siteCosts);
+		otherSale = otherSale.add(siteCosts);
 		BigDecimal sale = totalCost.divide(BigDecimal.ONE.subtract(target), 10, RoundingMode.HALF_UP);
 		BigDecimal coefficient = sale.subtract(otherSale).divide(chosenCost, 5, RoundingMode.HALF_UP);
 		if (coefficient.signum() <= 0) {

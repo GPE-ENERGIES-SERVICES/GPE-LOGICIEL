@@ -161,6 +161,7 @@ public class EstimateExportService {
 		BigDecimal totalHt = estimate.getTotalHt();
 		Totals totals = new Totals();
 		String chapter = null;
+		java.util.Map<EstimateItem, BigDecimal> prices = estimate.saleUnitPrices();
 		for (EstimateItem item : estimate.getItems()) {
 			if (item.getChapter() != null && !item.getChapter().equals(chapter)) {
 				chapter = item.getChapter();
@@ -175,12 +176,16 @@ public class EstimateExportService {
 			if (item.getPriceMode() == PriceMode.TEXT) {
 				text(row, 4, item.getTextPrice(), null);
 			}
-			else {
-				number(row, 4, item.getUnitPrice(), styles.money());
+			// The prices sent: with their share of the site costs.
+			BigDecimal sale = prices.get(item);
+			BigDecimal amount = item.getPriceMode() == PriceMode.TEXT ? item.getAmount()
+					: sale == null || quantity == null ? null : cents(sale.multiply(quantity));
+			if (item.getPriceMode() != PriceMode.TEXT) {
+				number(row, 4, sale, styles.money());
 			}
-			number(row, 5, item.getAmount(), styles.money());
-			if (!item.isOption() && item.getAmount() != null && totalHt.signum() != 0) {
-				number(row, 6, item.getAmount().divide(totalHt, 4, RoundingMode.HALF_UP), styles.percent());
+			number(row, 5, amount, styles.money());
+			if (!item.isOption() && amount != null && totalHt.signum() != 0) {
+				number(row, 6, amount.divide(totalHt, 4, RoundingMode.HALF_UP), styles.percent());
 			}
 			Map<Family, Block> blocks = blocks(item, estimate.getCoefficients());
 			blocks.forEach((family, block) -> {
@@ -203,7 +208,7 @@ public class EstimateExportService {
 					totals.add(family, block, quantity);
 				}
 			});
-			BigDecimal price = item.getUnitPrice();
+			BigDecimal price = sale;
 			if (price != null && !blocks.isEmpty()) {
 				number(row, 22, price, styles.money());
 				BigDecimal agency = cents(price.multiply(fees.getAgencyFeeRate()));

@@ -44,6 +44,7 @@ export const EVENT_LABELS: Record<EstimateEvent["kind"], string> = {
   SUPERSEDED: "Remplacé",
   SUGGESTION_ACCEPTED: "Proposition de l'IA acceptée",
   MARGIN_REVISED: "Révision de la marge",
+  EXTRA_COSTS_CHANGED: "Frais chantier et charges fixes",
 };
 
 const money = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: 2 });

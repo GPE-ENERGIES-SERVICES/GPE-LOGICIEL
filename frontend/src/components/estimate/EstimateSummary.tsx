@@ -3,9 +3,19 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { formatMoney, formatNumber, parseNumber } from "@/lib/estimate";
-import { useLoader } from "@/lib/useLoader";
-import { getPricingSettings, reviseMargin } from "@/services/estimateApi";
+import { Icon, type IconName } from "@/components/Icon";
+
+import { margins } from "./charges";
+import { ExtraCostsDialog } from "./ExtraCostsDialog";
+import { reviseMargin } from "@/services/estimateApi";
 import type { Estimate, MarginTarget } from "@/types/estimate";
+
+/** Whole euros, as in the table of a costing software: large amounts stay in their cell. */
+const euros = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
+
+function wholeEuros(value: number): string {
+  return euros.format(value);
+}
 
 const percent = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
 
@@ -60,6 +70,8 @@ export function EstimateSummary({
   editable,
   revising,
   onRevising,
+  extraCosts,
+  onExtraCosts,
   onChanged,
 }: {
   estimate: Estimate;
@@ -67,29 +79,44 @@ export function EstimateSummary({
   /** Whether the margin revision is open, from here or from the toolbar. */
   revising: boolean;
   onRevising: (open: boolean) => void;
+  /** Whether the site costs and fixed charges are open, from here or from the toolbar. */
+  extraCosts: boolean;
+  onExtraCosts: (open: boolean) => void;
   onChanged: (estimate: Estimate) => void;
 }) {
-  const settings = useLoader(() => getPricingSettings(), "pricing-settings");
   const setRevising = onRevising;
   const b = estimate.breakdown;
-  const fees = settings.data
-    ? settings.data.agencyFeeRate + settings.data.overheadRate + settings.data.serviceFeeRate
-    : null;
-  const detailedCost = b.supplyCost + b.laborCost;
-  const detailedSale = b.supplySale + b.laborSale;
-  const grossRate = detailedSale > 0 ? (detailedSale - detailedCost) / detailedSale : null;
-  const netRate = grossRate !== null && fees !== null ? grossRate - fees : null;
+  const site = estimate.siteCostsHt;
+  // Every ratio is on the detailed lines and the site costs: a price typed directly has no known cost.
+  const m = margins(estimate, site, estimate.fixedCharges);
+  const detailedSale = m.sale;
+  const grossRate = m.grossRate;
+  const netRate = m.netRate;
+  const fixedCharges: number | null = m.fixedCharges;
+  const netMargin: number | null = m.net;
+  const hours = b.laborHours;
+  // Value added per hour: what the sale leaves once the supplies are paid, for each hour worked.
+  const vabh = hours > 0 ? (detailedSale - b.supplyCost - site) / hours : null;
+  // Average hourly cost of the labour bought.
+  const thma = hours > 0 ? b.laborCost / hours : null;
+  // Hours the sale pays, supplies deducted, at that average cost: beyond them the job loses money.
+  const threshold = thma ? (detailedSale - b.supplyCost - site) / thma : null;
 
   const rows = [
-    { label: "Matériel", cost: b.supplyCost, sale: b.supplySale },
-    { label: "M.O.", cost: b.laborCost, sale: b.laborSale },
+    { label: "Matériel", cost: b.supplyCost, sale: b.supplySale, family: "supply" },
+    { label: "Main d'œuvre", cost: b.laborCost, sale: b.laborSale, family: "labor" },
   ];
   const slices: Slice[] = [
-    { label: "Matériel", value: b.supplyCost, color: "var(--primary)" },
-    { label: "Marge matériel", value: b.supplySale - b.supplyCost, color: "var(--success-fill)" },
-    { label: "M.O.", value: b.laborCost, color: "#8a94a6" },
-    { label: "Marge M.O.", value: b.laborSale - b.laborCost, color: "#5f9e2f" },
+    { label: "Marge matériel", value: b.supplySale - b.supplyCost, color: "var(--est-supply-margin)" },
+    { label: "Marge M.O.", value: b.laborSale - b.laborCost, color: "var(--est-labor-margin)" },
+    { label: "M.O.", value: b.laborCost, color: "var(--est-labor)" },
+    { label: "Matériel", value: b.supplyCost, color: "var(--est-supply)" },
   ];
+  if (site > 0) {
+    slices.push({ label: "Frais chantier", value: site, color: "var(--est-site)" });
+  }
+  const ratio = (value: number | null, of: number) =>
+    value === null ? "—" : `${formatMoney(value)} (${of > 0 ? percent.format(value / of) : "—"})`;
 
   return (
     <aside className="estimate-summary" aria-label="Récapitulatif du chiffrage">
@@ -98,7 +125,7 @@ export function EstimateSummary({
         <ul className="estimate-ring-legend">
           {slices.map((slice) => (
             <li key={slice.label}>
-              <span className="level-dot" style={{ background: slice.color }} aria-hidden="true" />
+              <span className="legend-swatch" style={{ background: slice.color }} aria-hidden="true" />
               {slice.label}
               <strong>{share(Math.max(slice.value, 0), detailedSale)}</strong>
             </li>
@@ -110,9 +137,9 @@ export function EstimateSummary({
         <thead>
           <tr>
             <th />
-            <th>Achat</th>
-            <th>Vente</th>
-            <th>Marge</th>
+            <th>Achat €</th>
+            <th>Vente €</th>
+            <th>Marge €</th>
             <th>%</th>
           </tr>
         </thead>
@@ -120,65 +147,98 @@ export function EstimateSummary({
           {rows.map((row) => (
             <tr key={row.label}>
               <th>{row.label}</th>
-              <td>{formatMoney(row.cost)}</td>
-              <td>{formatMoney(row.sale)}</td>
-              <td className="margin">{formatMoney(row.sale - row.cost)}</td>
+              <td className={`fill-${row.family}`}>{wholeEuros(row.cost)}</td>
+              <td>{wholeEuros(row.sale)}</td>
+              <td className={`fill-${row.family}-margin`}>{wholeEuros(row.sale - row.cost)}</td>
               <td>{share(row.sale - row.cost, row.sale)}</td>
             </tr>
           ))}
-          {b.undetailedSale > 0 && (
-            <tr title="Prix saisis directement : leur coût n'est pas détaillé">
-              <th>Prix saisis</th>
-              <td>—</td>
-              <td>{formatMoney(b.undetailedSale)}</td>
+          {site > 0 && (
+            <tr title="Frais chantier, vendus sans marge et répartis sur les prix">
+              <th>Frais chantier</th>
+              <td className="fill-site">{wholeEuros(site)}</td>
+              <td>{wholeEuros(site)}</td>
               <td>—</td>
               <td>—</td>
             </tr>
           )}
           <tr className="total">
             <th>Total</th>
-            <td>{formatMoney(detailedCost)}</td>
-            <td>{formatMoney(estimate.totalHt)}</td>
-            <td className="margin">{formatMoney(detailedSale - detailedCost)}</td>
+            <td>{wholeEuros(m.cost)}</td>
+            <td>{wholeEuros(detailedSale)}</td>
+            <td>{wholeEuros(m.gross)}</td>
             <td>{grossRate === null ? "—" : percent.format(grossRate)}</td>
           </tr>
+          {b.undetailedSale > 0 && (
+            <tr className="undetailed" title="Prix saisis directement : leur coût n'est pas connu, ils ne comptent pas dans la marge">
+              <th>Prix saisis</th>
+              <td>—</td>
+              <td>{wholeEuros(b.undetailedSale)}</td>
+              <td>—</td>
+              <td>—</td>
+            </tr>
+          )}
         </tbody>
       </table>
 
-      <dl className="estimate-summary-facts">
-        <div>
-          <dt>Nb heures</dt>
-          <dd>{formatNumber(b.laborHours)} h</dd>
-        </div>
-        <div>
-          <dt>Coût M.O. HT</dt>
-          <dd>{formatMoney(b.laborCost)}</dd>
-        </div>
-        {netRate !== null && (
-          <div>
-            <dt>Marge nette</dt>
-            <dd>{percent.format(netRate)}</dd>
-          </div>
-        )}
-        <div className="strong">
-          <dt>Total HT</dt>
-          <dd>{formatMoney(estimate.totalHt)}</dd>
-        </div>
-        <div className="strong">
-          <dt>Total TTC</dt>
-          <dd>{formatMoney(estimate.totalTtc)}</dd>
-        </div>
+      <dl className="estimate-indicators">
+        <Indicator
+          label="Charges fixes"
+          help="Les charges fixes de ce chiffrage (bouton Frais chantier), sur la vente."
+          value={ratio(fixedCharges, detailedSale)}
+        />
+        <Indicator label="Marge nette" help="Marge brute moins les charges fixes." value={ratio(netMargin, detailedSale)} />
+        <Indicator
+          label="V.A.B.H."
+          help="Valeur ajoutée brute horaire : (vente − coût du matériel − frais chantier) ÷ nombre d'heures."
+          value={vabh === null ? "—" : formatMoney(vabh)}
+        />
+        <Indicator
+          label="T.H.M.A."
+          help="Taux horaire moyen d'achat : coût de la main-d'œuvre ÷ nombre d'heures."
+          value={thma === null ? "—" : formatMoney(thma)}
+        />
+        <Indicator
+          label="Seuil"
+          help="Heures que paie la vente, matériel et frais chantier déduits, au taux horaire moyen : au-delà, le chantier perd de l'argent."
+          value={threshold === null ? "—" : `${formatNumber(Math.round(threshold * 100) / 100)} heures`}
+        />
       </dl>
 
-      {editable && (
-        <button type="button" className="primary" onClick={() => setRevising(true)}>
-          Révision marge
+      <section className="estimate-total" aria-label="Total devis">
+        <h3>Total devis</h3>
+        <dl>
+          <TotalRow icon="tag" label="Coût matériel HT" value={formatMoney(b.supplyCost)} />
+          <TotalRow icon="clock" label="Nb heures" value={formatNumber(hours)} />
+          <TotalRow icon="users" label="Coût M.O. HT" value={formatMoney(b.laborCost)} />
+          {site > 0 && <TotalRow icon="archive" label="Frais chantier" value={formatMoney(site)} />}
+          <TotalRow icon="calculator" label="Total HT" value={formatMoney(estimate.totalHt)} strong />
+          <TotalRow icon="calculator" label="Total TTC" value={formatMoney(estimate.totalTtc)} strong />
+        </dl>
+      </section>
+
+      <div className="estimate-summary-actions">
+        {editable && (
+          <button type="button" className="primary" onClick={() => setRevising(true)}>
+            Révision marge
+          </button>
+        )}
+        <button type="button" onClick={() => onExtraCosts(true)}>
+          Frais chantier
         </button>
+      </div>
+      {extraCosts && (
+        <ExtraCostsDialog
+          estimate={estimate}
+          editable={editable}
+          onClose={() => onExtraCosts(false)}
+          onChanged={onChanged}
+        />
       )}
       {b.undetailedSale > 0 && (
         <p className="hint">
-          La marge ne compte que les lignes détaillées en matériel et M.O. ; les prix saisis directement n&apos;ont pas de
-          coût connu.
+          La marge et les indicateurs ne comptent que les lignes détaillées en matériel et M.O. ; les prix saisis
+          directement n&apos;ont pas de coût connu.
         </p>
       )}
       {revising && (
@@ -194,6 +254,34 @@ export function EstimateSummary({
         />
       )}
     </aside>
+  );
+}
+
+/** A ratio of the sheet, with what it means on the (i). */
+function Indicator({ label, help, value }: { label: string; help: string; value: string }) {
+  return (
+    <div>
+      <dt>
+        {label}
+        <span className="indicator-help" title={help} aria-label={help} role="img">
+          <Icon name="info" size={14} />
+        </span>
+      </dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+/** A line of the total of the quote: its figure in a filled cell. */
+function TotalRow({ icon, label, value, strong = false }: { icon: IconName; label: string; value: string; strong?: boolean }) {
+  return (
+    <div className={strong ? "strong" : undefined}>
+      <dt>
+        <Icon name={icon} size={16} />
+        {label}
+      </dt>
+      <dd>{value}</dd>
+    </div>
   );
 }
 
@@ -248,6 +336,7 @@ function MarginDialog({
         </h2>
         <fieldset>
           <legend>Coefficients à ajuster</legend>
+          <div className="radio-row">
           {(
             [
               ["SUPPLIES", "Coef Mat."],
@@ -259,6 +348,7 @@ function MarginDialog({
               <input type="radio" name="target" checked={target === option} onChange={() => setTarget(option)} /> {label}
             </label>
           ))}
+          </div>
         </fieldset>
         <fieldset>
           <legend>Totaux actuels</legend>
@@ -272,12 +362,14 @@ function MarginDialog({
         </fieldset>
         <fieldset>
           <legend>Nouvelle marge</legend>
+          <div className="radio-row">
           <label className="radio">
             <input type="radio" name="kind" checked={!net} onChange={() => setNet(false)} /> Marge brute
           </label>
           <label className="radio">
             <input type="radio" name="kind" checked={net} onChange={() => setNet(true)} /> Marge nette
           </label>
+          </div>
           <span className="margin-input">
             <input
               value={value}
@@ -291,8 +383,8 @@ function MarginDialog({
         </fieldset>
         {grossRate === null && (
           <p className="banner warning">
-            Aucune ligne n&apos;a encore son matériel et sa M.O. complets (prix unitaire, heures et taux M.O.) : il n&apos;y a
-            pas de marge à réviser.
+            Aucune ligne n&apos;est encore détaillée (prix d&apos;achat du matériel, ou heures de M.O. avec leur taux) : il
+            n&apos;y a pas de marge à réviser.
           </p>
         )}
         <p className="hint">

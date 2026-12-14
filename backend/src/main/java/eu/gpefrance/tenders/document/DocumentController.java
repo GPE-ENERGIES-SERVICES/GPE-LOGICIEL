@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,12 +38,15 @@ public class DocumentController {
 
 	private final DceStatusService dceStatus;
 
+	private final DossierDeletion deletion;
+
 	public DocumentController(DossierService dossierService, DocumentService documentService,
-			DocumentProcessor processor, DceStatusService dceStatus) {
+			DocumentProcessor processor, DceStatusService dceStatus, DossierDeletion deletion) {
 		this.dossierService = dossierService;
 		this.documentService = documentService;
 		this.processor = processor;
 		this.dceStatus = dceStatus;
+		this.deletion = deletion;
 	}
 
 	/**
@@ -71,6 +75,13 @@ public class DocumentController {
 		Long dossierId = dossierService.upload(tenderId, files, user.displayName());
 		processor.startInBackground(dossierId);
 		return documentService.dossier(dossierId);
+	}
+
+	/** Takes away a consultation file deposited by mistake, with its documents and analyses. */
+	@DeleteMapping("/api/dossiers/{dossierId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void delete(@PathVariable Long dossierId, @AuthenticationPrincipal AppUserPrincipal user) {
+		deletion.delete(dossierId, user.displayName());
 	}
 
 	@PostMapping("/api/dossiers/{dossierId}/retry")

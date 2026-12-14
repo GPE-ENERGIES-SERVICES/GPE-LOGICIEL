@@ -104,6 +104,36 @@ class EstimateApiTests {
 	}
 
 	@Test
+	void savesSiteCostsSpreadOverThePricesAndFixedCharges() {
+		send("/api/tenders/" + tenderId + "/estimates", "{}");
+		send("/api/estimates/1/items", """
+				{"designation": "Dépose de l'existant", "unit": "ens", "quantity": 1, "priceMode": "FIXED",
+				 "fixedUnitPrice": 1000}""");
+
+		assertThat(mvc.put().uri("/api/estimates/1/extra-costs").with(csrf()).with(TestUsers.user())
+			.contentType(MediaType.APPLICATION_JSON).content("""
+					{"siteCosts": [{"code": "nacelle", "label": "Nacelle", "mode": "AMOUNT", "amount": 45}],
+					 "fixedCharges": [{"code": "FCF", "label": "Frais de charge fixe", "mode": "PERCENT", "amount": 0.02}]}"""))
+			.hasStatusOk()
+			.bodyJson()
+			.isLenientlyEqualTo("""
+					{"baseHt": 1000.00, "siteCostsHt": 45.00, "totalHt": 1045.00, "totalTtc": 1254.00,
+					 "siteCosts": [{"code": "nacelle", "label": "Nacelle", "mode": "AMOUNT", "amount": 45}],
+					 "fixedCharges": [{"code": "FCF", "mode": "PERCENT", "amount": 0.02}],
+					 "items": [{"unitPrice": 1000.00, "amount": 1000.00}]}""");
+
+		assertThat(mvc.put().uri("/api/estimates/1/extra-costs").with(csrf()).with(TestUsers.user())
+			.contentType(MediaType.APPLICATION_JSON).content("""
+					{"siteCosts": [{"label": "Trop", "mode": "PERCENT", "amount": 1.5}], "fixedCharges": []}"""))
+			.hasStatus(HttpStatus.BAD_REQUEST);
+
+		// Kept in a new version.
+		assertThat(post("/api/estimates/1/validation", "{}")).hasStatusOk();
+		assertThat(post("/api/estimates/1/versions", "{}")).bodyJson()
+			.isLenientlyEqualTo("{\"version\": 2, \"siteCostsHt\": 45.00, \"totalHt\": 1045.00}");
+	}
+
+	@Test
 	void removesAndOrdersItemsAndComponents() {
 		send("/api/tenders/" + tenderId + "/estimates", "{}");
 		send("/api/estimates/1/items", SOCKET);

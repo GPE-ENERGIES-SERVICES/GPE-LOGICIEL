@@ -50,8 +50,21 @@ class EstimateCalculatorTests {
 		assertThat(split.laborHours()).isEqualByComparingTo("0.25");
 		assertThat(split.laborRate()).isEqualByComparingTo("45");
 		assertThat(split.laborCoefficient()).isEqualByComparingTo("1.50");
-		// 16.875 x 42
-		assertThat(split.laborAmount()).isEqualTo(d("708.75"));
+		assertThat(split.laborUnitCost()).isEqualByComparingTo("11.25");
+		// the line is 21.04 x 42 = 883.68: the labour takes the rounding, 883.68 - 174.72 (not 16.875 x 42 = 708.75)
+		assertThat(split.laborAmount()).isEqualTo(d("708.96"));
+		assertThat(split.supplyAmount().add(split.laborAmount()))
+			.isEqualTo(EstimateCalculator.line(new Line(PriceMode.COMPOSED, d("42"), null, false, SOCKET), K).amount());
+	}
+
+	@Test
+	void anItemOfOneFamilyHasItsAmountInThatColumn() {
+		// 120 ml at 4.5124 x 1.30 = 5.86612: the line is 5.87 x 120 = 704.40, not 5.86612 x 120 = 703.93
+		EstimateCalculator.Split split = EstimateCalculator.split(new Line(PriceMode.COMPOSED, d("120"), null, false,
+				List.of(new Cost(ComponentType.SUPPLY, d("1"), d("4.5124"), null, null))), K);
+
+		assertThat(split.supplyAmount()).isEqualTo(d("704.40"));
+		assertThat(split.laborAmount()).isNull();
 	}
 
 	@Test
@@ -183,6 +196,54 @@ class EstimateCalculatorTests {
 		assertThat(result.totalHt()).isEqualTo(d("883.68"));
 		assertThat(result.incompleteItems()).isEqualTo(2);
 		assertThat(result.totalCost()).isNull();
+	}
+
+	@Test
+	void spreadsTheSiteCostsOverTheUnitPrices() {
+		List<Line> lines = List.of(new Line(PriceMode.COMPOSED, d("42"), null, false, SOCKET),
+				new Line(PriceMode.FIXED, d("1"), d("1000"), false, List.of()),
+				new Line(PriceMode.FIXED, d("1"), d("500"), true, List.of()));
+		Result result = EstimateCalculator.compute(lines, K, VAT,
+				List.of(new ExtraCost(ExtraCost.Kind.SITE, "nacelle", "Nacelle", ExtraCost.Mode.AMOUNT, d("100"))));
+
+		// before: 883.68 + 1000 ; 100 / 1883.68 = 5.30876 % on each price, the option left out
+		assertThat(result.baseHt()).isEqualTo(d("1883.68"));
+		assertThat(result.siteCostsHt()).isEqualTo(d("100.00"));
+		BigDecimal rate = EstimateCalculator.siteRate(result.siteCostsHt(), result.baseHt());
+		assertThat(EstimateCalculator.salePrice(d("21.04"), rate)).isEqualTo(d("22.16"));
+		assertThat(EstimateCalculator.salePrice(d("1000"), rate)).isEqualTo(d("1053.09"));
+		// 22.16 x 42 + 1053.09 = 1983.81: the 0.13 of rounding goes on the item of quantity 1
+		List<BigDecimal> prices = EstimateCalculator.salePrices(lines, result.lines(), result.baseHt(),
+				result.siteCostsHt());
+		assertThat(prices.get(0)).isEqualTo(d("22.16"));
+		assertThat(prices.get(1)).isEqualTo(d("1052.96"));
+		// the option keeps its price
+		assertThat(prices.get(2)).isEqualTo(d("500"));
+		// what the buyer adds up is exactly the items and the site costs: 1883.68 + 100
+		assertThat(result.totalHt()).isEqualTo(d("1983.68"));
+		assertThat(result.totalVat()).isEqualTo(d("396.74"));
+		assertThat(result.optionsHt()).isEqualTo(d("500.00"));
+		// the items keep their own price
+		assertThat(result.lines().get(0).unitPrice()).isEqualTo(d("21.04"));
+	}
+
+	@Test
+	void aSiteCostInPercentIsTakenOnTheTotalBeforeIt() {
+		Result result = EstimateCalculator.compute(List.of(new Line(PriceMode.FIXED, d("1"), d("1883.68"), false, List.of())),
+				K, VAT, List.of(new ExtraCost(ExtraCost.Kind.SITE, null, "Installation", ExtraCost.Mode.PERCENT, d("0.05"))));
+
+		// 5 % of 1883.68 = 94.184
+		assertThat(result.siteCostsHt()).isEqualTo(d("94.18"));
+		assertThat(result.totalHt()).isEqualTo(d("1977.86"));
+	}
+
+	@Test
+	void theMarginCountsTheSiteCostsSoldAtCost() {
+		List<Line> lines = List.of(new Line(PriceMode.COMPOSED, d("42"), null, false, SOCKET));
+
+		// cost 606.90 + 100 ; 25 %: sale 942.5333, of which 100 of site costs: (942.5333 - 100) / 606.90
+		assertThat(EstimateCalculator.coefficientForMargin(lines, K, d("0.25"), true, true, d("100")))
+			.isEqualTo(d("1.38826"));
 	}
 
 	@Test

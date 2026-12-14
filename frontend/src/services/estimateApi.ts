@@ -6,6 +6,7 @@ import type {
   EstimateEvent,
   EstimateInput,
   EstimateSummary,
+  ExtraCost,
   FeeRates,
   ItemInput,
   ListedEstimate,
@@ -427,6 +428,11 @@ export function proposeTechnicalSolutions(
 }
 
 /** Brings the margin of the detailed items to a target (0.223 for 22.3 %) by the coefficient of the families chosen. */
+/** The site costs and the fixed charges of a draft, replaced as a whole. */
+export function saveExtraCosts(estimateId: number, siteCosts: ExtraCost[], fixedCharges: ExtraCost[]): Promise<Estimate> {
+  return api(`/api/estimates/${estimateId}/extra-costs`, { method: "PUT", body: { siteCosts, fixedCharges } });
+}
+
 export function reviseMargin(estimateId: number, target: MarginTarget, margin: number, net: boolean): Promise<Estimate> {
   return api(`/api/estimates/${estimateId}/margin-revision`, { method: "POST", body: { target, margin, net } });
 }

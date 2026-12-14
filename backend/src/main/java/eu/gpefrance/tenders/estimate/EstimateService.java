@@ -207,9 +207,7 @@ public class EstimateService {
 	 */
 	@Transactional
 	public EstimateResponse reviseMargin(Long id, MarginTarget target, BigDecimal margin, boolean net, String user) {
-		PricingSettings fees = settings.current();
-		BigDecimal gross = net ? margin.add(fees.getAgencyFeeRate()).add(fees.getOverheadRate())
-			.add(fees.getServiceFeeRate()) : margin;
+		BigDecimal gross = net ? margin.add(fixedChargeRate(found(id))) : margin;
 		boolean supplies = target != MarginTarget.LABOR;
 		boolean labor = target != MarginTarget.SUPPLIES;
 		BigDecimal[] coefficient = new BigDecimal[1];
@@ -217,7 +215,7 @@ public class EstimateService {
 			try {
 				coefficient[0] = EstimateCalculator.coefficientForMargin(
 						estimate.getItems().stream().map(EstimateItem::line).toList(), estimate.getCoefficients(), gross,
-						supplies, labor);
+						supplies, labor, estimate.getSiteCostsHt());
 			}
 			catch (IllegalArgumentException ex) {
 				throw EstimateRuleException.invalid(ex.getMessage());
@@ -241,6 +239,53 @@ public class EstimateService {
 				+ (target == MarginTarget.BOTH ? "matériel et M.O." : target == MarginTarget.LABOR ? "M.O." : "matériel")
 				+ ")", user);
 		return response;
+	}
+
+	/**
+	 * The fixed charges of the estimate as a share of the sale the margin is read
+	 * on (detailed items and site costs); an amount is taken on the sale of now.
+	 * Each estimate has its own: none comes from the settings.
+	 */
+	BigDecimal fixedChargeRate(Estimate estimate) {
+		EstimateResponse.Breakdown breakdown = EstimateResponse.Breakdown.of(estimate);
+		BigDecimal sale = breakdown.supplySale().add(breakdown.laborSale()).add(estimate.getSiteCostsHt());
+		BigDecimal rate = BigDecimal.ZERO;
+		for (ExtraCost charge : estimate.extraCosts(ExtraCost.Kind.FIXED)) {
+			if (charge.getMode() == ExtraCost.Mode.PERCENT) {
+				rate = rate.add(charge.getAmount());
+			}
+			else if (sale.signum() > 0) {
+				rate = rate.add(charge.getAmount().divide(sale, 10, java.math.RoundingMode.HALF_UP));
+			}
+		}
+		return rate;
+	}
+
+	/** The site costs (spread over the prices) and the fixed charges of a draft, replaced as a whole. */
+	@Transactional
+	public EstimateResponse saveExtraCosts(Long id, List<EstimateController.ExtraLine> siteCosts,
+			List<EstimateController.ExtraLine> fixedCharges, String user) {
+		for (EstimateController.ExtraLine line : concat(siteCosts, fixedCharges)) {
+			if (line.mode() == ExtraCost.Mode.PERCENT && line.amount().compareTo(BigDecimal.ONE) > 0) {
+				throw EstimateRuleException.invalid("Un pourcentage ne peut pas dépasser 100 % (« " + line.label() + " »).");
+			}
+		}
+		List<ExtraCost> costs = new java.util.ArrayList<>();
+		siteCosts.forEach(line -> costs.add(extra(ExtraCost.Kind.SITE, line)));
+		fixedCharges.forEach(line -> costs.add(extra(ExtraCost.Kind.FIXED, line)));
+		EstimateResponse response = change(id, user, estimate -> estimate.replaceExtraCosts(costs));
+		record(found(id), Kind.EXTRA_COSTS_CHANGED, "Frais chantier " + response.siteCostsHt().toPlainString() + " € HT, "
+				+ fixedCharges.size() + " charge(s) fixe(s) propre(s) au chiffrage", user);
+		return response;
+	}
+
+	private static ExtraCost extra(ExtraCost.Kind kind, EstimateController.ExtraLine line) {
+		String code = line.code() == null || line.code().isBlank() ? null : line.code().strip();
+		return new ExtraCost(kind, code, line.label().strip(), line.mode(), line.amount());
+	}
+
+	private static <T> List<T> concat(List<T> first, List<T> second) {
+		return java.util.stream.Stream.concat(first.stream(), second.stream()).toList();
 	}
 
 	/** Deletes a draft, with its items. */

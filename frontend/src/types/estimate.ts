@@ -136,6 +136,21 @@ export type Estimate = {
   validatedAt: string | null;
   breakdown: Breakdown;
   items: EstimateItem[];
+  /** Total of the items before the site costs. */
+  baseHt: number;
+  /** Site costs, spread over the unit prices sent: totalHt is the total after them. */
+  siteCostsHt: number;
+  siteCosts: ExtraCost[];
+  /** Fixed charges of this estimate, besides those of the company. */
+  fixedCharges: ExtraCost[];
+};
+
+/** A cost of the whole estimate typed by the estimator: euros, or a rate (0.05 for 5 %). */
+export type ExtraCost = {
+  code: string | null;
+  label: string;
+  mode: "AMOUNT" | "PERCENT";
+  amount: number;
 };
 
 export type EstimateSummary = Pick<
@@ -199,7 +214,8 @@ export type EstimateEvent = {
     | "VALIDATED"
     | "SUPERSEDED"
     | "SUGGESTION_ACCEPTED"
-    | "MARGIN_REVISED";
+    | "MARGIN_REVISED"
+    | "EXTRA_COSTS_CHANGED";
   detail: string | null;
   createdBy: string | null;
   createdAt: string;

@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { RecordTable } from "@/components/company/RecordTable";
 import { formatDateTime } from "@/lib/format";
-import { useLoader } from "@/lib/useLoader";
+import { refreshData, useLoader } from "@/lib/useLoader";
 import { companyFileUrl, getProfile, updateProfile, uploadLogo } from "@/services/companyApi";
 import type { CompanyProfile } from "@/types/company";
 
@@ -94,7 +94,7 @@ export default function CompanyIdentityPage() {
     try {
       await updateProfile(body);
       setEditing(false);
-      profile.reload();
+      refreshData("company-profile");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Enregistrement impossible.");
     } finally {
@@ -141,7 +141,7 @@ export default function CompanyIdentityPage() {
                       }
                       try {
                         await uploadLogo(file);
-                        profile.reload();
+                        refreshData("company-profile");
                       } catch (err) {
                         setError(err instanceof Error ? err.message : "Logo refusé.");
                       }

@@ -6,7 +6,7 @@ import { THEME_STORAGE_KEY } from "@/lib/theme";
 
 import { Icon, type IconName } from "./Icon";
 
-type Theme = "light" | "dark" | "system";
+export type Theme = "light" | "dark" | "system";
 
 const CHANGE_EVENT = "gpe-theme-change";
 
@@ -16,7 +16,7 @@ const OPTIONS: { value: Theme; label: string; icon: IconName }[] = [
   { value: "system", label: "Thème du système", icon: "system" },
 ];
 
-function readTheme(): Theme {
+export function readTheme(): Theme {
   try {
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
     return stored === "light" || stored === "dark" ? stored : "system";
@@ -25,7 +25,7 @@ function readTheme(): Theme {
   }
 }
 
-function subscribe(onChange: () => void) {
+export function subscribeTheme(onChange: () => void) {
   window.addEventListener(CHANGE_EVENT, onChange);
   window.addEventListener("storage", onChange);
   return () => {
@@ -35,7 +35,7 @@ function subscribe(onChange: () => void) {
 }
 
 /** Keeps the choice in this browser and applies it to the page at once. */
-function chooseTheme(value: Theme) {
+export function chooseTheme(value: Theme) {
   try {
     if (value === "system") {
       localStorage.removeItem(THEME_STORAGE_KEY);
@@ -59,7 +59,7 @@ function chooseTheme(value: Theme) {
  * changes; the choice stays in this browser.
  */
 export function ThemeToggle() {
-  const theme = useSyncExternalStore(subscribe, readTheme, () => "system" as Theme);
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as Theme);
 
   return (
     <div className="theme-toggle" role="group" aria-label="Thème d'affichage">

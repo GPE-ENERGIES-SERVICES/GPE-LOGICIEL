@@ -80,6 +80,7 @@ export function EstimateEditor({ id }: { id: number }) {
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [revising, setRevising] = useState(false);
+  const [extraCosts, setExtraCosts] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const libraryAi = useAiRun(
     "ESTIMATE_PRICE",
@@ -210,6 +211,9 @@ export function EstimateEditor({ id }: { id: number }) {
             Révision marge
           </button>
         )}
+        <button type="button" onClick={() => setExtraCosts(true)}>
+          Frais chantier
+        </button>
         {!DEMO_DATA && (
           <a className="button" href={estimateExportUrl(estimate.id)} download>
             Exporter Excel
@@ -496,6 +500,14 @@ export function EstimateEditor({ id }: { id: number }) {
         </div>
       )}
 
+      {(estimate.incompleteItems > 0 || estimate.itemsToCheck > 0) && (
+        <p className="sheet-status">
+          {estimate.incompleteItems > 0 &&
+            `${estimate.incompleteItems} ligne(s) sans montant (prix ou quantité manquant). `}
+          {estimate.itemsToCheck > 0 &&
+            `${estimate.itemsToCheck} ligne(s) importée(s) à vérifier.`}
+        </p>
+      )}
       <div className="estimate-layout">
         <div className="estimate-main">
           <EstimateGrid
@@ -513,18 +525,12 @@ export function EstimateEditor({ id }: { id: number }) {
           editable={editable}
           revising={revising}
           onRevising={setRevising}
+          extraCosts={extraCosts}
+          onExtraCosts={setExtraCosts}
           onChanged={changed}
         />
       </div>
 
-      {(estimate.incompleteItems > 0 || estimate.itemsToCheck > 0) && (
-        <p className="sheet-status">
-          {estimate.incompleteItems > 0 &&
-            `${estimate.incompleteItems} ligne(s) sans montant (prix ou quantité manquant). `}
-          {estimate.itemsToCheck > 0 &&
-            `${estimate.itemsToCheck} ligne(s) importée(s) à vérifier.`}
-        </p>
-      )}
     </article>
   );
 }
@@ -924,6 +930,12 @@ export function ImportForm({
         {importing ? "Import…" : "Importer les lignes"}
       </button>
       {error && <span className="error">{error}</span>}
+      {dossiers.data && !documents.some((document) => isSchedule(document.pieceType)) && (
+        <p className="banner warning">
+          Le DCE déposé ne contient aucun DPGF, BPU ni DQE : il n&apos;y a pas de lignes de prix à importer.
+          Récupérez le DPGF sur la plateforme et déposez-le avec le reste du DCE.
+        </p>
+      )}
       <p className="hint">
         Les lignes (n°, désignation, unité, quantité, chapitre) sont ajoutées à
         la fin ; les prix du fichier ne sont pas repris. Les lignes d&apos;un

@@ -22,7 +22,23 @@ public record EstimateResponse(Long id, Long tenderId, String lotNumber, int ver
 		BigDecimal totalVat, BigDecimal totalTtc, BigDecimal optionsHt, BigDecimal margin, int incompleteItems,
 		long itemsToCheck,
 		String createdBy, Instant createdAt, String updatedBy, Instant updatedAt, String validatedBy,
-		Instant validatedAt, Breakdown breakdown, List<Item> items) {
+		Instant validatedAt, Breakdown breakdown, List<Item> items, BigDecimal baseHt, BigDecimal siteCostsHt,
+		List<Extra> siteCosts, List<Extra> fixedCharges) {
+
+	/**
+	 * A site cost or a fixed charge typed by the estimator.
+	 * @param amount euros, or a rate (0.05 for 5 %) in PERCENT mode
+	 */
+	public record Extra(String code, String label, ExtraCost.Mode mode, BigDecimal amount) {
+
+		static List<Extra> of(Estimate estimate, ExtraCost.Kind kind) {
+			return estimate.extraCosts(kind)
+				.stream()
+				.map(cost -> new Extra(cost.getCode(), cost.getLabel(), cost.getMode(), cost.getAmount()))
+				.toList();
+		}
+
+	}
 
 	/** How sure the price of an item is: GREEN from a rate or a supplier, ORANGE estimated, old or to check, RED none. */
 	public enum PriceLevel {
@@ -61,7 +77,7 @@ public record EstimateResponse(Long id, Long tenderId, String lotNumber, int ver
 					sums[1] = sums[1].add(split.supplyAmount());
 				}
 				if (split.laborAmount() != null) {
-					sums[2] = sums[2].add(split.laborRate().multiply(split.laborHours()).multiply(quantity));
+					sums[2] = sums[2].add(split.laborUnitCost().multiply(quantity));
 					sums[3] = sums[3].add(split.laborAmount());
 					sums[4] = sums[4].add(split.laborHours().multiply(quantity));
 				}
@@ -142,7 +158,8 @@ public record EstimateResponse(Long id, Long tenderId, String lotNumber, int ver
 				estimate.getItems().stream().filter(EstimateItem::isToCheck).count(),
 				estimate.getCreatedBy(), estimate.getCreatedAt(), estimate.getUpdatedBy(), estimate.getUpdatedAt(),
 				estimate.getValidatedBy(), estimate.getValidatedAt(), Breakdown.of(estimate),
-				estimate.getItems().stream().map(Item::from).toList());
+				estimate.getItems().stream().map(Item::from).toList(), estimate.getBaseHt(), estimate.getSiteCostsHt(),
+				Extra.of(estimate, ExtraCost.Kind.SITE), Extra.of(estimate, ExtraCost.Kind.FIXED));
 	}
 
 }

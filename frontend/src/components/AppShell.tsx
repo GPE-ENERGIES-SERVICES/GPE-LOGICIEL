@@ -11,9 +11,10 @@ import {
   type ReactNode,
 } from "react";
 
-import { PRODUCT_NAME } from "@/lib/brand";
+import { BRAND, PRODUCT_NAME } from "@/lib/brand";
 import { useLoader } from "@/lib/useLoader";
 import { getAlerts } from "@/services/alertApi";
+import { companyFileUrl, getProfile } from "@/services/companyApi";
 import { getDuplicateGroups } from "@/services/duplicateApi";
 import { getAdministrativeForms } from "@/services/responseApi";
 import { available } from "@/services/http";
@@ -143,13 +144,13 @@ const SECTIONS: Section[] = [
     admin: true,
     separator: true,
   },
-  { href: "/settings", label: "Paramètres", icon: "settings", admin: true },
+  { href: "/settings", label: "Paramètres", icon: "settings" },
 ];
 
 const NAV_COLLAPSED_KEY = "gpe-nav-collapsed";
 const NAV_COLLAPSED_EVENT = "gpe-nav-collapsed-change";
 
-function subscribeNavCollapsed(onChange: () => void) {
+export function subscribeNavCollapsed(onChange: () => void) {
   window.addEventListener(NAV_COLLAPSED_EVENT, onChange);
   window.addEventListener("storage", onChange);
   return () => {
@@ -158,7 +159,7 @@ function subscribeNavCollapsed(onChange: () => void) {
   };
 }
 
-function readNavCollapsed(): boolean {
+export function readNavCollapsed(): boolean {
   try {
     return localStorage.getItem(NAV_COLLAPSED_KEY) === "true";
   } catch {
@@ -167,7 +168,7 @@ function readNavCollapsed(): boolean {
 }
 
 /** The menu reduced to its icons, kept in this browser. */
-function chooseNavCollapsed(collapsed: boolean) {
+export function chooseNavCollapsed(collapsed: boolean) {
   try {
     localStorage.setItem(NAV_COLLAPSED_KEY, String(collapsed));
   } catch {
@@ -321,6 +322,9 @@ function initials(name: string): string {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
+  // The logo entered in Entreprise; the one built with the application until there is one.
+  const profile = useLoader(() => getProfile(), "company-profile");
+  const logo = profile.data?.logo ? companyFileUrl(profile.data.logo.id) : BRAND.logo.src;
   const admin = user.role === "ADMIN";
   const sections = SECTIONS.filter((section) => !section.admin || admin);
   // shortcut: read when the application opens, not again after each decision; a reload updates it.
@@ -383,9 +387,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Icon name="menu" />
           </button>
           <Link href="/" className="app-title" onClick={closeMenu}>
-            <span className="product-name">
-              {PRODUCT_NAME}
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a file served by the backend */}
+            <img src={logo} alt={PRODUCT_NAME} className="app-logo" />
           </Link>
           <button
             ref={closeButton}

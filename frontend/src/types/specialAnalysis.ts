@@ -11,7 +11,8 @@ export type ReadPart = { title: string; points: ReadPoint[] };
 
 /** The RC and the CCAP read as a costing reader does: how to answer, then what the contract costs. */
 export type RcCcapAnalysis = {
-  example: boolean;
+  /** Whether the analysis of the DCE has answers to show. */
+  done: boolean;
   rc: ReadPart[];
   ccap: ReadPart[];
 };
@@ -28,7 +29,8 @@ export type PowerLine = { item: string; power: string; note: string | null; sour
 
 /** The CCTP read for the costing, in the order a costing reader works. */
 export type CctpAnalysis = {
-  example: boolean;
+  /** Whether the analysis of the DCE has answers to show. */
+  done: boolean;
   equipment: EquipmentLine[];
   choices: ReadPoint[];
   power: PowerLine[];

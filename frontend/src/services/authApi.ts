@@ -13,3 +13,8 @@ export function login(email: string, password: string): Promise<void> {
 export function logout(): Promise<void> {
   return api("/api/auth/logout", { method: "POST" });
 }
+
+/** The signed-in user changes his own password; the current one is checked. */
+export function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  return api("/api/auth/password", { method: "PUT", body: { currentPassword, newPassword } });
+}
