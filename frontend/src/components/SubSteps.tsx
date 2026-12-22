@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import type { Tone } from "@/components/analysis/PartTitle";
+import { smoothly } from "@/lib/smoothly";
 
 export type SubStep = { id: string; label: string; tone: Tone; content: ReactNode };
 
@@ -26,7 +27,7 @@ export function SubSteps({ label, steps }: { label: string; steps: SubStep[] }) 
             role="tab"
             aria-selected={step === current}
             className={`substep tone-${step.tone}${step === current ? " active" : ""}`}
-            onClick={() => setActive(step.id)}
+            onClick={() => smoothly(() => setActive(step.id))}
           >
             {step.label}
           </button>

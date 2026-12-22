@@ -3,9 +3,10 @@
 import { KeyValues, PartTitle, type Tone } from "@/components/analysis/PartTitle";
 import { Icon, type IconName } from "@/components/Icon";
 import { SubSteps } from "@/components/SubSteps";
-import { useLoader } from "@/lib/useLoader";
+import { refreshData, useLoader } from "@/lib/useLoader";
 import { getCctpAnalysis, getRcCcapAnalysis } from "@/services/specialAnalysisApi";
-import type { ReadPart, ReadPoint } from "@/types/specialAnalysis";
+import { FieldCheck } from "@/components/analysis/FieldItem";
+import type { ReadPart, ReadPoint, ReadSource } from "@/types/specialAnalysis";
 
 const LEVELS = {
   HIGH: { label: "Fort", className: "badge critical" },
@@ -28,8 +29,15 @@ function Empty() {
   return <p className="muted">Rien de relevé dans le DCE pour cette partie.</p>;
 }
 
-function Source({ source }: { source: string | null }) {
-  return source ? <span className="read-source">{source}</span> : null;
+function Source({ source }: { source: ReadSource | null }) {
+  return source ? (
+    <FieldCheck
+      field={source.field}
+      grid={source.grid}
+      readable={source.readable}
+      onChanged={() => refreshData(String(source.tenderId))}
+    />
+  ) : null;
 }
 
 function Points({ points }: { points: ReadPoint[] }) {

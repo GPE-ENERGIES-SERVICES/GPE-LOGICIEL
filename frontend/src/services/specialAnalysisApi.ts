@@ -1,4 +1,5 @@
-import type { ExtractedField, TenderAnalysis } from "@/types/analysis";
+import { formatValue } from "@/lib/analysis";
+import type { GridField, TenderAnalysis } from "@/types/analysis";
 import type {
   CctpAnalysis,
   EquipmentLine,
@@ -6,6 +7,7 @@ import type {
   RcCcapAnalysis,
   ReadPart,
   ReadPoint,
+  ReadSource,
 } from "@/types/specialAnalysis";
 
 import { getTenderAnalysis } from "./analysisApi";
@@ -18,33 +20,34 @@ import { getTenderAnalysis } from "./analysisApi";
 type Reader = {
   done: boolean;
   /** The answers of a field, corrections applied, rejected and absent ones left out. */
-  values: (key: string) => { text: string; source: string | null }[];
+  values: (key: string) => { text: string; source: ReadSource | null }[];
   label: (key: string) => string;
 };
 
-function reader(analysis: TenderAnalysis): Reader {
+function reader(analysis: TenderAnalysis, tenderId: number): Reader {
   const fields = analysis.latest?.fields ?? [];
   const labels = new Map(analysis.grid.map((field) => [field.key, field.label]));
+  const grids = new Map(analysis.grid.map((field) => [field.key, field]));
+  const readable = new Set((analysis.latest?.documents ?? []).filter((d) => d.readable).map((d) => d.id));
   return {
     done: fields.length > 0,
     values: (key) =>
       fields
         .filter((field) => field.key === key && field.state !== "NOT_INDICATED" && field.decision !== "REJECTED")
         .map((field) => ({
-          text: (field.correctedValue ?? field.value ?? "").trim(),
-          source: source(field),
+          text: shown(grids.get(key)?.kind, (field.correctedValue ?? field.value ?? "").trim()),
+          source: { field, grid: grids.get(key), readable: field.documentId !== null && readable.has(field.documentId), tenderId },
         }))
         .filter((value) => value.text !== ""),
     label: (key) => labels.get(key) ?? key,
   };
 }
 
-function source(field: ExtractedField): string | null {
-  if (!field.documentName) {
-    return null;
-  }
-  return field.pageNumber == null ? field.documentName : `${field.documentName} p. ${field.pageNumber}`;
+/** A value as the fiche IA shows it: a date as « 07/08/2026 à 12:00 », an amount in euros. */
+function shown(kind: GridField["kind"] | undefined, text: string): string {
+  return text === "" ? "" : formatValue(kind, text);
 }
+
 
 /** « Sujet : valeur » read as its subject and its value; otherwise the label of the field. */
 function split(text: string, fallback: string): { label: string; text: string } {
@@ -71,7 +74,7 @@ function nonEmpty(parts: ReadPart[]): ReadPart[] {
 }
 
 export async function getRcCcapAnalysis(tenderId: number): Promise<RcCcapAnalysis> {
-  const read = reader(await getTenderAnalysis(tenderId));
+  const read = reader(await getTenderAnalysis(tenderId), tenderId);
   return {
     done: read.done,
     rc: nonEmpty([
@@ -104,7 +107,7 @@ export async function getRcCcapAnalysis(tenderId: number): Promise<RcCcapAnalysi
 }
 
 export async function getCctpAnalysis(tenderId: number): Promise<CctpAnalysis> {
-  const read = reader(await getTenderAnalysis(tenderId));
+  const read = reader(await getTenderAnalysis(tenderId), tenderId);
   const equipment: EquipmentLine[] = read.values("tech_designer_equipment").map((value) => {
     const { label, text } = split(value.text, "Matériel");
     return {

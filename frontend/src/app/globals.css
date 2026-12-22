@@ -4088,6 +4088,8 @@ h4.memoir-heading, h5.memoir-heading { font-size: 1.02rem; }
 .summary .field-grid.glance {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  /* Short answers fill the holes left beside the long ones. */
+  grid-auto-flow: dense;
   gap: 0.75rem 1.25rem;
 }
 
@@ -6524,9 +6526,10 @@ a.key-link:hover {
 }
 
 /* A label and its value kept apart, so that the bold of one does not run into the other. */
+/* The same label column in every part and as in the fiche IA: the values start on one line. */
 .read-points {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-columns: minmax(11rem, 16rem) minmax(0, 1fr);
   column-gap: 1.25rem;
   margin: 0;
   font-size: 0.88rem;
@@ -6557,18 +6560,21 @@ a.key-link:hover {
   margin: 0 0.4rem 0 0;
 }
 
+/* A figure and its unit never split across two lines (« 20 % »). */
+.read-points dd strong,
+.decision .decision-point-text span > strong:not(.decision-lead) {
+  white-space: nowrap;
+}
+
 .read-points dd strong {
   font-weight: 650;
 }
 
-.read-source {
-  display: inline-block;
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 0.72rem;
-  white-space: nowrap;
+/* Outside the fiche IA, the chevron of a ✓ shows when it is pointed at. */
+@media (hover: hover) {
+  .field-check .field-toggle:hover .badge-chevron {
+    opacity: 1;
+  }
 }
 
 .read-total {
@@ -6615,6 +6621,11 @@ a.key-link:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Alone, a block takes the whole width rather than half of it beside a hole. */
+.notice-grid > :only-child {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 760px) {
   .notice-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -6628,7 +6639,9 @@ a.key-link:hover {
   font-weight: 600;
 }
 
+/* One under the other, full width: no hole beside the shorter list. */
 .decision-columns {
+  grid-template-columns: minmax(0, 1fr);
   margin: 0.6rem 0;
 }
 
@@ -7239,6 +7252,15 @@ a.key-link:hover {
   margin-top: 0;
 }
 
+/* The notice folded under the title once the DCE is analysed. */
+details.hero-more > summary {
+  margin-top: 0.75rem;
+  color: var(--primary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .decision-columns .read-part {
   padding: 0.6rem 0.8rem;
   border: 1px solid var(--tone-border, var(--border));
@@ -7252,8 +7274,38 @@ a.key-link:hover {
   line-height: 1.45;
 }
 
+/* The subject of each point in bold: the eye reads the list down its left edge. */
 .decision .decision-point-text strong {
-  font-weight: 400;
+  font-weight: 650;
+}
+
+/*
+ * Each point on a grid: its kind in a column of its own, the text aligned
+ * beside it, the source mark at the right edge, its details under the row.
+ */
+.decision .decision-points li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 0.75rem;
+}
+
+.decision .decision-points.with-kind .decision-point-text {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  column-gap: 0.5rem;
+}
+
+.decision .decision-points li > .decision-source {
+  grid-column: 1 / -1;
+}
+
+.decision .decision-kind {
+  padding-top: 0.12rem;
+}
+
+.decision .decision-conclusion .decision-lead {
+  font-size: 1rem;
 }
 
 .decision-kinds {
@@ -8017,4 +8069,140 @@ a.key-link:hover {
 .estimate-total dl > .strong dt,
 .estimate-total dl > .strong dd {
   font-size: 1rem;
+}
+
+/*
+ * Changing tab: the old view melts into the new one (view transition), slow
+ * at the end as on Apple systems; the tab takes its colour gently.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+.substep,
+.tabs .tab {
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+}
+
+/*
+ * Every « label : value » list of the application on the same grid: the same
+ * label column, labels in the same weight, values starting on one line.
+ */
+:root {
+  /* Wide enough for a label on two lines at most, never more than a third of a narrow block. */
+  --label-column: minmax(min(8rem, 30%), min(14rem, 32%));
+}
+
+.read-points,
+.facts.rows,
+.notice-facts,
+.settings-rows,
+.field-group {
+  grid-template-columns: var(--label-column) minmax(0, 1fr);
+  column-gap: 1.25rem;
+}
+
+.read-points dt,
+.facts.rows dt,
+.notice-facts dt,
+.settings-rows dt {
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+@media (max-width: 700px) {
+  .read-points,
+  .facts.rows,
+  .notice-facts,
+  .settings-rows,
+  .field-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * Compact reading: rows a little tighter, and the answers of one field kept
+ * together as a bulleted list, without a line or a gap between them.
+ */
+.read-points dt,
+.read-points dd {
+  padding: 0.28rem 0;
+}
+
+.read-points > div:has(+ div > dt:empty) > dt,
+.read-points > div:has(+ div > dt:empty) > dd {
+  padding-bottom: 0.05rem;
+  border-bottom: 0;
+}
+
+.read-points > div:has(> dt:empty) > dd {
+  padding-top: 0.05rem;
+}
+
+.read-points > div:has(+ div > dt:empty) > dd::before,
+.read-points > div:has(> dt:empty) > dd::before {
+  content: "•";
+  margin-right: 0.4rem;
+  color: var(--muted);
+}
+
+.field-check {
+  display: inline;
+}
+
+.field-check > .field-details {
+  display: block;
+}
+
+/*
+ * Tabs and their cards in one blue, the blue of the menu and of the tender
+ * bands; colour stays in the small badges that mean something.
+ */
+.substep[class*="tone-"] {
+  --sub: var(--primary);
+  --sub-soft: var(--primary-soft);
+  --sub-fill: var(--banner);
+}
+
+.read-block[class*="tone-"] {
+  --read: var(--primary);
+  --read-soft: var(--primary-soft);
+  --read-fill: var(--banner);
+}
+
+/* The actions on the whole fiche IA (state, validate, run again), at the top right of its block. */
+.card.section:has(.analysis-toolbar) {
+  position: relative;
+}
+
+.analysis-toolbar {
+  position: absolute;
+  top: 0.8rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.analysis-toolbar .badge {
+  margin: 0;
+}
+
+.toolbar-hint {
+  display: inline-flex;
+  color: var(--muted);
+  cursor: help;
+}
+
+@media (max-width: 760px) {
+  .analysis-toolbar {
+    position: static;
+    flex-wrap: wrap;
+    margin-bottom: 0.6rem;
+  }
 }

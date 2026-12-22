@@ -15,7 +15,7 @@ export default function AiSettingsPage() {
         lead={
           <>
             La configuration des analyses par IA. Ce qu&apos;elle consomme est suivi dans{" "}
-            <Link href="/supervision/ai">Supervision › Consommation IA</Link>.
+            <Link href="/settings/supervision/ai">Supervision › Consommation IA</Link>.
           </>
         }
       />

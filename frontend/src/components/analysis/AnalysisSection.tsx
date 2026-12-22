@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { FieldItem } from "@/components/analysis/FieldItem";
 import { KeyValues } from "@/components/analysis/PartTitle";
 import { Block } from "@/components/analysis/SpecialAnalyses";
 import { SubSteps } from "@/components/SubSteps";
+import { Icon } from "@/components/Icon";
 import { ProgressBar } from "@/components/ProgressBar";
 import {
   ANALYSIS_STATUS_LABELS,
@@ -163,16 +164,14 @@ function FieldGroup({
 function SummarySheet({
   data,
   analysis,
+  decision,
   onChanged,
-  onValidated,
 }: {
   data: TenderAnalysis;
   analysis: Analysis;
+  decision?: ReactNode;
   onChanged: (analysis: TenderAnalysis) => void;
-  onValidated: (analysis: TenderAnalysis) => void;
 }) {
-  const [validating, setValidating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const groups = fieldsByKey(analysis);
   const points = attentionPoints(analysis, data.grid);
   const toCheck = data.grid.flatMap((grid) =>
@@ -192,17 +191,6 @@ function SummarySheet({
     (document) => !document.analysed,
   );
 
-  const validate = async () => {
-    setValidating(true);
-    setError(null);
-    try {
-      onValidated(await validateAnalysis(analysis.id));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Validation impossible.");
-    } finally {
-      setValidating(false);
-    }
-  };
 
   const section = (name: SummarySection) => {
     const grids = data.grid.filter((grid) => grid.section === name);
@@ -248,35 +236,13 @@ function SummarySheet({
 
   return (
     <div className="summary">
-      <div className="sheet-state">
-        {analysis.validatedBy ? (
-          <span className="badge verified">
-            Fiche validée par {analysis.validatedBy} le{" "}
-            {formatDateTime(analysis.validatedAt)}
-          </span>
-        ) : (
-          <>
-            <span className="badge urgent">Analysée, non vérifiée</span>
-            <button
-              type="button"
-              className="primary"
-              onClick={validate}
-              disabled={validating}
-            >
-              Valider la fiche
-            </button>
-          </>
-        )}
-        {error && <p className="error">{error}</p>}
-      </div>
-      <p className="hint">
-        ✓ : extrait retrouvé dans le document ; l&apos;interprétation reste à
-        confirmer en le lisant.
-      </p>
 
       <SubSteps
         label="Parties de la fiche IA"
         steps={[
+          ...(decision
+            ? [{ id: "decision", label: "Go / No-Go", tone: "accent" as const, content: decision }]
+            : []),
           {
             id: "glance",
             label: "En un coup d'œil",
@@ -377,7 +343,7 @@ function SummarySheet({
  * Summary sheet of the consultation file: state of the AI analysis, the
  * extracted information with their sources, and the human validation.
  */
-export function AnalysisSection({ tenderId }: { tenderId: number }) {
+export function AnalysisSection({ tenderId, decision }: { tenderId: number; decision?: ReactNode }) {
   const loaded = useLoader(() => getTenderAnalysis(tenderId), String(tenderId));
   const dossiers = useLoader(() => getDossiers(tenderId), String(tenderId));
   // The analysis as returned by the last decision, until the next reload.
@@ -385,6 +351,8 @@ export function AnalysisSection({ tenderId }: { tenderId: number }) {
   const [starting, setStarting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  const [validating, setValidating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   // The time shown with an analysis in progress, refreshed with the data.
   const [now, setNow] = useState(() => Date.now());
   const data = saved ?? loaded.data;
@@ -462,12 +430,60 @@ export function AnalysisSection({ tenderId }: { tenderId: number }) {
   }
   const readingNow =
     reading && latestDossier ? readingProgress(latestDossier) : null;
+  const validate = async () => {
+    setValidating(true);
+    setError(null);
+    try {
+      if (analysis) {
+        setSaved(await validateAnalysis(analysis.id));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Validation impossible.");
+    } finally {
+      setValidating(false);
+    }
+  };
+  const canStart = data.configured && latestDossier?.status === "DONE" && !analysing && !waiting;
+
   const analysisNow = analysis
     ? analysisProgress(analysis, data.history, now)
     : null;
 
   return (
     <div>
+      {/* What acts on the whole sheet, at the top right of its block. */}
+      {(canStart || analysis?.status === "DONE") && (
+        <div className="analysis-toolbar">
+          {analysis?.status === "DONE" &&
+            (analysis.validatedBy ? (
+              <span className="badge verified">
+                Fiche validée par {analysis.validatedBy} le {formatDateTime(analysis.validatedAt)}
+              </span>
+            ) : (
+              <>
+                <span className="badge urgent">Analysée, non vérifiée</span>
+                <button type="button" className="primary" onClick={validate} disabled={validating}>
+                  Valider la fiche
+                </button>
+              </>
+            ))}
+          {canStart && (
+            <button type="button" className={analysis ? "secondary" : "primary"} onClick={start} disabled={starting}>
+              {analysis ? "Relancer l'analyse" : "Lancer l'analyse"}
+            </button>
+          )}
+          {analysis?.status === "DONE" && (
+            <span
+              className="toolbar-hint"
+              title="✓ : extrait retrouvé dans le document ; l'interprétation reste à confirmer en le lisant."
+              aria-label="✓ : extrait retrouvé dans le document ; l'interprétation reste à confirmer en le lisant."
+            >
+              <Icon name="info" size={16} />
+            </span>
+          )}
+        </div>
+      )}
+      {error && <p className="error">{error}</p>}
       {!data.configured && (
         <p className="banner info">
           Analyse par IA indisponible :{" "}
@@ -551,34 +567,17 @@ export function AnalysisSection({ tenderId }: { tenderId: number }) {
         </div>
       )}
 
-      {data.configured &&
-        latestDossier?.status === "DONE" &&
-        !analysing &&
-        !waiting && (
-          <div className="form-actions">
-            <button
-              type="button"
-              className={analysis ? "secondary" : "primary"}
-              onClick={start}
-              disabled={starting}
-            >
-              {analysis ? "Relancer l'analyse" : "Lancer l'analyse"}
-            </button>
-            {analysis && analysis.dossierId !== latestDossier.id && (
-              <span className="hint">
-                Une version plus récente du dossier a été déposée.
-              </span>
-            )}
-          </div>
-        )}
+      {canStart && analysis && analysis.dossierId !== latestDossier?.id && (
+        <p className="hint">Une version plus récente du dossier a été déposée.</p>
+      )}
       {startError && <p className="error">{startError}</p>}
 
       {analysis?.status === "DONE" && (
         <SummarySheet
           data={data}
           analysis={analysis}
+          decision={decision}
           onChanged={setSaved}
-          onValidated={setSaved}
         />
       )}
     </div>

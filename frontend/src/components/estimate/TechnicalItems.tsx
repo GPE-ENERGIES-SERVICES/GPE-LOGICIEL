@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useAiRun } from "@/components/AiProgress";
+import { SourceMark } from "@/components/SourceMark";
 import { ComponentsPanel } from "@/components/estimate/ComponentsPanel";
 import { ImportForm } from "@/components/estimate/EstimateEditor";
 import { formatNumber } from "@/lib/estimate";
@@ -378,10 +379,14 @@ function ItemDetail({
           {solution.facts.map((fact) => (
             <li key={`${fact.text}#${fact.page}`}>
               {fact.text}{" "}
-              <span className="badge" title={fact.quote ?? undefined}>
-                {fact.fileName?.replace(/^.*\//, "")}
-                {fact.page ? ` p. ${fact.page}` : ""}
-              </span>
+              {fact.fileName && (
+                // shortcut: linked without checking the piece has a PDF; a piece that has none opens an error.
+                <SourceMark
+                  name={fact.fileName}
+                  page={fact.page}
+                  href={fact.documentId !== null && fact.page ? `/api/documents/${fact.documentId}/pdf#page=${fact.page}` : null}
+                />
+              )}
             </li>
           ))}
         </ul>

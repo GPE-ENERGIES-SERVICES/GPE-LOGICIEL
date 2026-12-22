@@ -22,12 +22,24 @@ const ADMINISTRATION: PageNavGroup = {
   ],
 };
 
+/** What an administrator checks: the collect and the AI are running, what they cost, the duplicates. */
+const SUPERVISION: PageNavGroup = {
+  title: "Supervision",
+  items: [
+    { href: "/settings/supervision", label: "Vue d'ensemble", icon: "dashboard" },
+    { href: "/settings/supervision/collect", label: "Suivi de la collecte", icon: "refresh" },
+    { href: "/settings/supervision/ai", label: "Consommation IA", icon: "sparkle" },
+    { href: "/settings/supervision/duplicates", label: "Doublons", icon: "copy" },
+  ],
+};
+
 const ABOUT: PageNavGroup = { items: [{ href: "/settings/about", label: "À propos", icon: "info" }] };
 
 /** The settings: personal ones for everyone, those of the whole software for an administrator. */
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const groups = user.role === "ADMIN" ? [PERSONAL, ADMINISTRATION, ABOUT] : [PERSONAL, ABOUT];
+  const admin = user.role === "ADMIN";
+  const groups = admin ? [PERSONAL, ADMINISTRATION, SUPERVISION, ABOUT] : [PERSONAL, ABOUT];
   return (
     <PageWithNav title="Paramètres" groups={groups}>
       {children}

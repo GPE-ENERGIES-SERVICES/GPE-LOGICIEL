@@ -36,17 +36,17 @@ export default function SupervisionOverviewPage() {
 
   return (
     <>
-      <PageHead title="Vue d'ensemble" lead="L'état du logiciel aujourd'hui. Les réglages sont dans Paramètres.">
+      <PageHead title="Vue d'ensemble" lead="L'état du logiciel aujourd'hui.">
         <CollectButton />
       </PageHead>
       <div className="supervision-status">
         <CollectStatus />
-        <AiHealth overview={usage.data} onShowErrors={() => router.push("/supervision/ai?view=history&status=FAILED")} />
+        <AiHealth overview={usage.data} onShowErrors={() => router.push("/settings/supervision/ai?view=history&status=FAILED")} />
       </div>
       {error && <p className="banner error">{error}</p>}
       <div className="stats">
         <AiBudgetCard overview={usage.data} />
-        <Link href="/supervision/ai?view=tenders" className="card stat tone-violet">
+        <Link href="/settings/supervision/ai?view=tenders" className="card stat tone-violet">
           <span className="stat-head">
             <Icon name="file" size={18} />
             <strong>{finished ? formatCost(finished.average) : "–"}</strong>
@@ -66,7 +66,7 @@ export default function SupervisionOverviewPage() {
           </span>
           <span>nouvelles consultations depuis hier</span>
         </Link>
-        <Link href="/supervision/duplicates" className={`card stat tone-${duplicateCount ? "warning" : "success"}`}>
+        <Link href="/settings/supervision/duplicates" className={`card stat tone-${duplicateCount ? "warning" : "success"}`}>
           <span className="stat-head">
             <Icon name="warning" size={18} />
             <strong>{duplicates.data ? duplicateCount : "–"}</strong>

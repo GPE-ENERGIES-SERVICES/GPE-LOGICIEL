@@ -1,8 +1,13 @@
+import type { ExtractedField, GridField } from "@/types/analysis";
+
+/** The field of the fiche IA a value comes from: its ✓ opens the same source and actions. */
+export type ReadSource = { field: ExtractedField; grid: GridField | undefined; readable: boolean; tenderId: number };
+
 /** A point read in a piece of the DCE, with where it was found ("CCAP art. 10.2", "RC p. 4"). */
 export type ReadPoint = {
   label: string;
   text: string;
-  source: string | null;
+  source: ReadSource | null;
   /** For a point of vigilance: how much it weighs on the price or the risk. */
   level?: "HIGH" | "MEDIUM" | "LOW";
 };
@@ -22,10 +27,10 @@ export type EquipmentLine = {
   /** Brand, reference or "ou équivalent" required by the CCTP. */
   requirement: string | null;
   quantity: string | null;
-  source: string | null;
+  source: ReadSource | null;
 };
 
-export type PowerLine = { item: string; power: string; note: string | null; source: string | null };
+export type PowerLine = { item: string; power: string; note: string | null; source: ReadSource | null };
 
 /** The CCTP read for the costing, in the order a costing reader works. */
 export type CctpAnalysis = {

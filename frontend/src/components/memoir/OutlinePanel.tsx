@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { SourceMark } from "@/components/SourceMark";
 
 import { moved, REQUIREMENT_LABELS } from "@/lib/memoir";
 import {
@@ -486,9 +487,11 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
                 <p>{requirement.text}</p>
                 {requirement.documentId && (
                   <p className="hint">
-                    {documentName(requirement.documentId) ??
-                      `Document ${requirement.documentId}`}
-                    , page {requirement.page}
+                    <SourceMark
+                      name={documentName(requirement.documentId) ?? `Document ${requirement.documentId}`}
+                      page={requirement.page}
+                      href={`/api/documents/${requirement.documentId}/pdf#page=${requirement.page}`}
+                    />
                     {requirement.verified ? " · citation retrouvée" : ""}
                   </p>
                 )}

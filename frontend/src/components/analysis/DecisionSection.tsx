@@ -14,9 +14,10 @@ import type {
   Verdict,
 } from "@/types/analysis";
 import type { FollowUpStatus } from "@/types/tender";
-import { PartTitle, type Tone } from "@/components/analysis/PartTitle";
+import { KeyValues, PartTitle, type Tone } from "@/components/analysis/PartTitle";
 import { Block } from "@/components/analysis/SpecialAnalyses";
 import { Icon } from "@/components/Icon";
+import { SourceMark } from "@/components/SourceMark";
 
 const VERDICT_LABELS: Record<Verdict, string> = {
   GO: "GO : ça vaut le coup",
@@ -118,11 +119,11 @@ function PointSource({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {document.fileName}, page {point.page}
+                  {shortName(document.fileName)}, page {point.page}
                 </a>
               ) : (
                 <>
-                  {document.fileName}, page {point.page}
+                  {shortName(document.fileName)}, page {point.page}
                 </>
               )}
             </span>
@@ -147,7 +148,7 @@ function Points({
     return <p className="muted">{empty}</p>;
   }
   return (
-    <ul className="decision-points">
+    <ul className={points.some((point) => point.kind) ? "decision-points with-kind" : "decision-points"}>
       {points.map((point, index) => (
         <li key={index}>
           <span className="decision-point-text">
@@ -158,21 +159,49 @@ function Points({
                 {OBSTACLE_LABELS[point.kind]}
               </span>
             )}
-            {point.text}
-            {point.deduced && (
-              <span
-                className="decision-deduced"
-                title="Déduit de plusieurs éléments, non écrit tel quel dans le DCE"
-              >
-                {" "}
-                (déduction)
-              </span>
-            )}
+            <span>
+              <Lead text={point.text} max={90} />
+              {point.deduced && (
+                <span
+                  className="decision-deduced"
+                  title="Déduit de plusieurs éléments, non écrit tel quel dans le DCE"
+                >
+                  {" "}
+                  (déduction)
+                </span>
+              )}
+            </span>
           </span>
           <PointSource point={point} analysis={analysis} />
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The file name without the folders of the archive it came from. */
+function shortName(name: string | undefined): string | undefined {
+  return name?.replace(/^.*\//, "");
+}
+
+/**
+ * A text of the AI read at a glance: its subject (before « : », or its first sentence) in bold,
+ * then the rest, dates, amounts and percentages in bold too.
+ */
+function Lead({ text, max }: { text: string; max: number }) {
+  const colon = text.indexOf(" : ");
+  const dot = text.search(/\.\s/);
+  const at = colon > 0 && colon <= max ? colon : dot > 0 && dot <= max ? dot + 1 : -1;
+  if (at < 0) {
+    return <KeyValues text={text} />;
+  }
+  const rest = text.slice(at).replace(/^ : |^\s+/, "");
+  return (
+    <>
+      <strong className="decision-lead">{text.slice(0, at)}</strong>
+      {colon === at ? " : " : " "}
+      <KeyValues text={rest} />
+    </>
   );
 }
 
@@ -182,7 +211,9 @@ const MAX_LIMITS = 3;
 function DecisionSheet({ analysis }: { analysis: Analysis }) {
   const decision = analysis.decision!;
   const documentName = (id: number | null) =>
-    analysis.documents.find((document) => document.id === id)?.fileName;
+    shortName(analysis.documents.find((document) => document.id === id)?.fileName);
+  const readable = (id: number | null) =>
+    analysis.documents.some((document) => document.id === id && document.readable);
   const analysed = analysis.documents.filter(
     (document) => document.analysed,
   ).length;
@@ -203,7 +234,11 @@ function DecisionSheet({ analysis }: { analysis: Analysis }) {
 
   return (
     <div className="decision">
-      {decision.conclusion && <p className="decision-conclusion">{decision.conclusion}</p>}
+      {decision.conclusion && (
+        <p className="decision-conclusion">
+          <Lead text={decision.conclusion} max={160} />
+        </p>
+      )}
       <ul className="decision-figures">
         <li className="tone-success">
           {decision.strengths.length} raison{decision.strengths.length > 1 ? "s" : ""} d&apos;y aller
@@ -253,9 +288,13 @@ function DecisionSheet({ analysis }: { analysis: Analysis }) {
                 {check.action}
                 {(check.reason || documentName(check.documentId)) && (
                   <span className="decision-check-why">
-                    {check.reason}
-                    {check.reason && documentName(check.documentId) && " · "}
-                    {documentName(check.documentId)}
+                    {check.reason}{" "}
+                    {documentName(check.documentId) && (
+                      <SourceMark
+                        name={documentName(check.documentId)!}
+                        href={readable(check.documentId) ? `/api/documents/${check.documentId}/pdf` : null}
+                      />
+                    )}
                   </span>
                 )}
               </li>

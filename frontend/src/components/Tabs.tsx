@@ -1,5 +1,6 @@
 "use client";
 
+import { smoothly } from "@/lib/smoothly";
 import { useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 /** @param step where this part of the way of a tender stands; without it, a plain tab */
@@ -14,8 +15,10 @@ const hash = () => window.location.hash;
 
 /** Opens a tab: it is kept in the address, so that a link "#fiche" opens it too. */
 function open(id: string) {
-  window.history.replaceState(null, "", `#${id}`);
-  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  smoothly(() => {
+    window.history.replaceState(null, "", `#${id}`);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
 }
 
 /**

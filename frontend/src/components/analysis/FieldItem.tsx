@@ -26,10 +26,11 @@ type Props = {
 };
 
 /**
- * One extracted value: only the value and what needs attention at first; its
- * source, the exact quote and what a user can do with it open on request.
+ * The ✓ of an extracted value and what it opens: its source, the exact quote
+ * and what a user can do with it (validate, correct, reject). The same
+ * everywhere a value read in the DCE is shown.
  */
-export function FieldItem({ field, grid, readable, onChanged, filling = false }: Props) {
+export function useFieldCheck({ field, grid, readable, onChanged, filling = false }: Props) {
   const [correcting, setCorrecting] = useState(filling);
   const [correction, setCorrection] = useState(field.correctedValue ?? field.value ?? "");
   const [saving, setSaving] = useState(false);
@@ -59,27 +60,23 @@ export function FieldItem({ field, grid, readable, onChanged, filling = false }:
   const reliable = isReliable(field);
   const stateLabel = field.decision ? DECISION_LABELS[field.decision] : FIELD_STATE_LABELS[field.state];
 
-  return (
-    <div className={field.decision === "REJECTED" ? "field rejected" : "field"}>
-      <div className="field-value">
-        <span className={field.decision === "REJECTED" ? "struck" : ""}>
-          {notIndicated ? NOT_IN_DOCUMENTS : <KeyValues text={formatValue(grid?.kind, field.decision === "REJECTED" ? field.value : value)} />}
-        </span>
-        <button
-          type="button"
-          className={reliable && !field.decision ? "field-toggle quiet" : reliable ? "field-toggle" : "field-toggle warn"}
-          aria-expanded={open}
-          aria-label={`${stateLabel} : ${open ? "masquer" : "afficher"} la source et les actions`}
-          title={open ? "Masquer la source et les actions" : "Source et actions"}
-          onClick={() => setOpen(!open)}
-        >
-          {reliable && !field.decision ? "✓" : stateLabel}
-          <span className="badge-chevron">
-            <Icon name={open ? "chevronUp" : "chevronDown"} size={12} />
-          </span>
-        </button>
-      </div>
-
+  const toggle = (
+    <button
+      type="button"
+      className={reliable && !field.decision ? "field-toggle quiet" : reliable ? "field-toggle" : "field-toggle warn"}
+      aria-expanded={open}
+      aria-label={`${stateLabel} : ${open ? "masquer" : "afficher"} la source et les actions`}
+      title={open ? "Masquer la source et les actions" : "Source et actions"}
+      onClick={() => setOpen(!open)}
+    >
+      {reliable && !field.decision ? "✓" : stateLabel}
+      <span className="badge-chevron">
+        <Icon name={open ? "chevronUp" : "chevronDown"} size={12} />
+      </span>
+    </button>
+  );
+  const details = (
+    <>
       {open && (
         <div className="field-details">
           {field.documentId && field.pageNumber && (
@@ -87,11 +84,11 @@ export function FieldItem({ field, grid, readable, onChanged, filling = false }:
               Source :{" "}
               {readable ? (
                 <a href={`/api/documents/${field.documentId}/pdf#page=${field.pageNumber}`} target="_blank" rel="noopener noreferrer">
-                  {field.documentName}, page {field.pageNumber}
+                  {field.documentName?.replace(/^.*\//, "")}, page {field.pageNumber}
                 </a>
               ) : (
                 <>
-                  {field.documentName}, page {field.pageNumber}
+                  {field.documentName?.replace(/^.*\//, "")}, page {field.pageNumber}
                 </>
               )}
             </p>
@@ -146,6 +143,38 @@ export function FieldItem({ field, grid, readable, onChanged, filling = false }:
           {error && <p className="error">{error}</p>}
         </div>
       )}
+    </>
+  );
+  return { toggle, details, value, notIndicated };
+}
+
+/** The ✓ and its details beside a value shown elsewhere (RC / CCAP, CCTP). */
+export function FieldCheck(props: Props) {
+  const { toggle, details } = useFieldCheck(props);
+  return (
+    <span className="field-check">
+      {toggle}
+      {details}
+    </span>
+  );
+}
+
+/**
+ * One extracted value: only the value and what needs attention at first; its
+ * source, the exact quote and what a user can do with it open on request.
+ */
+export function FieldItem(props: Props) {
+  const { field, grid } = props;
+  const { toggle, details, value, notIndicated } = useFieldCheck(props);
+  return (
+    <div className={field.decision === "REJECTED" ? "field rejected" : "field"}>
+      <div className="field-value">
+        <span className={field.decision === "REJECTED" ? "struck" : ""}>
+          {notIndicated ? NOT_IN_DOCUMENTS : <KeyValues text={formatValue(grid?.kind, field.decision === "REJECTED" ? field.value : value)} />}
+        </span>
+        {toggle}
+      </div>
+      {details}
     </div>
   );
 }

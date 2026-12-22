@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SourceMark } from "@/components/SourceMark";
 
 import { EquipmentSection } from "@/components/EquipmentSection";
 import { TechnicalItems } from "@/components/estimate/TechnicalItems";
@@ -46,16 +47,20 @@ function AiBadge({ source }: { source: TechnicalSource | null | undefined }) {
   if (!source) {
     return null;
   }
-  const where = [
-    source.fileName?.replace(/^.*\//, ""),
-    source.page ? `p. ${source.page}` : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
   return (
-    <span className="badge urgent" title={source.quote ?? undefined}>
-      IA{where ? ` · ${where}` : ""}
-    </span>
+    <>
+      <span className="badge urgent" title={source.quote ?? undefined}>
+        IA
+      </span>
+      {source.fileName && (
+        // shortcut: linked without checking the piece has a PDF; a piece that has none opens an error.
+        <SourceMark
+          name={source.fileName}
+          page={source.page}
+          href={source.documentId !== null && source.page ? `/api/documents/${source.documentId}/pdf#page=${source.page}` : null}
+        />
+      )}
+    </>
   );
 }
 
