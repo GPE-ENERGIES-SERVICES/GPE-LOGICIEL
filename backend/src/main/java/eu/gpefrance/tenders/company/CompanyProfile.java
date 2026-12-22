@@ -187,6 +187,10 @@ public class CompanyProfile {
 		return legalName;
 	}
 
+	public String getSiren() {
+		return siren;
+	}
+
 	public String getSiret() {
 		return siret;
 	}

@@ -23,8 +23,8 @@ export type AwardedContract = {
   amount: number | null;
   awardedAt: string;
   offersReceived: number | null;
-  /** NOTICE: read in the award notice; MANUAL: confirmed by a user. */
-  source?: "NOTICE" | "MANUAL";
+  /** NOTICE: read in the award notice; MANUAL: confirmed by a user; DECP: a contract of the open data, without tender. */
+  source?: "NOTICE" | "MANUAL" | "DECP";
   /** Won by GPE; otherwise by another company. */
   won?: boolean;
 };
@@ -46,4 +46,6 @@ export type AwardSearch = Page<AwardedContract> & {
   winnerCount: number;
   /** Sum of the known amounts. */
   totalAmount: number;
+  /** When the contracts of the DECP were last read, null before the first collection. */
+  contractsUpdatedAt?: string | null;
 };

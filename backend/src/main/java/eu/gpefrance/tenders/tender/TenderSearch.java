@@ -82,6 +82,18 @@ public record TenderSearch(String q, List<String> department, String region, Str
 			// A duplicate merged into another tender is never listed.
 			predicates.add(cb.isNull(root.get("mergedIntoId")));
 			predicates.add(tabPredicate(tab, userId, root, query, cb));
+			// A purchase project is a forecast, not a notice: listed in its own view (and when followed) only.
+			Expression<ProcedureType> procedureType = root.get("procedureType");
+			if (tab == TenderTab.UPCOMING) {
+				predicates.add(cb.equal(procedureType, ProcedureType.PURCHASE_PROJECT));
+				// Once its forecast publication passed, a project is launched (BOAMP, TED) or stale.
+				Expression<LocalDate> forecast = root.get("forecastPublication");
+				predicates.add(cb.or(cb.isNull(forecast),
+						cb.greaterThanOrEqualTo(forecast, LocalDate.ofInstant(now, ClockConfiguration.ZONE))));
+			}
+			else if (tab != TenderTab.FOLLOWED) {
+				predicates.add(cb.or(cb.isNull(procedureType), cb.notEqual(procedureType, ProcedureType.PURCHASE_PROJECT)));
+			}
 			HibernateCriteriaBuilder hcb = (HibernateCriteriaBuilder) cb;
 			if (q != null && !q.isBlank()) {
 				predicates.add(textPredicate(root, cb, q.strip()));
@@ -185,6 +197,8 @@ public record TenderSearch(String q, List<String> department, String region, Str
 				yield cb.exists(follows);
 			}
 			case ALL -> cb.and(notFilteredOut, active);
+			// Announcements only: all of them, narrowed by the filters of the page (domains…), not by the criteria.
+			case UPCOMING -> active;
 			case DISMISSED -> cb.and(cb.equal(followUp, FollowUpStatus.DISMISSED), active);
 			case ARCHIVED -> cb.notEqual(root.get("status"), TenderStatus.ACTIVE);
 			case FILTERED_OUT -> cb.and(cb.not(notFilteredOut), active);

@@ -70,6 +70,11 @@ function CriteriaFields({ criteria, onSaved }: { criteria: FilterCriteria; onSav
         métier (code CPV ou mot-clé). Une information absente de l&apos;avis ne l&apos;écarte jamais. Un champ vide
         signifie que le critère n&apos;est pas utilisé.
       </p>
+      <p className="hint">
+        Les domaines et les départements choisissent aussi les marchés signés récupérés chaque matin dans « Marchés
+        attribués » (tous les domaines si aucun n&apos;est coché). Les « AO à venir » ne sont pas filtrés : on les filtre
+        depuis leur page.
+      </p>
 
       <fieldset>
         <legend>Critères obligatoires</legend>

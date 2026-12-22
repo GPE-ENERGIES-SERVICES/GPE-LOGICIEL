@@ -47,7 +47,9 @@ public class TedClient {
 			"procedure-type", "classification-cpv", "estimated-value-proc", "estimated-value-cur-proc",
 			"identifier-lot", "title-lot", "publication-date", "deadline-receipt-tender-date-lot",
 			"deadline-receipt-tender-time-lot", "deadline-receipt-request-date-lot",
-			"deadline-receipt-request-time-lot", "document-url-lot", "submission-url-lot");
+			"deadline-receipt-request-time-lot", "document-url-lot", "submission-url-lot", "winner-name",
+			"winner-identifier", "tender-lot-identifier", "tender-value", "tender-value-cur", "winner-decision-date",
+			"contract-conclusion-date");
 
 	private final RestClient restClient;
 

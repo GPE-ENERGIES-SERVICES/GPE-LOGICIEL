@@ -73,9 +73,24 @@ public class ApprochNoticeParser implements SourceParser {
 		TenderDetails details = new TenderDetails(text(project.get("libelle")), description(project),
 				buyer(stored, project), null, null, departments(project), marketTypes(project),
 				ProcedureType.PURCHASE_PROJECT, cpvCodes(project), null, date(stored.get("collectedOn")), null,
-				PROJECT_URL + code, consultationUrl(project), List.of());
-		NoticeType type = OPEN.equals(text(project.get("statut"))) ? NoticeType.CALL_FOR_TENDERS : NoticeType.OTHER;
+				PROJECT_URL + code, consultationUrl(project), List.of(),
+				date(project.get("date_previsionnelle_de_publication")));
+		NoticeType type = OPEN.equals(text(project.get("statut"))) && upcoming(stored, project)
+				? NoticeType.CALL_FOR_TENDERS : NoticeType.OTHER;
 		return new SourceNotice(code, type, List.of(), details, null, null);
+	}
+
+	/**
+	 * Still to come on the day it was read: its forecast publication is not
+	 * passed (or not given). A project whose date passed is launched, and
+	 * comes through the BOAMP or TED, or stale (63 % of the open projects on
+	 * 22/12/2026). One stored whose date passes later leaves « AO à venir »
+	 * there (TenderSearch).
+	 */
+	private static boolean upcoming(JsonNode stored, JsonNode project) {
+		LocalDate publication = date(project.get("date_previsionnelle_de_publication"));
+		LocalDate readOn = date(stored.get("collectedOn"));
+		return publication == null || readOn == null || !publication.isBefore(readOn);
 	}
 
 	/**

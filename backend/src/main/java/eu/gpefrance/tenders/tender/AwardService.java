@@ -5,12 +5,14 @@ import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -48,8 +50,11 @@ public class AwardService {
 
 	private final Clock clock;
 
+	private final PublicContractAwards contracts;
+
 	public AwardService(TenderRepository tenders, TenderAwardRepository awards, FollowUpHistory history,
-			CompanyDirectory company, Clock clock) {
+			CompanyDirectory company, Clock clock, PublicContractAwards contracts) {
+		this.contracts = contracts;
 		this.tenders = tenders;
 		this.awards = awards;
 		this.history = history;
@@ -119,7 +124,7 @@ public class AwardService {
 
 	/** A page of awards, with figures on all those found. */
 	public record AwardSearchResponse(List<AwardResponse> content, int page, int size, long totalElements,
-			int totalPages, long winnerCount, BigDecimal totalAmount) {
+			int totalPages, long winnerCount, BigDecimal totalAmount, Instant contractsUpdatedAt) {
 	}
 
 	/**
@@ -132,6 +137,10 @@ public class AwardService {
 		Tender tender = tenders.findById(tenderId).orElseThrow(() -> new TenderNotFoundException(tenderId));
 		String lotNumber = request.lotNumber() == null || request.lotNumber().isBlank() ? null
 				: request.lotNumber().strip();
+		if (request.source() == TenderAward.Source.DECP) {
+			throw new ErrorResponseException(HttpStatus.BAD_REQUEST, ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+					"Un résultat se saisit comme avis publié ou confirmé à la main."), null);
+		}
 		if (lotNumber != null && tender.getLots().stream().noneMatch(lot -> lot.getNumber().equals(lotNumber))) {
 			throw new ErrorResponseException(HttpStatus.BAD_REQUEST,
 					ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Lot inconnu : " + lotNumber), null);
@@ -157,6 +166,77 @@ public class AwardService {
 		awards.save(award);
 	}
 
+	/**
+	 * Records who won, as an award notice of the tender publishes it: won
+	 * when the winner is the company (its SIREN, or else its name). A result
+	 * confirmed by a user is never replaced. A contract won makes the tender
+	 * AWARDED, lost after an answer REJECTED, when its follow-up allows it.
+	 * @param publishedAt the date of the notice, for an award without date
+	 */
+	@Transactional
+	public void recordFromNotice(Tender tender, List<AwardDetails> found, LocalDate publishedAt, Instant now) {
+		String siren = companySiren();
+		String name = normalize(companyName());
+		for (AwardDetails details : found) {
+			TenderAward award = awards.findOne(tender.getId(), details.lotNumber())
+				.orElseGet(() -> new TenderAward(tender, details.lotNumber()));
+			if (award.getSource() == TenderAward.Source.MANUAL) {
+				continue;
+			}
+			String winnerId = details.winnerId() == null ? "" : details.winnerId().replace(" ", "");
+			boolean won = siren != null && winnerId.startsWith(siren)
+					|| normalize(details.winner()).contains(name);
+			LocalDate awardedAt = details.awardedAt() != null ? details.awardedAt()
+					: Objects.requireNonNullElse(publishedAt, LocalDate.ofInstant(now, ClockConfiguration.ZONE));
+			award.record(details.winner(), details.amount(), awardedAt, TenderAward.Source.NOTICE, won, null, now);
+			awards.save(award);
+			FollowUpStatus current = tender.getFollowUpStatus();
+			FollowUpStatus next = won ? FollowUpStatus.AWARDED
+					: current == FollowUpStatus.SUBMITTED ? FollowUpStatus.REJECTED : null;
+			if (next != null && current != next && current != FollowUpStatus.SIGNED && current.canBecome(next)) {
+				history.change(tender, next, TenderStatusChange.Origin.NOTICE, tender.getFollowUpComment(),
+						"Avis d'attribution publié", null, now);
+			}
+		}
+	}
+
+	/**
+	 * A DECP contract that is the result of a tender already shown: the same
+	 * winner, the same amount to the cent, awarded within four months. The
+	 * DECP gives no notice number to link them, and round amounts are common:
+	 * the winner is needed.
+	 * shortcut: a contract without amount or winner name stays twice; compare the buyer SIRET if the notices give it one day.
+	 */
+	static boolean alreadyShown(AwardResponse contract, List<AwardResponse> fromTenders) {
+		String winner = company(contract.winner());
+		return contract.amount() != null && contract.awardedAt() != null && !winner.isEmpty() && fromTenders.stream()
+			.anyMatch(award -> award.amount() != null && award.amount().compareTo(contract.amount()) == 0
+					&& award.awardedAt() != null
+					&& Math.abs(award.awardedAt().toEpochDay() - contract.awardedAt().toEpochDay()) <= 120
+					&& sameCompany(winner, company(award.winner())));
+	}
+
+	/** The name of a company without accents, punctuation and legal form; empty when unknown. */
+	static String company(String name) {
+		if (name == null || name.matches("Entreprise \\d.*|Attributaire non indiqué")) {
+			return "";
+		}
+		return normalize(name).replaceAll("[^a-z0-9]+", " ")
+			.replaceAll("\\b(sas|sasu|sarl|sa|eurl|sci|snc|societe|ste|ets|entreprise|groupe|mandataire)\\b", " ")
+			.replaceAll("\\s+", " ")
+			.strip();
+	}
+
+	private static boolean sameCompany(String a, String b) {
+		return !b.isEmpty() && (a.equals(b) || a.startsWith(b + " ") || b.startsWith(a + " "));
+	}
+
+	private String companySiren() {
+		String siren = company.profile().getSiren();
+		String siret = company.profile().getSiret();
+		return siren != null ? siren : siret != null && siret.length() >= 9 ? siret.substring(0, 9) : null;
+	}
+
 	@Transactional(readOnly = true)
 	public List<AwardResponse> ofTender(Long tenderId) {
 		return awards.findByTenderIdOrderByLotNumberAscIdAsc(tenderId).stream().map(AwardResponse::from).toList();
@@ -167,7 +247,8 @@ public class AwardService {
 	 * buyer, year, activity, marketType, region, department, city, minAmount,
 	 * maxAmount), the latest first by default; an unknown amount never hides
 	 * one.
-	 * shortcut: filtered in memory, fine for the few thousand awards recorded by hand; a query once award notices are read in bulk.
+	 * The contracts of the DECP are among them (one year of the domains of the company: about 5,000).
+	 * shortcut: filtered in memory, fine for some thousand awards; a query if the DECP read grows to tens of thousands.
 	 */
 	@Transactional(readOnly = true)
 	public AwardSearchResponse search(AwardFilters filters, String sort, int page, int size) {
@@ -175,6 +256,10 @@ public class AwardService {
 			.stream()
 			.filter(award -> award.getTender().getMergedIntoId() == null)
 			.map(AwardResponse::from)
+			.collect(Collectors.toCollection(ArrayList::new));
+		List<AwardResponse> fromTenders = List.copyOf(found);
+		contracts.all().stream().filter(contract -> !alreadyShown(contract, fromTenders)).forEach(found::add);
+		found = found.stream()
 			.filter(filters.predicate())
 			.sorted(order(sort))
 			.toList();
@@ -183,7 +268,7 @@ public class AwardService {
 				found.size(), (found.size() + size - 1) / size,
 				found.stream().map(award -> normalize(award.winner())).distinct().count(),
 				found.stream().map(AwardResponse::amount).filter(Objects::nonNull).reduce(BigDecimal.ZERO,
-						BigDecimal::add));
+						BigDecimal::add), contracts.updatedAt());
 	}
 
 	private static Comparator<AwardResponse> order(String sort) {
@@ -203,10 +288,13 @@ public class AwardService {
 				: Normalizer.normalize(text, Normalizer.Form.NFD).replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
 	}
 
-	/** Filters of GET /api/awards, all combinable, as sent in the request parameters. */
+	/**
+	 * Filters of GET /api/awards, all combinable, as sent in the request parameters.
+	 * @param won {@code true} for the contracts won by the company only
+	 */
 	public record AwardFilters(String q, String winner, String buyer, Integer year, List<String> activity,
 			List<MarketType> marketType, String region, List<String> department, String city, BigDecimal minAmount,
-			BigDecimal maxAmount) {
+			BigDecimal maxAmount, Boolean won) {
 
 		Predicate<AwardResponse> predicate() {
 			List<String> departments = department == null ? List.of()
@@ -226,7 +314,8 @@ public class AwardService {
 						&& (regionDepartments == null || regionDepartments.contains(award.department()))
 						&& contains(award.location(), city)
 						&& (minAmount == null || award.amount() == null || award.amount().compareTo(minAmount) >= 0)
-						&& (maxAmount == null || award.amount() == null || award.amount().compareTo(maxAmount) <= 0);
+						&& (maxAmount == null || award.amount() == null || award.amount().compareTo(maxAmount) <= 0)
+						&& (won == null || award.won() == won);
 			};
 		}
 

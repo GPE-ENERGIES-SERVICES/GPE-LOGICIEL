@@ -126,6 +126,9 @@ Valeurs de `TenderTab` :
 | `DISMISSED` | statut `DISMISSED`, actif |
 | `ARCHIVED` | non actif : clos, annulé ou sans suite (rubrique Archives) |
 | `FILTERED_OUT` | écarté par le filtre, statut `NEW`, actif |
+| `UPCOMING` | projet d'achat APProch (`PURCHASE_PROJECT`), actif, quels que soient les critères de l'entreprise (rubrique AO à venir) |
+
+Les projets d'achat n'apparaissent que dans `UPCOMING` et `FOLLOWED`.
 
 ## `GET /api/tenders` : paramètres
 

@@ -24,6 +24,7 @@ import eu.gpefrance.tenders.ClockConfiguration;
 import eu.gpefrance.tenders.collect.NoticeType;
 import eu.gpefrance.tenders.collect.SourceNotice;
 import eu.gpefrance.tenders.collect.SourceParser;
+import eu.gpefrance.tenders.tender.AwardDetails;
 import eu.gpefrance.tenders.tender.LotDetails;
 import eu.gpefrance.tenders.tender.MarketType;
 import eu.gpefrance.tenders.tender.ProcedureType;
@@ -93,8 +94,9 @@ public class BoampNoticeParser implements SourceParser {
 				amount(findFirst(donnees, AMOUNT_KEYS::contains)), date(record.get("dateparution")), deadline(record),
 				noticeUrl(record, idweb), platformUrl(donnees), lots(donnees));
 
-		return new SourceNotice(idweb, type(record, donnees), linkedIds(record), details, changeDescription(donnees),
-				text(record.get("contractfolderid")));
+		NoticeType type = type(record, donnees);
+		return new SourceNotice(idweb, type, linkedIds(record), details, changeDescription(donnees),
+				text(record.get("contractfolderid")), type == NoticeType.AWARD ? awards(donnees) : List.of());
 	}
 
 	/**
@@ -133,6 +135,228 @@ public class BoampNoticeParser implements SourceParser {
 					: NoticeType.CALL_FOR_TENDERS;
 		}
 		return NoticeType.OTHER;
+	}
+
+	private static final Pattern FN_LOT = Pattern.compile("(?im)^\\s*Lot\\s*N°\\s*0*(\\w+)\\s*-");
+
+	private static final Pattern FN_DATE = Pattern.compile("(?i)Date d'attribution\\s*:\\s*(\\d{2})/(\\d{2})/(\\d{2,4})");
+
+	private static final Pattern FN_AMOUNT = Pattern.compile(
+			"(?i)montant[^0-9\\n]{0,60}?(\\d[\\d \\u00a0\\u202f.]*(?:,\\d{1,2})?)\\s*(?:€|(?:euros?|eur)\\b)");
+
+	private static final Pattern FN_SIRET = Pattern.compile("(?i)siret\\s*:?\\s*(\\d[\\d ]{12,18}\\d)");
+
+	/** « Attributaire : X », « Titulaire lot 1 : X », « attribué à la société X ». */
+	private static final Pattern FN_WINNER = Pattern.compile(
+			"(?i)(?:attributaires?\\s*:?|titulaire[^:\\n]{0,15}:|(?:attribuée?s?|attribution du marché)\\s+(?:à|á|au|a)\\s+)\\s*(?:l'|la |le )?(?:entreprise|société|groupement|cabinet de conseils|cabinet)?\\s*([^,(;\\n]+?)(?=\\s*(?:,|\\(|;|\\n|\\.\\s|\\s-\\s|\\ssise\\b|\\spour\\b|\\sle\\s\\d|\\savec\\b|$))");
+
+	private static final Pattern MAPA_LOT = Pattern.compile("(?i)^\\s*(?:lot\\s*(?:n\\s*°|n°|n|°)?\\s*)?0*(\\w+)");
+
+	/**
+	 * Who won, read in an award notice: the eForms results, the MAPA
+	 * results, or the FNSimple free text. One award per lot; a single award
+	 * is for the whole contract.
+	 */
+	private static List<AwardDetails> awards(JsonNode donnees) {
+		List<AwardDetails> awards;
+		JsonNode result = findFirst(donnees, "efac:NoticeResult"::equals);
+		if (result != null) {
+			awards = eformsAwards(result, donnees);
+		}
+		else if (findFirst(donnees, "resultat"::equals) != null) {
+			awards = mapaAwards(donnees);
+		}
+		else {
+			awards = new ArrayList<>();
+			for (String text : texts(findFirst(donnees, "attributionMarche"::equals))) {
+				awards.addAll(freeTextAwards(text));
+			}
+		}
+		if (awards.size() == 1) {
+			AwardDetails award = awards.getFirst();
+			return List.of(new AwardDetails(null, award.winner(), award.winnerId(), award.amount(), award.awardedAt()));
+		}
+		return awards;
+	}
+
+	private static List<AwardDetails> eformsAwards(JsonNode result, JsonNode donnees) {
+		Map<String, JsonNode> organizations = new java.util.HashMap<>();
+		for (JsonNode organization : list(findFirst(donnees, "efac:Organization"::equals))) {
+			JsonNode company = organization.path("efac:Company");
+			String id = text(company.path("cac:PartyIdentification").get("cbc:ID"));
+			if (id != null) {
+				organizations.put(id, company);
+			}
+		}
+		Map<String, JsonNode> tenders = byId(result.get("efac:LotTender"));
+		Map<String, JsonNode> parties = byId(result.get("efac:TenderingParty"));
+		LocalDate awardedAt = date(findFirst(result, "cbc:AwardDate"::equals));
+		List<AwardDetails> awards = new ArrayList<>();
+		for (JsonNode lotResult : list(result.get("efac:LotResult"))) {
+			if (!"selec-w".equals(text(lotResult.get("cbc:TenderResultCode")))) {
+				continue;
+			}
+			for (JsonNode reference : list(lotResult.get("efac:LotTender"))) {
+				JsonNode tender = tenders.get(text(reference.get("cbc:ID")));
+				if (tender == null) {
+					continue;
+				}
+				JsonNode party = parties.get(text(tender.path("efac:TenderingParty").get("cbc:ID")));
+				JsonNode tenderer = party == null ? null : list(party.get("efac:Tenderer")).stream().findFirst().orElse(null);
+				JsonNode company = tenderer == null ? null : organizations.get(text(tenderer.get("cbc:ID")));
+				String name = company == null ? null : text(company.path("cac:PartyName").get("cbc:Name"));
+				if (name == null) {
+					continue;
+				}
+				String lot = text(tender.path("efac:TenderLot").get("cbc:ID"));
+				awards.add(new AwardDetails(lot == null ? null : lotNumber(lot, awards.size() + 1),
+						TextCleaner.cleanLine(name), text(company.path("cac:PartyLegalEntity").get("cbc:CompanyID")),
+						amount(tender.path("cac:LegalMonetaryTotal").get("cbc:PayableAmount")), awardedAt));
+			}
+		}
+		return awards;
+	}
+
+	private static List<AwardDetails> mapaAwards(JsonNode donnees) {
+		LocalDate awardedAt = date(findFirst(donnees, "dateAttribution"::equals));
+		List<JsonNode> holders = new ArrayList<>();
+		collectObjectsWith(donnees, "resultat", holders);
+		List<AwardDetails> awards = new ArrayList<>();
+		for (JsonNode holder : holders) {
+			JsonNode awarded = holder.path("resultat").path("attribue");
+			JsonNode titulaire = list(awarded.get("titulaire")).stream().findFirst().orElse(null);
+			String name = titulaire == null ? null
+					: firstText(titulaire.get("PersonneMorale"), titulaire.get("denomination"), titulaire.get("nom"));
+			if (name == null) {
+				continue;
+			}
+			String lot = text(holder.get("numLot"));
+			Matcher number = lot == null ? null : MAPA_LOT.matcher(lot);
+			awards.add(new AwardDetails(number != null && number.find() ? number.group(1) : null,
+					TextCleaner.cleanLine(name), null, amount(awarded.get("montant")), awardedAt));
+		}
+		return awards;
+	}
+
+	/**
+	 * The FNSimple result is free text: most buyers fill the BOAMP form
+	 * (« Date d'attribution », the winner and its address, « Montant Ht »),
+	 * others write a sentence (« attribué à X », « Titulaire : X »).
+	 * shortcut: a wording not covered gives no award, the result is then set by hand; widen the patterns if many are missed.
+	 */
+	static List<AwardDetails> freeTextAwards(String text) {
+		List<AwardDetails> awards = new ArrayList<>();
+		Matcher lots = FN_LOT.matcher(text);
+		List<Integer> starts = new ArrayList<>();
+		List<String> numbers = new ArrayList<>();
+		while (lots.find()) {
+			starts.add(lots.start());
+			numbers.add(lots.group(1));
+		}
+		if (starts.isEmpty()) {
+			starts.add(0);
+			numbers.add(null);
+		}
+		for (int i = 0; i < starts.size(); i++) {
+			String block = text.substring(starts.get(i), i + 1 < starts.size() ? starts.get(i + 1) : text.length());
+			String winner = freeTextWinner(block);
+			if (winner == null) {
+				continue;
+			}
+			Matcher siret = FN_SIRET.matcher(block);
+			awards.add(new AwardDetails(numbers.get(i), winner,
+					siret.find() ? siret.group(1).replace(" ", "") : null, freeTextAmount(block), freeTextDate(block)));
+		}
+		return awards;
+	}
+
+	private static String freeTextWinner(String block) {
+		String[] lines = block.strip().split("\\R+");
+		// The BOAMP form: the winner and its address on the line before the amount.
+		for (int i = 1; i < lines.length; i++) {
+			if (lines[i].strip().toLowerCase(java.util.Locale.ROOT).startsWith("montant") && !lines[i - 1].contains(":")) {
+				return winnerName(lines[i - 1].split(",")[0]);
+			}
+		}
+		Matcher sentence = FN_WINNER.matcher(block);
+		if (sentence.find()) {
+			return winnerName(sentence.group(1));
+		}
+		// Only the name of the winner.
+		String only = block.strip();
+		if (lines.length == 1 && only.length() <= 80 && !only.matches("(?s).*\\d.*")
+				&& !only.toLowerCase(java.util.Locale.ROOT).matches("(?s).*(sans suite|infructueu|annul|voir|offre).*")) {
+			return winnerName(only);
+		}
+		return null;
+	}
+
+	private static String winnerName(String value) {
+		String name = TextCleaner.cleanLine(value);
+		return name == null || name.length() < 2 || name.length() > 300 ? null : name;
+	}
+
+	private static BigDecimal freeTextAmount(String block) {
+		Matcher matcher = FN_AMOUNT.matcher(block);
+		if (!matcher.find()) {
+			return null;
+		}
+		String value = matcher.group(1).replaceAll("[ \\u00a0\\u202f]", "");
+		// « 263.145,45 » : the dots group thousands when a comma gives the cents.
+		value = value.contains(",") ? value.replace(".", "").replace(',', '.') : value;
+		try {
+			BigDecimal amount = new BigDecimal(value);
+			return amount.signum() > 0 ? amount : null;
+		}
+		catch (NumberFormatException ex) {
+			return null;
+		}
+	}
+
+	private static LocalDate freeTextDate(String block) {
+		Matcher matcher = FN_DATE.matcher(block);
+		if (!matcher.find()) {
+			return null;
+		}
+		int year = Integer.parseInt(matcher.group(3));
+		try {
+			return LocalDate.of(year < 100 ? 2000 + year : year, Integer.parseInt(matcher.group(2)),
+					Integer.parseInt(matcher.group(1)));
+		}
+		catch (java.time.DateTimeException ex) {
+			return null;
+		}
+	}
+
+	private static List<JsonNode> list(JsonNode node) {
+		if (node == null || node.isNull() || node.isMissingNode()) {
+			return List.of();
+		}
+		return node.isArray() ? List.copyOf(node.values()) : List.of(node);
+	}
+
+	private static Map<String, JsonNode> byId(JsonNode node) {
+		Map<String, JsonNode> byId = new java.util.HashMap<>();
+		for (JsonNode item : list(node)) {
+			String id = text(item.get("cbc:ID"));
+			if (id != null) {
+				byId.putIfAbsent(id, item);
+			}
+		}
+		return byId;
+	}
+
+	private static void collectObjectsWith(JsonNode node, String key, List<JsonNode> found) {
+		if (node.isObject()) {
+			if (node.has(key)) {
+				found.add(node);
+				return;
+			}
+			node.values().forEach(child -> collectObjectsWith(child, key, found));
+		}
+		else if (node.isArray()) {
+			node.values().forEach(child -> collectObjectsWith(child, key, found));
+		}
 	}
 
 	private static List<String> linkedIds(JsonNode record) {

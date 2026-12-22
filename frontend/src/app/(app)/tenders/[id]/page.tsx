@@ -246,6 +246,9 @@ function TenderDetails() {
     (tender.platformUrl ? hostOf(tender.platformUrl) : null);
   const cpv =
     tender.cpv ?? tender.cpvCodes.map((code) => ({ code, label: "" }));
+  // Once the DCE is analysed, the notice is folded: the work is in the tabs below.
+  const analysed = journey.summary === "done";
+  const Notice = analysed ? "details" : "div";
 
   return (
     <article className="tender-page">
@@ -308,9 +311,11 @@ function TenderDetails() {
                   Accéder à la consultation
                 </a>
               )}
-              <a href="#dce" className="button">
-                Déposer le DCE
-              </a>
+              {!analysed && (
+                <a href="#dce" className="button">
+                  Déposer le DCE
+                </a>
+              )}
               {tender.noticeUrl && (
                 <a
                   href={tender.noticeUrl}
@@ -318,11 +323,13 @@ function TenderDetails() {
                   rel="noopener noreferrer"
                   className="hero-link"
                 >
-                  Voir l&apos;avis sur le {tender.source}
+                  {tender.source === "APPROCH" ? "Voir le projet sur APProch" : <>Voir l&apos;avis sur le {tender.source}</>}
                 </a>
               )}
             </div>
           </div>
+          <Notice className="hero-more">
+          {analysed && <summary>Détails de l&apos;avis</summary>}
           {/* What the banner and the line above do not say yet, each leading where it is detailed. */}
           <nav className="key-links" aria-label="Repères">
             <a href="#infos" className="key-link">
@@ -432,13 +439,10 @@ function TenderDetails() {
                 </dl>
               </section>
 
+                {available("noticeDetails") && info && (
                 <section className="notice-block tone-warning">
                   <h2>À prévoir</h2>
-                  {!available("noticeDetails") || !info ? (
-                    <p className="muted small">
-                      Non renseigné dans l&apos;avis : relevé dans le DCE.
-                    </p>
-                  ) : (
+                  {(
                     <dl className="notice-facts">
                       <Fact label="Visite">
                         {visit?.required ? (
@@ -466,6 +470,7 @@ function TenderDetails() {
                     </dl>
                   )}
                 </section>
+                )}
             </div>
 
             {tender.lots.length > 0 && (
@@ -508,9 +513,15 @@ function TenderDetails() {
             )}
 
             <p className="notice-source">
-              {tender.source === MANUAL_SOURCE ? "Ajouté manuellement" : `Avis ${tender.source} n° ${tender.externalId}`}
+              {tender.source === MANUAL_SOURCE
+                ? "Ajouté manuellement"
+                : tender.source === "APPROCH"
+                  ? // Licence Ouverte 2.0: the producer is named; the date of the last update is on the AO à venir page.
+                    `Projet d'achat APProch n° ${tender.externalId} · Source : Direction des Achats de l'État, Licence Ouverte 2.0`
+                  : `Avis ${tender.source} n° ${tender.externalId}`}
             </p>
           </div>
+          </Notice>
         </div>
       </header>
 
@@ -543,11 +554,15 @@ function TenderDetails() {
             content: (
               <section className="card section tone-violet">
                 <h2>Analyse du DCE</h2>
-                <DecisionSection
+                <AnalysisSection
                   tenderId={tender.id}
-                  followUp={{ status: tender.followUpStatus, by: tender.followUpBy, at: tender.followUpAt, }}
+                  decision={
+                    <DecisionSection
+                      tenderId={tender.id}
+                      followUp={{ status: tender.followUpStatus, by: tender.followUpBy, at: tender.followUpAt }}
+                    />
+                  }
                 />
-                <AnalysisSection tenderId={tender.id} />
               </section>
             ),
           },

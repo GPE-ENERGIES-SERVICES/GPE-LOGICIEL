@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import eu.gpefrance.tenders.document.DceLinkService;
+import eu.gpefrance.tenders.tender.AwardService;
 import eu.gpefrance.tenders.tender.NoticeKind;
 import eu.gpefrance.tenders.tender.Tender;
 import eu.gpefrance.tenders.tender.TenderMatch;
@@ -64,6 +65,8 @@ public class NormalizationService {
 
 	private final DceLinkService dceLinks;
 
+	private final AwardService awards;
+
 	private final Map<String, SourceParser> parsers;
 
 	private final TransactionTemplate transaction;
@@ -72,12 +75,13 @@ public class NormalizationService {
 
 	public NormalizationService(RawNoticeRepository rawNotices, TenderRepository tenders,
 			TenderNoticeRepository tenderNotices, TenderMatchRepository matches, DceLinkService dceLinks,
-			List<SourceParser> parsers, TransactionTemplate transaction, Clock clock) {
+			AwardService awards, List<SourceParser> parsers, TransactionTemplate transaction, Clock clock) {
 		this.rawNotices = rawNotices;
 		this.tenders = tenders;
 		this.tenderNotices = tenderNotices;
 		this.matches = matches;
 		this.dceLinks = dceLinks;
+		this.awards = awards;
 		this.parsers = parsers.stream().collect(Collectors.toUnmodifiableMap(SourceParser::source, Function.identity()));
 		this.transaction = transaction;
 		this.clock = clock;
@@ -130,6 +134,11 @@ public class NormalizationService {
 					// Where to obtain the consultation file, as this notice gives it, with its source.
 					dceLinks.record(applied.tender().getId(), notice.getSource(), parsed.details().platformUrl(),
 							clock.instant());
+					// Who won, read in an award notice, becomes the result of the tender.
+					if (parsed.type() == NoticeType.AWARD && !parsed.awards().isEmpty()) {
+						awards.recordFromNotice(applied.tender(), parsed.awards(), parsed.details().publishedAt(),
+								clock.instant());
+					}
 				}
 				notice.markNormalized(applied.note(), parsed.linkedIds(), clock.instant());
 				return applied.outcome();

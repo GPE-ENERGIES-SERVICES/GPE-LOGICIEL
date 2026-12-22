@@ -171,6 +171,8 @@ function inTab(tender: TenderDetail, tab: TenderTab): boolean {
       return !active;
     case "FILTERED_OUT":
       return filteredOut && active;
+    case "UPCOMING":
+      return tender.procedureType === "PURCHASE_PROJECT" && active;
   }
 }
 

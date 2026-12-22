@@ -551,6 +551,12 @@ même nom de source (par exemple `TED`), sur le modèle de `collect/boamp` :
    (type d'avis, avis liés de la même source, `TenderDetails`). Une information absente reste
    `null` ou vide.
 
+Une source d'**annonces** (projets d'achat avant tout appel d'offres, comme APProch) suit le même
+modèle : son parseur donne `ProcedureType.PURCHASE_PROJECT` et la date de publication prévue
+(`TenderDetails.forecastPublication`). Ses consultations vont alors dans la rubrique « AO à venir »
+(onglet `UPCOMING`), jamais dans les autres listes, et la quittent le lendemain de leur date
+prévue. Les critères de l'entreprise ne s'y appliquent pas : on filtre depuis la page.
+
 Rien d'autre à modifier : `CollectService`, `NormalizationService` et `CollectScheduler`
 trouvent les connecteurs et les parseurs par injection. Chaque source a son verrou, son point
 de départ, son journal (`collect_run.source`) et son bilan ; l'échec d'une source n'arrête pas les
@@ -697,7 +703,12 @@ projets sont en open data (Licence Ouverte 2.0) sur `data.economie.gouv.fr`, jeu
   vers la fiche `…/project/{code}` ; le lien vers la consultation publiée (PLACE le plus souvent),
   quand l'acheteur l'a donné, est gardé comme lien DCE. Aucun identifiant de procédure : jamais de
   rattachement ni de proposition de rapprochement avec le BOAMP ou TED. Un projet dont le statut
-  n'est plus « Ouvert » est ignoré.
+  n'est plus « Ouvert », ou dont la publication prévue est passée le jour de sa lecture (lancé, donc
+  reçu par le BOAMP ou TED, ou abandonné : 63 % des projets ouverts le 22/12/2026), est ignoré.
+  La date prévue est gardée (`tender.forecast_publication`, V64) : un projet quitte « AO à
+  venir » une fois passée.
+- **Activé le 22/12/2026** (`COLLECT_DISABLED_SOURCES=AWS`). Mention exigée par la Licence
+  Ouverte 2.0 (producteur et date de mise à jour) : en tête de « AO à venir » et sur la fiche.
 
 Vérification réelle du 21/10/2026 (base jetable Testcontainers, deux collectes successives) :
 10 744 projets reçus, 10 744 consultations, 0 erreur, 0 rejet ; deuxième collecte : 0 nouvel avis,
@@ -800,6 +811,53 @@ jetable avec le BOAMP : idempotence, date limite modifiée, données de l'équip
 consultations AWS et BOAMP, propositions dans les deux sens, échec isolé puis reprise ; désactivation
 par défaut ; liaison des variables d'environnement). **Aucune collecte automatisée réelle n'a encore
 été faite.**
+
+### Données essentielles (marchés signés, « Marchés attribués »)
+
+Les marchés signés par les acheteurs publics viennent des **données essentielles de la commande
+publique** (DECP, arrêté du 22/12/2022), jeu `decp-2022-marches-valides` de `data.economie.gouv.fr`
+(Licence Ouverte 2.0, sans compte ni clé, `decp.base-url`). Ce ne sont pas des avis : ils ne créent
+pas de consultation et sont gardés à part (`public_contract`, V67), sans passer par
+`SourceConnector`/`SourceParser`, qui produisent des consultations.
+
+- **Lecture** (`contract/DecpCollector`) : chaque matin à 6 h (`decp.cron`) et au premier démarrage
+  si la table est vide, sur son propre fil. Une requête d'export, limitée aux codes CPV des domaines
+  (`DomainRules.cpvPrefixes`) et aux 12 derniers mois (`decp.months`), puis les mêmes règles de domaine
+  que les consultations (`DomainRules.of(texte, cpv)`). Ce qui est lu suit les **critères de
+  l'entreprise** (Paramètres > Collecte) : ses domaines (tous si aucun) et ses départements (un marché
+  de département inconnu est gardé). Environ 5 300 marchés par an pour les trois domaines (22/12/2026).
+  Un marché relu (même acheteur, identifiant et date de notification) est mis à jour.
+- **Noms** (`contract/CompanyNames`) : le jeu ne donne que les SIRET ; le nom vient de l'API Recherche
+  d'entreprises (`approch.companies-url`), demandé une fois par SIREN et gardé dans `company_name`
+  (200 ms entre deux demandes). Le premier chargement prend donc une vingtaine de minutes.
+- **Affichage** (`tender/PublicContractAwards`) : dans `GET /api/awards`, avec les résultats
+  enregistrés sur les consultations, `source = DECP`, sans consultation (`tenderId` nul, `id`
+  négatif). « Gagné par GPE » : SIRET du titulaire commençant par le SIREN de l'entreprise. Mention
+  de la licence (producteur, date de mise à jour `contractsUpdatedAt`) en tête de la page.
+- **Doublons** : les avis d'attribution ne donnent presque jamais le SIRET du titulaire. Un marché
+  DECP est masqué quand un résultat de consultation a le même titulaire (nom sans forme juridique),
+  le même montant au centime et une date à moins de 120 jours (`AwardService.alreadyShown`). Sans
+  nom de titulaire (annuaire indisponible) ou sans montant, les deux lignes restent.
+
+### Résultats lus dans les avis d'attribution
+
+Chaque avis d'attribution BOAMP ou TED rattaché à une consultation donne ses titulaires
+(`SourceNotice.awards`, enregistrés par `AwardService.recordFromNotice`, source `NOTICE`), un par
+lot :
+
+- **BOAMP eForms** : `efac:LotResult` « selec-w » → offre → soumissionnaire → organisation (nom,
+  identifiant), montant `PayableAmount`, date `AwardDate`.
+- **BOAMP MAPA** : `resultat/attribue/titulaire`, `montant`, `dateAttribution`.
+- **BOAMP FNSimple** : texte libre ; le formulaire du BOAMP (titulaire sur la ligne avant
+  « Montant ») ou une phrase (« attribué à X », « Titulaire : X »). Une autre tournure ne donne
+  rien : le résultat se saisit alors à la main.
+- **TED** : champs `winner-name`, `tender-lot-identifier`, `tender-value`, `winner-identifier`.
+
+« Gagné » : identifiant commençant par le SIREN de l'entreprise, ou nom contenant sa raison
+sociale. Un résultat confirmé à la main n'est jamais remplacé. Gagné, la consultation passe
+« Attribué » ; perdu après une réponse envoyée, « Refusé ». Les avis collectés avant cette lecture
+ont été relus une fois depuis la base au démarrage (`NoticeAwardsBackfill`).
+- **Désactivation** : `decp.enabled=false`.
 
 ### Rapprochement entre sources
 

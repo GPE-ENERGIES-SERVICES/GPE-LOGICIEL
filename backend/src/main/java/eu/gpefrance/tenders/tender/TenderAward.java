@@ -31,7 +31,10 @@ public class TenderAward {
 		NOTICE,
 
 		/** Confirmed by a user. */
-		MANUAL
+		MANUAL,
+
+		/** A contract of the DECP open data, never stored as a TenderAward (see PublicContractAwards). */
+		DECP
 
 	}
 

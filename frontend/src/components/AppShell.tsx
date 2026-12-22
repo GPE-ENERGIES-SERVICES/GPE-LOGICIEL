@@ -15,7 +15,6 @@ import { BRAND, PRODUCT_NAME } from "@/lib/brand";
 import { useLoader } from "@/lib/useLoader";
 import { getAlerts } from "@/services/alertApi";
 import { companyFileUrl, getProfile } from "@/services/companyApi";
-import { getDuplicateGroups } from "@/services/duplicateApi";
 import { getAdministrativeForms } from "@/services/responseApi";
 import { available } from "@/services/http";
 
@@ -48,6 +47,13 @@ const SECTIONS: Section[] = [
     label: "Tous les AO",
     title: "Tous les appels d'offres",
     icon: "tenders",
+    group: "Appels d'offres",
+  },
+  {
+    href: "/upcoming",
+    label: "AO à venir",
+    title: "Appels d'offres à venir",
+    icon: "clock",
     group: "Appels d'offres",
   },
   {
@@ -137,14 +143,7 @@ const SECTIONS: Section[] = [
     group: "Réponse",
   },
   { href: "/company", label: "Entreprise", icon: "building", separator: true },
-  {
-    href: "/supervision",
-    label: "Supervision",
-    icon: "eye",
-    admin: true,
-    separator: true,
-  },
-  { href: "/settings", label: "Paramètres", icon: "settings" },
+  { href: "/settings", label: "Paramètres", icon: "settings", separator: true },
 ];
 
 const NAV_COLLAPSED_KEY = "gpe-nav-collapsed";
@@ -327,23 +326,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const logo = profile.data?.logo ? companyFileUrl(profile.data.logo.id) : BRAND.logo.src;
   const admin = user.role === "ADMIN";
   const sections = SECTIONS.filter((section) => !section.admin || admin);
-  // shortcut: read when the application opens, not again after each decision; a reload updates it.
-  const duplicates = useLoader(
-    () => (admin ? getDuplicateGroups() : Promise.resolve([])),
-    "nav-duplicates",
-  );
-  // shortcut: same as the duplicates, read when the application opens; a reload updates it.
+  // shortcut: read when the application opens, not again after each change; a reload updates it.
   const alerts = useLoader(
     () => (available("alerts") ? getAlerts() : Promise.resolve([])),
     "nav-alerts",
   );
-  // shortcut: same as the duplicates, read when the application opens; a reload updates it.
+  // shortcut: read when the application opens, not again after each change; a reload updates it.
   const forms = useLoader(() => getAdministrativeForms(), "nav-administrative");
   const badges = {
     "/administrative": (forms.data ?? []).filter(
       (form) => form.status === "TO_VALIDATE",
     ).length,
-    "/supervision": duplicates.data?.length ?? 0,
     "/alerts": (alerts.data ?? [])
       .filter((alert) => alert.active)
       .reduce((sum, alert) => sum + alert.newCount, 0),

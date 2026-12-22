@@ -46,6 +46,7 @@ class ApprochNoticeParserTests {
 		assertThat(details.departments()).containsExactly("72");
 		assertThat(details.publishedAt()).isEqualTo(LocalDate.of(2026, 10, 21));
 		assertThat(details.deadline()).isNull();
+		assertThat(details.forecastPublication()).isEqualTo(LocalDate.of(2026, 11, 8));
 		assertThat(details.estimatedAmount()).isNull();
 		assertThat(details.reference()).isNull();
 		assertThat(details.noticeUrl()).isEqualTo("https://projets-achats.marches-publics.gouv.fr/project/66108");
@@ -60,7 +61,7 @@ class ApprochNoticeParserTests {
 
 		assertThat(description).startsWith("Fourniture de composants électroniques")
 			.contains("Projet d'achat prévisionnel publié sur APProch : ce n'est pas un avis d'appel d'offres.",
-					"Publication prévisionnelle de la consultation : 08/04/2026",
+					"Publication prévisionnelle de la consultation : 08/11/2026",
 					"Date cible de remise des offres : 30/11/2026", "Procédure envisagée : Appel d'offres ouvert",
 					"Montant estimé : 100k - 500k€", "Durée prévisionnelle : 48 mois");
 	}
@@ -92,6 +93,19 @@ class ApprochNoticeParserTests {
 		project.put("statut", "Clôturé");
 
 		assertThat(parser.parse(stored(project, null)).type()).isEqualTo(NoticeType.OTHER);
+	}
+
+	@Test
+	void keepsOnlyTheProjectsStillToCome() {
+		ObjectNode project = project(0);
+		project.put("date_previsionnelle_de_publication", "2026-10-20");
+		assertThat(parser.parse(stored(project, null)).type()).isEqualTo(NoticeType.OTHER);
+
+		project.put("date_previsionnelle_de_publication", "2026-10-21");
+		assertThat(parser.parse(stored(project, null)).type()).isEqualTo(NoticeType.CALL_FOR_TENDERS);
+
+		project.putNull("date_previsionnelle_de_publication");
+		assertThat(parser.parse(stored(project, null)).type()).isEqualTo(NoticeType.CALL_FOR_TENDERS);
 	}
 
 	@Test

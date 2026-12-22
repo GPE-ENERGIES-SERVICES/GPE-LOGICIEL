@@ -41,7 +41,7 @@ export type StatusChange = {
   changedAt: string;
 };
 
-export type TenderTab = "NEW" | "TO_PROCESS" | "FOLLOWED" | "ALL" | "DISMISSED" | "ARCHIVED" | "FILTERED_OUT";
+export type TenderTab = "NEW" | "TO_PROCESS" | "FOLLOWED" | "ALL" | "DISMISSED" | "ARCHIVED" | "FILTERED_OUT" | "UPCOMING";
 
 export type NoticeKind = "INITIAL" | "RECTIFICATION" | "AWARD" | "CANCELLATION";
 

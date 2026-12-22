@@ -48,18 +48,32 @@ public final class DomainRules {
 	private static final Pattern VEHICLES = Pattern.compile("v[ée]hicules?\\s+[ée]lectriques?",
 			Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
+	/** Every domain, in the fixed order. */
+	public static final List<String> ALL = List.of(ELECTRICITY, PHOTOVOLTAIC, IRVE);
+
 	private DomainRules() {
+	}
+
+	/** The CPV prefixes of these domains, to ask a source only for their contracts. */
+	public static List<String> cpvPrefixes(List<String> domains) {
+		return domains.stream().flatMap(domain -> CPV_PREFIXES.getOrDefault(domain, List.of()).stream()).toList();
 	}
 
 	/** @return the domains found, in a fixed order; empty when none */
 	public static List<String> of(Tender tender) {
-		String searchable = TenderFilter.searchableText(tender);
+		return of(TenderFilter.searchableText(tender), tender.getCpvCodes());
+	}
+
+	/**
+	 * The same rules on any text and CPV codes, such as a signed contract.
+	 * @return the domains found, in a fixed order; empty when none
+	 */
+	public static List<String> of(String searchable, List<String> cpvCodes) {
 		TextMatcher text = new TextMatcher(searchable);
 		TextMatcher withoutVehicles = new TextMatcher(VEHICLES.matcher(searchable).replaceAll(" "));
 		List<String> domains = new ArrayList<>();
 		for (String domain : List.of(ELECTRICITY, PHOTOVOLTAIC, IRVE)) {
-			boolean byCpv = tender.getCpvCodes()
-				.stream()
+			boolean byCpv = cpvCodes.stream()
 				.anyMatch(code -> CPV_PREFIXES.get(domain).stream().anyMatch(code::startsWith));
 			TextMatcher words = ELECTRICITY.equals(domain) ? withoutVehicles : text;
 			if (byCpv || KEYWORDS.get(domain).stream().anyMatch(words::contains)) {

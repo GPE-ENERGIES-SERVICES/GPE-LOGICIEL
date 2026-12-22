@@ -27,6 +27,12 @@ const SORT_OPTIONS = [
   { value: "amount", label: "Montant croissant" },
 ];
 
+const SOURCE_LABELS: Record<NonNullable<AwardedContract["source"]>, string> = {
+  NOTICE: "Avis publié",
+  MANUAL: "Confirmé manuellement",
+  DECP: "Données essentielles",
+};
+
 type RowProps = {
   award: AwardedContract;
   from: string;
@@ -50,7 +56,7 @@ function AwardItem({ award, from, onWinner }: RowProps) {
           <>
             {award.won && <span className="badge success">Gagné par GPE</span>}
             {award.source && (
-              <span className="badge muted-badge">{award.source === "NOTICE" ? "Avis publié" : "Confirmé manuellement"}</span>
+              <span className="badge muted-badge">{SOURCE_LABELS[award.source]}</span>
             )}
           </>
         ),
@@ -87,7 +93,7 @@ function AwardList() {
   const [searchParams, navigate] = useUrlParams();
   const pathname = usePathname();
   const text = searchParams.get("q") ?? "";
-  const filtered = Boolean(text) || AWARD_FILTERS.some((key) => searchParams.get(key));
+  const filtered = Boolean(text || searchParams.get("won")) || AWARD_FILTERS.some((key) => searchParams.get(key));
   const page = Number(searchParams.get("page") ?? "0");
   const query = searchParams.toString();
   const from = query ? `${pathname}?${query}` : pathname;
@@ -101,6 +107,20 @@ function AwardList() {
         Résultats d&apos;attribution, un par lot : attributaire et montant, dont les marchés gagnés par GPE. Cliquez sur
         un attributaire pour voir ses marchés.
       </p>
+      {/* Licence Ouverte 2.0: the producer and the date of the last update must be shown. */}
+      <p className="hint">
+        Marchés signés des 12 derniers mois dans les domaines et départements choisis dans les{" "}
+        <Link href="/settings/collect">critères de l&apos;entreprise</Link>. Source : Données essentielles de la
+        commande publique, ministère de l&apos;Économie (
+        <a href="https://data.economie.gouv.fr/explore/dataset/decp-2022-marches-valides/" target="_blank" rel="noopener noreferrer">
+          data.economie.gouv.fr
+        </a>
+        ), sous{" "}
+        <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener noreferrer">
+          Licence Ouverte 2.0
+        </a>
+        {data?.contractsUpdatedAt ? ` · mis à jour le ${formatDate(data.contractsUpdatedAt)}` : " · premier chargement en cours"}.
+      </p>
 
       <SearchForm
         value={text}
@@ -108,6 +128,24 @@ function AwardList() {
         onSearch={(value) => navigate({ q: value, page: null })}
       />
       <TenderFilters params={searchParams} onApply={navigate} fields={AWARD_FILTERS} />
+
+      <div className="tabs" role="tablist">
+        {[
+          { won: null, label: "Tous" },
+          { won: "true", label: "Gagnés par GPE" },
+        ].map((option) => (
+          <button
+            key={option.label}
+            type="button"
+            role="tab"
+            aria-selected={searchParams.get("won") === option.won}
+            className={searchParams.get("won") === option.won ? "tab active" : "tab"}
+            onClick={() => navigate({ won: option.won, page: null })}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
 
       {list.error && <p className="banner error">{list.error}</p>}
       {list.loading && !data && <p className="page-message">Chargement…</p>}

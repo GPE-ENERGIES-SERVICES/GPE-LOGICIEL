@@ -96,6 +96,9 @@ public class Tender {
 
 	private Instant deadline;
 
+	@Column(name = "forecast_publication")
+	private LocalDate forecastPublication;
+
 	@Column(name = "notice_url")
 	private String noticeUrl;
 
@@ -199,6 +202,7 @@ public class Tender {
 		estimatedAmount = firstNonNull(details.estimatedAmount(), estimatedAmount);
 		publishedAt = firstNonNull(publishedAt, details.publishedAt());
 		deadline = firstNonNull(details.deadline(), deadline);
+		forecastPublication = firstNonNull(details.forecastPublication(), forecastPublication);
 		noticeUrl = firstNonNull(noticeUrl, details.noticeUrl());
 		platformUrl = firstNonNull(details.platformUrl(), platformUrl);
 		if (!details.lots().isEmpty()) {
@@ -488,6 +492,10 @@ public class Tender {
 
 	public Instant getDeadline() {
 		return deadline;
+	}
+
+	public LocalDate getForecastPublication() {
+		return forecastPublication;
 	}
 
 	public String getNoticeUrl() {

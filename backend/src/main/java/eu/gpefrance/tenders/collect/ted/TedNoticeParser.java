@@ -22,6 +22,7 @@ import eu.gpefrance.tenders.ClockConfiguration;
 import eu.gpefrance.tenders.collect.NoticeType;
 import eu.gpefrance.tenders.collect.SourceNotice;
 import eu.gpefrance.tenders.collect.SourceParser;
+import eu.gpefrance.tenders.tender.AwardDetails;
 import eu.gpefrance.tenders.tender.LotDetails;
 import eu.gpefrance.tenders.tender.MarketType;
 import eu.gpefrance.tenders.tender.ProcedureType;
@@ -113,8 +114,60 @@ public class TedNoticeParser implements SourceParser {
 				text(notice.get("internal-identifier-proc")), location(notice), departments(notice),
 				marketTypes(notice), procedure(notice), cpvCodes(notice), amount(notice),
 				publishedAt(notice), deadline(notice), noticeUrl(notice, number), platformUrl(notice), lots(notice));
-		return new SourceNotice(number, type(notice), linkedIds(notice), details, changeDescription(notice),
-				text(notice.get("procedure-identifier")));
+		NoticeType type = type(notice);
+		return new SourceNotice(number, type, linkedIds(notice), details, changeDescription(notice),
+				text(notice.get("procedure-identifier")), type == NoticeType.AWARD ? awards(notice) : List.of());
+	}
+
+	/**
+	 * Who won: TED gives one value per winning tender in each field, in the
+	 * same order. A single award is for the whole contract.
+	 */
+	static List<AwardDetails> awards(JsonNode notice) {
+		List<String> winners = languageTexts(notice.get("winner-name"));
+		List<String> lots = texts(notice.get("tender-lot-identifier"));
+		List<String> ids = texts(notice.get("winner-identifier"));
+		List<String> values = texts(notice.get("tender-value"));
+		List<String> dates = texts(notice.get("winner-decision-date"));
+		if (dates.isEmpty()) {
+			dates = texts(notice.get("contract-conclusion-date"));
+		}
+		boolean euros = !texts(notice.get("tender-value-cur")).stream().anyMatch(currency -> !currency.equals("EUR"));
+		List<AwardDetails> awards = new ArrayList<>();
+		for (int i = 0; i < winners.size(); i++) {
+			String lot = winners.size() > 1 ? at(lots, i, winners.size()) : null;
+			Matcher matcher = lot == null ? null : LOT.matcher(lot);
+			String value = euros ? at(values, i, winners.size()) : null;
+			String date = dates.size() == winners.size() ? dates.get(i) : dates.stream().findFirst().orElse(null);
+			awards.add(new AwardDetails(matcher != null && matcher.matches() ? matcher.group(1) : lot,
+					clean(winners.get(i)), at(ids, i, winners.size()), positive(value),
+					date == null || date.length() < 10 ? null : parseDate(date.substring(0, 10))));
+		}
+		return awards;
+	}
+
+	/** The value at the index when the field has one per winner, else none. */
+	private static String at(List<String> values, int index, int size) {
+		return values.size() == size ? values.get(index) : null;
+	}
+
+	private static BigDecimal positive(String value) {
+		try {
+			BigDecimal amount = value == null ? null : new BigDecimal(value.strip());
+			return amount != null && amount.signum() > 0 ? amount : null;
+		}
+		catch (NumberFormatException ex) {
+			return null;
+		}
+	}
+
+	private static LocalDate parseDate(String value) {
+		try {
+			return LocalDate.parse(value);
+		}
+		catch (DateTimeParseException ex) {
+			return null;
+		}
 	}
 
 	private static NoticeType type(JsonNode notice) {

@@ -26,6 +26,12 @@ public enum TenderTab {
 	ARCHIVED,
 
 	/** Excluded by the filter, no decision yet, open: to check the filter does not hide good tenders. */
-	FILTERED_OUT
+	FILTERED_OUT,
+
+	/**
+	 * Purchase projects (APProch), open, whatever the criteria of the company:
+	 * forecasts, kept out of every other view but FOLLOWED.
+	 */
+	UPCOMING
 
 }

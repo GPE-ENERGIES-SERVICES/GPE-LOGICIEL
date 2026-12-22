@@ -212,6 +212,7 @@ export const TENDER_TAB_LABELS: Record<TenderTab, string> = {
   DISMISSED: "Écartés",
   ARCHIVED: "Archivés",
   FILTERED_OUT: "Hors critères",
+  UPCOMING: "À venir",
 };
 
 /** The domains of GPE; the same codes as AlertService.ACTIVITIES on the server. */
