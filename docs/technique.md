@@ -599,40 +599,38 @@ stockés étant ignorés (`raw_notice` unique par source et identifiant) et les 
 jamais modifiées.
 
 **Rattrapage** (`CollectCatchUp`) : une source active « a manqué le dernier créneau » quand aucune
-collecte n'a démarré depuis le dernier horaire de `collect.cron` (sur 8 jours), hormis une
-collecte interrompue par un redémarrage. Ce contrôle a lieu `collect.catch-up.delay` (2 min) après
-le démarrage, puis chaque heure à la demie (`collect.catch-up.cron`, utile après une mise en
-veille). Les sources concernées sont collectées l'une après l'autre (`CATCH_UP` dans le journal),
+collecte n'a réussi depuis le dernier horaire de `collect.cron` (sur 8 jours). Ce contrôle a lieu
+dès le démarrage (`collect.catch-up.delay`, 0 s), puis toutes les 5 minutes
+(`collect.catch-up.cron`, utile après une mise en veille), sauf pendant une collecte. Les sources concernées sont collectées l'une après l'autre (`CATCH_UP` dans le journal),
 en tâche de fond sur le pool de l'application, jamais sur le fil du planificateur (qui garde la
 clôture horaire des consultations). Tant que la dernière collecte n'atteint pas aujourd'hui, une
 nouvelle est lancée après `collect.catch-up.pause` (1 min), dans la limite de
 `collect.catch-up.max-runs` (5) ; au-delà, les créneaux suivants continuent. Un échec arrête le
-rattrapage de la source (le créneau suivant réessaie) ; une source déjà en cours de collecte est
-passée ; un seul rattrapage à la fois. Un créneau dont la collecte a échoué n'est pas rattrapé :
-il est retenté au créneau suivant, comme avant. Les horaires normaux ne changent pas.
+rattrapage de la source, retenté une heure plus tard ; une source déjà en cours de collecte est
+passée ; un seul rattrapage à la fois. Une collecte interrompue par un redémarrage est
+reprise aussitôt. Les horaires normaux ne changent pas.
 `collect.catch-up.enabled=false` désactive le tout.
 
 Charge : 14 jours au plus par collecte (BOAMP : environ 400 avis par jour ouvré, soit une
-soixantaine de pages de 100 ; TED : une requête par 250 avis), une requête à la fois, une
+soixantaine de pages de 100 ; TED : une requête par 200 avis, l'API refusant plus de 10 000 champs par page), une requête à la fois, une
 nouvelle tentative unique après une erreur serveur ou un délai dépassé (`HttpRetry`).
 
-**État et alerte** (`GET /api/collect-runs/sources`, Paramètres → Journal de collecte, et bandeau
-sur toutes les pages) : dernière tentative, dernière réussite et publications couvertes
+**État et alerte** (`GET /api/collect-runs/sources`, non affichée dans l'interface depuis le
+28/12/2026 : ni bandeau, ni texte d'erreur ; un échec reste marqué dans Supervision → Collecte) : dernière tentative, dernière réussite et publications couvertes
 (`sinceDate`–`untilDate` de la dernière réussite), prochaine collecte planifiée, dernière erreur,
 heures ouvrées depuis la dernière réussite. **Heures ouvrées** (`WorkingHours`) : toutes les heures
 du lundi au vendredi (heure de Paris, changements d'heure compris), aucune le samedi ni le
 dimanche ; les jours fériés comptent comme ouvrés. Une source active est **en retard** au-delà de
 `collect.catch-up.alert-working-hours` (24) heures ouvrées sans réussite, ou si elle n'a jamais
 été collectée : exemple, une dernière réussite le vendredi à 13 h donne 18 heures le lundi à 7 h,
-24 à 13 h, et l'alerte juste après si cette collecte manque aussi. Le bandeau est relu toutes les
-5 minutes ; le contrôle horaire écrit aussi l'alerte dans les journaux (`no successful collection
+24 à 13 h, et l'alerte juste après si cette collecte manque aussi. Le rattrapage écrit l'alerte dans les journaux du serveur (`no successful collection
 for … working hours`).
 
 Constat du 21/10/2026 (base réelle, lecture seule) : dernière réussite BOAMP et TED le 12/10 à
 16 h 24, publications du 11/10 au 12/10 ; backend arrêté puis redémarré le 21/10 à 13 h 31, après
 le créneau de 13 h ; 14 créneaux manqués, aucune alerte. Avec l'ancien code, la reprise était
 automatique mais seulement au créneau suivant (22/10 à 7 h, jours du 11/10 au 22/10, démontré par
-`ResumeAfterOutageTests`). Avec ce code, elle a lieu 2 minutes après le démarrage.
+`ResumeAfterOutageTests`). Avec ce code, elle a lieu dès le démarrage.
 
 Retour arrière de V20 : `ALTER TABLE collect_run DROP COLUMN until_date;` (l'ancien code ignore la
 colonne).
@@ -706,7 +704,8 @@ projets sont en open data (Licence Ouverte 2.0) sur `data.economie.gouv.fr`, jeu
   n'est plus « Ouvert », ou dont la publication prévue est passée le jour de sa lecture (lancé, donc
   reçu par le BOAMP ou TED, ou abandonné : 63 % des projets ouverts le 22/12/2026), est ignoré.
   La date prévue est gardée (`tender.forecast_publication`, V64) : un projet quitte « AO à
-  venir » une fois passée.
+  venir » une fois passée. Comme « Tous les AO », la rubrique n'affiche que les projets retenus par
+  les critères de l'entreprise (Paramètres > Collecte) : 180 sur 3 745 le 22/12/2026.
 - **Activé le 22/12/2026** (`COLLECT_DISABLED_SOURCES=AWS`). Mention exigée par la Licence
   Ouverte 2.0 (producteur et date de mise à jour) : en tête de « AO à venir » et sur la fiche.
 

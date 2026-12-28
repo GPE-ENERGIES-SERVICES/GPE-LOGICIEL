@@ -136,13 +136,21 @@ class CollectCatchUpTests {
 	}
 
 	@Test
-	void aFailedScheduledCollectionIsLeftToTheNextOne() {
+	void aFailedScheduledCollectionIsTriedAgainAnHourLater() {
 		lastSuccess("BOAMP", "2026-10-21T11:00:20Z", "2026-10-21");
 		run("BOAMP", "2026-10-22T05:00:20Z", CollectStatus.FAILED, "HttpServerErrorException: 503");
 		lastSuccess("TED", "2026-10-22T05:00:30Z", "2026-10-22");
 
-		assertThat(service.sourcesMissingTheLastSlot()).isEmpty();
+		((MutableClock) clock).set(Instant.parse("2026-10-22T05:30:00Z"));
 		assertThat(catchUp.start()).isFalse();
+
+		((MutableClock) clock).set(Instant.parse("2026-10-22T06:02:00Z"));
+		assertThat(service.sourcesMissingTheLastSlot()).containsExactly("BOAMP");
+		assertThat(catchUp.start()).isTrue();
+		awaitCatchUp();
+		assertThat(catchUpRuns("BOAMP")).containsExactly(
+				tuple(LocalDate.of(2026, 10, 20), LocalDate.of(2026, 10, 22), CollectStatus.SUCCESS));
+		assertThat(catchUpRuns("TED")).isEmpty();
 	}
 
 	@Test

@@ -18,17 +18,16 @@ import org.springframework.stereotype.Component;
 
 /**
  * Catches up the scheduled collections missed while the application was
- * stopped or the machine asleep: shortly after the start, then every hour
- * ({@code collect.catch-up.cron}), the active sources that have no run since
- * the last scheduled collection are collected, one after the other in the
- * order of the schedule, in the background: the scheduler is never held.
+ * stopped or the machine asleep, or failed: at the start, then every 5 minutes
+ * ({@code collect.catch-up.cron}), the active sources that have no successful
+ * run since the last scheduled collection are collected, one after the other in
+ * the order of the schedule, in the background: the scheduler is never held.
  * <p>
  * A source is collected again, after a pause, while its last collection did
  * not reach today (each one asks {@code max-days-per-run} days at most), up to
  * {@code max-runs} collections; the next scheduled collection goes on. A
- * failure stops the catch-up of the source: the next scheduled collection
- * tries again. A source already being collected is skipped, and one catch-up
- * runs at a time. The normal schedule is unchanged.
+ * failure stops the catch-up of the source, tried again an hour later. A
+ * source already being collected is skipped, and one catch-up runs at a time. The normal schedule is unchanged.
  */
 @Component
 public class CollectCatchUp {
@@ -64,7 +63,7 @@ public class CollectCatchUp {
 		}
 	}
 
-	@Scheduled(cron = "${collect.catch-up.cron:0 30 * * * *}", zone = "Europe/Paris")
+	@Scheduled(cron = "${collect.catch-up.cron:0 2/5 * * * *}", zone = "Europe/Paris")
 	public void check() {
 		if (properties.enabled()) {
 			start();
@@ -73,15 +72,18 @@ public class CollectCatchUp {
 
 	/**
 	 * Starts in the background the catch-up of the sources that missed the
-	 * last scheduled collection, unless one is running.
+	 * last scheduled collection, unless a collection is running.
 	 * @return whether a catch-up was started
 	 */
 	public boolean start() {
+		if (collectService.isRunning()) {
+			return false;
+		}
 		List<String> missing = collectService.sourcesMissingTheLastSlot();
-		warnLateSources();
 		if (missing.isEmpty() || !busy.compareAndSet(false, true)) {
 			return false;
 		}
+		warnLateSources();
 		log.info("Scheduled collection missed by {}: catching up", missing);
 		try {
 			executor.execute(() -> {
@@ -119,7 +121,7 @@ public class CollectCatchUp {
 				return;
 			}
 			if (run.getStatus() != CollectStatus.SUCCESS) {
-				log.warn("{} catch-up stopped after a failed collection; the next scheduled one tries again", source);
+				log.warn("{} catch-up stopped after a failed collection; tried again in an hour", source);
 				return;
 			}
 			if (collectService.isUpToDate(source)) {

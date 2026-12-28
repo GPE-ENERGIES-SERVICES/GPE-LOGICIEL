@@ -22,7 +22,7 @@ import tools.jackson.databind.node.ObjectNode;
  * Reads the notices of French buyers from the TED Search API (v3), one
  * publication day at a time. Searching published notices is open without
  * account; the fair usage policy of TED allows far more requests than one
- * collection makes (one per 250 notices).
+ * collection makes (one per {@link #PAGE_SIZE} notices).
  * <p>
  * Only the fields read by {@link TedNoticeParser} are asked. The links to the
  * notice are kept in French and in the multilingual XML only: the 24
@@ -30,8 +30,6 @@ import tools.jackson.databind.node.ObjectNode;
  */
 @Component
 public class TedClient {
-
-	static final int PAGE_SIZE = 250;
 
 	/** The API refuses to page beyond 15,000 results; a day of French notices stays far below. */
 	private static final int MAX_RESULTS = 15_000;
@@ -50,6 +48,9 @@ public class TedClient {
 			"deadline-receipt-request-time-lot", "document-url-lot", "submission-url-lot", "winner-name",
 			"winner-identifier", "tender-lot-identifier", "tender-value", "tender-value-cur", "winner-decision-date",
 			"contract-conclusion-date");
+
+	/** The API refuses more than 10,000 fields per page (notices x fields) and counts one more field than asked. */
+	static final int PAGE_SIZE = 200;
 
 	private final RestClient restClient;
 

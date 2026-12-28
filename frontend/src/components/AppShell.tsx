@@ -19,7 +19,6 @@ import { getAdministrativeForms } from "@/services/responseApi";
 import { available } from "@/services/http";
 
 import { useAuth } from "./AuthProvider";
-import { CollectDelayAlert } from "./CollectDelayAlert";
 import { Icon, type IconName } from "./Icon";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -454,7 +453,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           <ThemeToggle />
         </header>
         <main className="app-main">
-          <CollectDelayAlert />
           {children}
         </main>
       </div>

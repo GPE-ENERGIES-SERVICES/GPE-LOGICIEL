@@ -49,8 +49,8 @@ class TedClientTests {
 		server.expect(requestTo(SEARCH))
 			.andExpect(method(HttpMethod.POST))
 			.andExpect(content().json("""
-					{"query": "buyer-country=FRA AND publication-date=20261009", "page": 1, "limit": 250,
-					 "scope": "ALL", "paginationMode": "PAGE_NUMBER"}"""))
+					{"query": "buyer-country=FRA AND publication-date=20261009", "page": 1, "limit": %d,
+					 "scope": "ALL", "paginationMode": "PAGE_NUMBER"}""".formatted(TedClient.PAGE_SIZE)))
 			.andRespond(withSuccess(page(3, "1-2026", "2-2026"), MediaType.APPLICATION_JSON));
 		server.expect(requestTo(SEARCH))
 			.andExpect(content().json("{\"page\": 2}"))
@@ -61,6 +61,11 @@ class TedClientTests {
 		assertThat(records).extracting(SourceRecord::externalId).containsExactly("1-2026", "2-2026", "3-2026");
 		assertThat(records.getFirst().publishedAt()).isEqualTo(DAY);
 		server.verify();
+	}
+
+	@Test
+	void asksNoMoreFieldsPerPageThanTheApiAccepts() {
+		assertThat(TedClient.PAGE_SIZE * (TedClient.FIELDS.size() + 1)).isLessThanOrEqualTo(10_000);
 	}
 
 	@Test

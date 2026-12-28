@@ -23,7 +23,7 @@ const STATUS: Record<CollectRun["status"], { label: string; className: string }>
   FAILED: { label: "Échec", className: "badge urgent" },
 };
 
-/** The last collections of every source, the latest first; a failure shows its error. */
+/** The last collections of every source, the latest first; the error of a failure is in the server logs. */
 export default function CollectHistoryPage() {
   const journal = useLoader(() => getCollectJournal(HISTORY), "supervision-collect-history");
   return (
@@ -73,7 +73,6 @@ export default function CollectHistoryPage() {
                     <td className="number">{run.noticesNew.toLocaleString("fr-FR")}</td>
                     <td>
                       <span className={STATUS[run.status].className}>{STATUS[run.status].label}</span>
-                      {run.status === "FAILED" && run.errorMessage && <div className="small error">{run.errorMessage}</div>}
                     </td>
                   </tr>
                 ))}

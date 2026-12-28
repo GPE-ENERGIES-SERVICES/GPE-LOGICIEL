@@ -5,28 +5,23 @@ import { useLoader } from "@/lib/useLoader";
 import { getCollectJournal } from "@/services/settingsApi";
 
 /**
- * State of the last collection, shown above the list. A failure is never
- * silent.
+ * The last successful collection, shown above the list. A failed one is
+ * caught up on its own and only appears in the history of the supervision.
  */
 export function CollectStatus() {
-  const { data } = useLoader(() => getCollectJournal(1), "last-run");
+  const { data } = useLoader(() => getCollectJournal(50), "last-run");
   if (!data) {
     return null;
   }
-  const last = data.runs[0];
+  const last = data.runs.find((run) => run.status === "SUCCESS");
   if (data.running) {
     return <p className="banner info">Collecte en cours…</p>;
   }
-  if (!last) {
+  if (data.runs.length === 0) {
     return <p className="banner warning">Aucune collecte n&apos;a encore été effectuée.</p>;
   }
-  if (last.status === "FAILED") {
-    return (
-      <p className="banner error">
-        La dernière collecte a échoué le {formatDateTime(last.startedAt)} : {last.errorMessage}. Elle sera
-        reprise automatiquement à la prochaine collecte.
-      </p>
-    );
+  if (!last) {
+    return null;
   }
   const received = `${last.noticesReceived.toLocaleString("fr-FR")} avis reçus`;
   const newNotices =

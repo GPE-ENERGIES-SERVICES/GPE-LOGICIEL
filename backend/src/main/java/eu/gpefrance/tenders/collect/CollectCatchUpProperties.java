@@ -9,8 +9,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * Catch-up of the collections missed while the application was stopped, and
  * the limits of every collection that resumes on its own.
  * @param enabled whether missed collections are caught up
- * @param delay wait after the start of the application before the first
- * check, so that it is fully started
+ * @param delay wait after the start of the application before the first check
  * @param cron when the application checks that no scheduled collection was
  * missed (after a sleep of the machine, for instance), "-" for never
  * @param maxDaysPerRun publication days at most in a collection that resumes
@@ -22,8 +21,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * without a successful collection after which a source is shown late
  */
 @ConfigurationProperties("collect.catch-up")
-public record CollectCatchUpProperties(@DefaultValue("true") boolean enabled, @DefaultValue("2m") Duration delay,
-		@DefaultValue("0 30 * * * *") String cron, @DefaultValue("14") int maxDaysPerRun,
+public record CollectCatchUpProperties(@DefaultValue("true") boolean enabled, @DefaultValue("0s") Duration delay,
+		@DefaultValue("0 2/5 * * * *") String cron, @DefaultValue("14") int maxDaysPerRun,
 		@DefaultValue("5") int maxRuns, @DefaultValue("1m") Duration pause,
 		@DefaultValue("24") int alertWorkingHours) {
 

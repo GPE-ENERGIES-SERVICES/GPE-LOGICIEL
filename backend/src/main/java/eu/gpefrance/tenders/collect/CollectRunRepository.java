@@ -14,6 +14,8 @@ public interface CollectRunRepository extends JpaRepository<CollectRun, Long> {
 
 	Optional<CollectRun> findFirstBySourceOrderByStartedAtDescIdDesc(String source);
 
+	boolean existsBySourceAndStatusAndStartedAtGreaterThanEqual(String source, CollectStatus status, Instant since);
+
 	List<CollectRun> findAllByOrderByStartedAtDesc(Pageable pageable);
 
 	List<CollectRun> findAllByStatus(CollectStatus status);

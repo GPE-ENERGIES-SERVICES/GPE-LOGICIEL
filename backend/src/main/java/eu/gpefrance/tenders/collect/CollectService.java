@@ -51,6 +51,9 @@ public class CollectService {
 	/** How far back the last scheduled collection is looked for. */
 	private static final Duration SLOT_LOOKBACK = Duration.ofDays(8);
 
+	/** Wait before a failed collection is tried again by the catch-up. */
+	private static final Duration RETRY_AFTER = Duration.ofHours(1);
+
 	private static final Logger log = LoggerFactory.getLogger(CollectService.class);
 
 	private final Map<String, SourceConnector> connectors = new LinkedHashMap<>();
@@ -252,10 +255,9 @@ public class CollectService {
 	}
 
 	/**
-	 * The active sources that missed the last scheduled collection: no run
-	 * started since then, other than one interrupted by a restart, and no
-	 * successful one either. A source whose last scheduled run failed is
-	 * not one: it is tried again at the next scheduled collection.
+	 * The active sources that missed the last scheduled collection: no
+	 * successful run started since then. After a failure, a source is one again
+	 * an hour later only; at once after an interruption by a restart.
 	 */
 	public List<String> sourcesMissingTheLastSlot() {
 		Instant now = clock.instant();
@@ -263,8 +265,12 @@ public class CollectService {
 		if (slot == null) {
 			return List.of();
 		}
+		Instant retry = now.minus(RETRY_AFTER);
+		Instant attempt = retry.isAfter(slot) ? retry : slot;
 		return activeSources().stream()
-			.filter(source -> !runs.existsAttemptSince(source, slot, INTERRUPTED))
+			.filter(source -> !runs.existsBySourceAndStatusAndStartedAtGreaterThanEqual(source, CollectStatus.SUCCESS,
+					slot))
+			.filter(source -> !runs.existsAttemptSince(source, attempt, INTERRUPTED))
 			.toList();
 	}
 

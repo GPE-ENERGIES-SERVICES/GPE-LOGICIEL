@@ -45,8 +45,8 @@ export default function CollectSettingsPage() {
                     <strong>{source.source}</strong>
                   </td>
                   <td>
-                    <span className={source.active ? (source.overdue ? "badge urgent" : "badge verified") : "badge"}>
-                      {source.active ? (source.overdue ? "En retard" : "Active") : "Coupée"}
+                    <span className={source.active ? "badge verified" : "badge"}>
+                      {source.active ? "Active" : "Coupée"}
                     </span>
                   </td>
                   <td className="muted">{ACCESS_LABELS[source.access]}</td>
