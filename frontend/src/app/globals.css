@@ -2633,7 +2633,7 @@ details summary {
   height: 100%;
   border-radius: inherit;
   background: var(--primary-gradient);
-  transition: width 400ms ease;
+  transition: width 700ms ease-out;
 }
 
 .progress-track.indeterminate .progress-fill {

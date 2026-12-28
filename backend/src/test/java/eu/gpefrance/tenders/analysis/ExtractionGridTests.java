@@ -97,7 +97,7 @@ class ExtractionGridTests {
 
 	@Test
 	void theVersionNamesTheGridAndTheInstructions() {
-		assertThat(ExtractionPrompt.VERSION).isEqualTo("grid-5/prompt-5");
+		assertThat(ExtractionPrompt.VERSION).isEqualTo("grid-6/prompt-6");
 	}
 
 }

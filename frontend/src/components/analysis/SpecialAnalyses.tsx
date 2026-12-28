@@ -1,8 +1,10 @@
 "use client";
 
+import { DceProgress, isAnalysing } from "@/components/analysis/DceProgress";
 import { KeyValues, PartTitle, type Tone } from "@/components/analysis/PartTitle";
 import { Icon, type IconName } from "@/components/Icon";
 import { SubSteps } from "@/components/SubSteps";
+import { useFinishing } from "@/lib/useFinishing";
 import { refreshData, useLoader } from "@/lib/useLoader";
 import { getCctpAnalysis, getRcCcapAnalysis } from "@/services/specialAnalysisApi";
 import { FieldCheck } from "@/components/analysis/FieldItem";
@@ -106,11 +108,16 @@ function Parts({ parts }: { parts: ReadPart[] }) {
 /** The RC (how to answer) then the CCAP (what the contract costs), read for the costing. */
 export function RcCcapSection({ tenderId }: { tenderId: number }) {
   const { data, error } = useLoader(() => getRcCcapAnalysis(tenderId), String(tenderId));
+  const running = isAnalysing(data?.analysis ?? null);
+  const finishing = useFinishing(running, data?.analysis.latest?.status === "DONE");
   if (error) {
     return <p className="error">{error}</p>;
   }
   if (!data) {
     return <p className="muted">Chargement…</p>;
+  }
+  if (running || finishing) {
+    return <DceProgress data={data.analysis} finished={finishing} />;
   }
   return (
     <>
@@ -147,11 +154,16 @@ export function RcCcapSection({ tenderId }: { tenderId: number }) {
 /** The CCTP read for the costing: equipment, choices imposed, power, site, what to watch, then the choices of GPE. */
 export function CctpSection({ tenderId, choices }: { tenderId: number; choices?: React.ReactNode }) {
   const { data, error } = useLoader(() => getCctpAnalysis(tenderId), String(tenderId));
+  const running = isAnalysing(data?.analysis ?? null);
+  const finishing = useFinishing(running, data?.analysis.latest?.status === "DONE");
   if (error) {
     return <p className="error">{error}</p>;
   }
   if (!data) {
     return <p className="muted">Chargement…</p>;
+  }
+  if (running || finishing) {
+    return <DceProgress data={data.analysis} finished={finishing} />;
   }
   return (
     <>

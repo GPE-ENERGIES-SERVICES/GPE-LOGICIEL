@@ -42,6 +42,7 @@ public class SecurityConfiguration {
 			// The technical sheets: read by every user, filled by an administrator.
 			.requestMatchers(HttpMethod.GET, "/api/equipment-sheets", "/api/equipment-sheets/**").authenticated()
 			.requestMatchers("/api/equipment-sheets", "/api/equipment-sheets/**").hasRole("ADMIN")
+			.requestMatchers(HttpMethod.PUT, "/api/guide-notes/EQUIPMENT").hasRole("ADMIN")
 			// The company: read by every user (estimates, bids), changed by an administrator.
 			.requestMatchers(HttpMethod.GET, "/api/company/**").authenticated()
 			.requestMatchers("/api/company/**").hasRole("ADMIN")

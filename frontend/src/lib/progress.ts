@@ -1,4 +1,3 @@
-import type { Analysis } from "@/types/analysis";
 import type { Dossier } from "@/types/document";
 
 export type Progress = { value: number | null; label: string; detail?: string };
@@ -17,34 +16,13 @@ export function readingProgress(dossier: Dossier): Progress | null {
   };
 }
 
-function minutes(milliseconds: number): string {
-  const value = Math.max(1, Math.round(milliseconds / 60000));
-  return `${value} min`;
-}
-
 /**
- * An analysis waiting or sent to the AI, whose length cannot be known: how
- * long it has been going on, and how long the earlier ones took.
- * @param now the current time, in milliseconds
+ * The share done of a call to the AI, which never says where it stands:
+ * estimated from how long it usually takes. Past 90 % it slows down without
+ * ever stopping nor reaching the end before the answer.
+ * @param elapsed and expected in seconds
  */
-export function analysisProgress(analysis: Analysis, history: Analysis[], now: number): Progress | null {
-  if (analysis.status === "PENDING") {
-    return { value: null, label: "Analyse en attente d'envoi à l'IA", detail: "Elle peut encore être annulée." };
-  }
-  if (analysis.status !== "PROCESSING") {
-    return null;
-  }
-  const durations = history
-    .filter((item) => item.status === "DONE" && item.finishedAt)
-    .map((item) => new Date(item.finishedAt!).getTime() - new Date(item.createdAt).getTime())
-    .sort((a, b) => a - b);
-  const usual = durations.length ? durations[Math.floor(durations.length / 2)] : null;
-  const elapsed = now - new Date(analysis.createdAt).getTime();
-  return {
-    value: null,
-    label: `Analyse par l'IA en cours depuis ${minutes(elapsed)}`,
-    detail:
-      (usual ? `Durée habituelle : environ ${minutes(usual)}. ` : "") +
-      "Envoyée à l'IA : elle ne peut plus être annulée.",
-  };
+export function estimatedShare(elapsed: number, expected: number): number {
+  const share = Math.max(0, elapsed) / Math.max(1, expected);
+  return share <= 0.9 ? share : 0.9 + 0.09 * (1 - Math.exp(-(share - 0.9) * 2));
 }

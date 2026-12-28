@@ -12,7 +12,7 @@ import java.util.List;
  * @param strengths what makes the tender worth studying, at most three
  * @param obstacles what may prevent or burden an answer, most important first
  * @param checks what to check before deciding
- * @param limits what may change the recommendation
+ * @param limits what may change the recommendation, empty since prompt-6: it repeated the obstacles
  */
 public record Decision(Verdict verdict, String conclusion, List<Point> strengths, List<Point> obstacles,
 		List<Check> checks, List<String> limits) {

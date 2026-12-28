@@ -102,8 +102,10 @@ public class MemoirGuides {
 	 * @param toRead those not read yet, or read before they changed
 	 * @param builtAt when the guide was built, null before
 	 * @param upToDate the guide holds every former memoir of the domain
+	 * @param guide the guide itself, null before it is built
 	 */
-	public record DomainGuide(String activityCode, int memoirs, int toRead, Instant builtAt, boolean upToDate) {
+	public record DomainGuide(String activityCode, int memoirs, int toRead, Instant builtAt, boolean upToDate,
+			JsonNode guide) {
 	}
 
 	public record Status(Progress progress, List<DomainGuide> domains) {
@@ -119,14 +121,15 @@ public class MemoirGuides {
 				FROM memoir_library WHERE use_for_ai AND text IS NOT NULL GROUP BY 1 ORDER BY 2 DESC""", row -> {
 			String code = row.getString("code");
 			ids.put(code, longs(row.getArray("ids")));
-			domains.put(code, new DomainGuide(code, row.getInt("memoirs"), row.getInt("to_read"), null, false));
+			domains.put(code, new DomainGuide(code, row.getInt("memoirs"), row.getInt("to_read"), null, false, null));
 		}, VERSION);
-		jdbc.query("SELECT activity_code, memoir_ids, built_at FROM memoir_guide", row -> {
+		jdbc.query("SELECT activity_code, memoir_ids, built_at, guide FROM memoir_guide", row -> {
 			DomainGuide domain = domains.get(row.getString("activity_code"));
 			if (domain != null) {
 				domains.put(domain.activityCode(), new DomainGuide(domain.activityCode(), domain.memoirs(), domain.toRead(),
 						row.getTimestamp("built_at").toInstant(),
-						domain.toRead() == 0 && longs(row.getArray("memoir_ids")).equals(ids.get(domain.activityCode()))));
+						domain.toRead() == 0 && longs(row.getArray("memoir_ids")).equals(ids.get(domain.activityCode())),
+						root(row.getString("guide"))));
 			}
 		});
 		return new Status(progress.get(), List.copyOf(domains.values()));
@@ -221,12 +224,40 @@ public class MemoirGuides {
 		}
 	}
 
-	/** The guide of the domain of the tender, else the one built from the most former memoirs. */
+	/** What GPE wrote itself for a guide; an empty text when nothing was. */
+	public record Note(String text, Instant updatedAt, String updatedBy) {
+	}
+
+	public Note note(String code) {
+		return jdbc.query("SELECT text, updated_at, updated_by FROM guide_note WHERE code = ?",
+				(row, n) -> new Note(row.getString("text"), row.getTimestamp("updated_at").toInstant(),
+						row.getString("updated_by")),
+				code).stream().findFirst().orElse(new Note("", null, null));
+	}
+
+	/** Kept apart from the guide of the AI: building the guide again never touches it. */
+	public Note saveNote(String code, String text, String user) {
+		jdbc.update("""
+				INSERT INTO guide_note (code, text, updated_at, updated_by) VALUES (?, ?, ?, ?)
+				ON CONFLICT (code) DO UPDATE SET text = EXCLUDED.text, updated_at = EXCLUDED.updated_at,
+				    updated_by = EXCLUDED.updated_by""", code, text, java.sql.Timestamp.from(clock.instant()), user);
+		return note(code);
+	}
+
+	/** The guide of the domain of the tender, else the one built from the most former memoirs, with the additions of GPE. */
 	Optional<JsonNode> guideFor(Long tenderId) {
-		return jdbc.queryForList("""
-				SELECT g.guide FROM memoir_guide g LEFT JOIN tender t ON t.id = ?
+		return jdbc.query("""
+				SELECT g.guide, n.text FROM memoir_guide g LEFT JOIN tender t ON t.id = ?
+				LEFT JOIN guide_note n ON n.code = g.activity_code
 				ORDER BY coalesce(g.activity_code = ANY (t.activities), false) DESC, cardinality(g.memoir_ids) DESC
-				LIMIT 1""", String.class, tenderId).stream().findFirst().map(MemoirGuides::root);
+				LIMIT 1""", (row, n) -> {
+			JsonNode guide = root(row.getString("guide"));
+			String note = row.getString("text");
+			if (note != null && !note.isBlank()) {
+				((ObjectNode) guide).put("ajouts_gpe", note);
+			}
+			return guide;
+		}, tenderId).stream().findFirst();
 	}
 
 	/** The usual outline of the guide, one title per line, null without one. */
@@ -243,11 +274,14 @@ public class MemoirGuides {
 	/**
 	 * The part of the guide a section needs: the tone, and the one or two
 	 * themes nearest to its title and its instructions, by the words they
-	 * share. Only the tone when no theme is near.
+	 * share. Only the tone when no theme is near. The additions of GPE always go.
 	 */
 	static ObjectNode forSection(JsonNode guide, String title, String description) {
 		ObjectNode part = JSON.createObjectNode();
 		part.set("ton", guide.path("ton"));
+		if (guide.has("ajouts_gpe")) {
+			part.set("ajouts_gpe", guide.path("ajouts_gpe"));
+		}
 		ArrayNode themes = part.putArray("themes");
 		nearest(guide.path("themes"), title, description).forEach(themes::add);
 		return part;

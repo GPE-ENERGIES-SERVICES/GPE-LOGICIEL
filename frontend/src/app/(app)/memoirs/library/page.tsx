@@ -4,8 +4,11 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { AiCostHint } from "@/components/AiProgress";
 import { DomainFilter } from "@/components/DomainFilter";
+import { GuideNote } from "@/components/GuideNote";
 import { Pager, pageOf } from "@/components/Pager";
+import { ProgressBar } from "@/components/ProgressBar";
 import { ACTIVITY_LABELS, formatDate, normalizeText } from "@/lib/format";
+import { useFinishing } from "@/lib/useFinishing";
 import { useLoader } from "@/lib/useLoader";
 import {
   deleteFormerMemoir,
@@ -38,6 +41,7 @@ export default function MemoirLibraryPage() {
   const forAi = listed.filter((entry) => entry.useForAi && entry.textChars > 0).length;
   const guide = useLoader(() => getMemoirGuide(), "memoir-guide");
   const running = guide.data?.progress.running ?? false;
+  const finishing = useFinishing(running, !guide.data?.progress.error);
   const toRead = (guide.data?.domains ?? []).reduce((sum, domain) => sum + domain.toRead, 0);
   const outdated = (guide.data?.domains ?? []).some((domain) => !domain.upToDate);
 
@@ -120,6 +124,12 @@ export default function MemoirLibraryPage() {
           </table>
         )}
         {guide.data?.progress.error && !running && <p className="banner error">{guide.data.progress.error}</p>}
+        {guide.data && (running || finishing) && (
+          <ProgressBar
+            value={finishing ? 1 : guide.data.progress.done / Math.max(1, guide.data.progress.total)}
+            label={finishing ? "Guide à jour" : `L'IA lit les mémoires et construit le guide : étape ${guide.data.progress.done} / ${guide.data.progress.total}`}
+          />
+        )}
         <div className="form-actions">
           <button
             type="button"
@@ -136,13 +146,45 @@ export default function MemoirLibraryPage() {
             }}
           >
             {running
-              ? `Lecture en cours… ${guide.data?.progress.done ?? 0} / ${guide.data?.progress.total ?? 0}`
+              ? "Mise à jour en cours…"
               : outdated
                 ? `Mettre à jour le guide${toRead > 0 ? ` (${toRead} mémoire${toRead > 1 ? "s" : ""} à lire)` : ""}`
                 : "Guide à jour"}
           </button>
           <AiCostHint kinds={["MEMOIR_DIGEST", "MEMOIR_GUIDE"]} />
         </div>
+        {(guide.data?.domains ?? []).map(
+          (domain) =>
+            domain.guide && (
+              <details key={domain.activityCode}>
+                <summary>Lire et compléter : {ACTIVITY_LABELS[domain.activityCode] ?? "Sans domaine"}</summary>
+                <GuideNote
+                  code={domain.activityCode}
+                  label="Ajouts de GPE (l'IA les suit en priorité ; ils restent quand le guide est mis à jour)"
+                  rows={5}
+                />
+                <h3>Ton</h3>
+                <p>{domain.guide.ton}</p>
+                <h3>Plan habituel</h3>
+                <p className="description">{domain.guide.plan_habituel.join("\n")}</p>
+                {domain.guide.themes.map((theme) => (
+                  <div key={theme.theme}>
+                    <h3>{theme.theme}</h3>
+                    <ul>
+                      {theme.a_dire.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                    {theme.formulations.map((line) => (
+                      <p key={line} className="muted">
+                        « {line} »
+                      </p>
+                    ))}
+                  </div>
+                ))}
+              </details>
+            ),
+        )}
       </section>
 
       <section className="card">

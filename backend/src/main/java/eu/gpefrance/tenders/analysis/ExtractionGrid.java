@@ -22,7 +22,7 @@ import java.util.Optional;
  */
 public final class ExtractionGrid {
 
-	public static final String VERSION = "grid-5";
+	public static final String VERSION = "grid-6";
 
 	public static final String DEADLINE = "deadline";
 
@@ -123,10 +123,11 @@ public final class ExtractionGrid {
 							+ "à chiffrer."),
 			list("attention_points", "Exigences particulières relevées", ATTENTION,
 					"Ce qui peut faire perdre le marché ou de l'argent et qu'un chef d'entreprise doit voir tout de "
-							+ "suite : travaux en site occupé ou de nuit, horaires imposés, astreintes, coactivité, "
-							+ "amiante ou plomb, phasage contraignant, délai très court, échantillons ou maquettes, "
-							+ "réunions obligatoires, clause de réexamen. Un élément par exigence, sans répéter les "
-							+ "pénalités ni les clauses environnementales, relevées à part."),
+							+ "suite, au plus 6, les plus lourds d'abord : amiante ou plomb, travaux de nuit, astreintes, "
+							+ "phasage contraignant, délai très court, conception ou études à la charge du titulaire, "
+							+ "échantillons ou maquettes, clause de réexamen ou de résiliation défavorable. Un élément par "
+							+ "exigence. Pas ce qui est relevé à part : pénalités, garanties, qualifications, visite, "
+							+ "clauses environnementales, contraintes de chantier (site occupé, accès, horaires, levage)."),
 			list("late_penalties", "Pénalités", ATTENTION,
 					"Chaque pénalité chiffrée, avec son montant et son unité (par jour calendaire de retard, par "
 							+ "absence, en euros ou en fraction du montant), et le plafond s'il est écrit : retard "
@@ -217,8 +218,8 @@ public final class ExtractionGrid {
 			list(TECH_INCONSISTENCIES, "Incohérences techniques", TECHNICAL,
 					"Chaque contradiction technique entre les pièces (puissance, nombre de modules, quantités, matériel, "
 							+ "surfaces), formulée comme une question à poser à l'acheteur, avec les deux valeurs et leurs "
-							+ "pièces : « Puissance : 162,84 kWc au CCTP ou 179 kWc dans l'étude PVsyst ? ». Citer l'une des "
-							+ "deux valeurs."),
+							+ "pièces : « Puissance : 162,84 kWc au CCTP ou 179 kWc dans l'étude PVsyst ? ». Une seule entrée "
+							+ "par sujet, même si plus de deux pièces divergent. Citer l'une des valeurs."),
 			list(TECH_QUANTITIES, "Quantités techniques", TECHNICAL,
 					"Chaque quantité technique chiffrée utile au chiffrage, sous la forme « libellé : valeur unité » : "
 							+ "« Modules photovoltaïques : 390 u », « Câble AC coffret – TGBT : 5 ml », « Luminaires LED : "

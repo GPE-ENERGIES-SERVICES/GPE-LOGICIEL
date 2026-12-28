@@ -110,8 +110,8 @@ export function daysBefore(value: string | null, now: Date = new Date()): number
 }
 
 /**
- * Points computed by code from the extracted values: visit required, short
- * delay, qualifications, deadline different from the notice.
+ * Points computed by code from the extracted values: short delay, deadline
+ * different from the notice. The visit and the qualifications have their own field.
  */
 export function attentionPoints(analysis: Analysis, grid: GridField[]): string[] {
   const groups = fieldsByKey(analysis);
@@ -119,17 +119,10 @@ export function attentionPoints(analysis: Analysis, grid: GridField[]): string[]
     (groups.get(key) ?? []).map(effectiveValue).filter((value): value is string => Boolean(value));
   const points: string[] = [];
 
-  if (values("site_visit").some((value) => value.toLowerCase().startsWith("obligatoire"))) {
-    points.push("Visite du site obligatoire");
-  }
   const deadline = values("deadline")[0] ?? null;
   const days = deadline ? daysBefore(deadline) : null;
   if (days !== null && days >= 0 && days < SHORT_DELAY_DAYS) {
     points.push(`Délai court : ${days} jour${days > 1 ? "s" : ""} avant la date limite`);
-  }
-  const qualifications = values("qualifications");
-  if (qualifications.length > 0) {
-    points.push(`Qualifications exigées : ${qualifications.join(" ; ")}`);
   }
   const deadlineField = groups.get("deadline")?.[0];
   if (deadlineField?.state === "CONTRADICTORY" && deadlineField.decision === null && analysis.noticeDeadline) {

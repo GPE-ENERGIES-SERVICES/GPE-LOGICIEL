@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { estimatedShare } from "@/lib/progress";
+import { FINISH_MS } from "@/lib/useFinishing";
 import { getAiCallSummary } from "@/services/aiApi";
 
 /** What a finished treatment took. */
@@ -58,6 +60,9 @@ export function AiCostHint({ kinds }: { kinds: string[] }) {
   );
 }
 
+/** What a call takes before any of its kind has been measured. */
+const DEFAULT_SECONDS = 60;
+
 // The clock of the browser and the one of the server may differ by a few seconds.
 const CLOCK_MARGIN_MS = 10_000;
 
@@ -68,12 +73,14 @@ const CLOCK_MARGIN_MS = 10_000;
  * calls of the same kind took, and said so, never full before the answer.
  * @param kind the kind of the calls (MEMOIR_SECTION...), to read their cost once done
  * @param since when it started (ISO); nothing shown before
+ * @param finished over: the bar is full, just before the result shows (see useFinishing)
  * @param result what it took, when the caller knows it (an analysis); read from the calls otherwise
  */
 export function AiProgress({
   kind,
   since,
   running,
+  finished = false,
   steps,
   typicalSeconds,
   result,
@@ -82,6 +89,7 @@ export function AiProgress({
   kind?: string;
   since: string | null;
   running: boolean;
+  finished?: boolean;
   steps?: { done: number; total: number };
   typicalSeconds?: number | null;
   result?: AiResult | null;
@@ -131,33 +139,36 @@ export function AiProgress({
     return kind ? <AiCostHint kinds={[kind]} /> : null;
   }
 
-  if (running) {
+  if (running || finished) {
     const elapsed = Math.max(0, Math.round((now - new Date(since).getTime()) / 1000));
-    const expected = typicalSeconds ?? typical;
-    const value = steps && steps.total > 0 ? steps.done / steps.total : expected ? Math.min(0.95, elapsed / expected) : null;
-    const detail =
-      steps && steps.total > 0
+    const expected = typicalSeconds ?? typical ?? DEFAULT_SECONDS;
+    const counted = steps && steps.total > 0;
+    const value = finished ? 1 : counted ? steps.done / steps.total : estimatedShare(elapsed, expected);
+    const percent = Math.round(value * 100);
+    const detail = finished
+      ? "terminé"
+      : counted
         ? `${steps.done} / ${steps.total}`
-        : expected
-          ? elapsed < expected
-            ? `≈ ${duration(expected - elapsed)} restantes (estimation)`
-            : `${duration(elapsed)}, un peu plus long que d'habitude`
-          : duration(elapsed);
+        : elapsed < expected
+          ? `≈ ${duration(expected - elapsed)} restantes (estimation)`
+          : `${duration(elapsed)}, un peu plus long que d'habitude`;
     return (
-      <div className="progress ai-progress" aria-live="polite">
+      <div className="progress ai-progress">
         <div className="progress-text">
           <span>{label}</span>
-          <span className="progress-percent">{detail}</span>
+          <span className="progress-percent">
+            {percent} % · {detail}
+          </span>
         </div>
         <div
-          className={value === null ? "progress-track indeterminate" : "progress-track"}
+          className="progress-track"
           role="progressbar"
           aria-label={label}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={value === null ? undefined : Math.round(value * 100)}
+          aria-valuenow={percent}
         >
-          <div className="progress-fill" style={value === null ? undefined : { width: `${Math.round(value * 100)}%` }} />
+          <div className="progress-fill" style={{ width: `${percent}%` }} />
         </div>
       </div>
     );
@@ -177,19 +188,24 @@ export function AiProgress({
 
 /**
  * Follows a call to the AI the page waits for: wrap the call in track, and
- * show view beside its button.
+ * show view beside its button. The answer is given once the bar is full.
  */
 export function useAiRun(kind: string, label?: string) {
   const [since, setSince] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [finished, setFinished] = useState(false);
   const track = async <T,>(action: () => Promise<T>): Promise<T> => {
     setSince(new Date().toISOString());
     setRunning(true);
     try {
-      return await action();
+      const answer = await action();
+      setFinished(true);
+      await new Promise((resolve) => window.setTimeout(resolve, FINISH_MS));
+      return answer;
     } finally {
       setRunning(false);
+      setFinished(false);
     }
   };
-  return { track, running, view: <AiProgress kind={kind} since={since} running={running} label={label} /> };
+  return { track, running, view: <AiProgress kind={kind} since={since} running={running} finished={finished} label={label} /> };
 }

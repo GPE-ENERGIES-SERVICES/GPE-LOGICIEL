@@ -34,7 +34,7 @@ public class TechnicalProposals {
 
 	private static final Logger log = LoggerFactory.getLogger(TechnicalProposals.class);
 
-	static final String VERSION = "technical-items-1";
+	static final String VERSION = "technical-items-2";
 
 	static final String KIND = "ESTIMATE_TECHNICAL";
 
@@ -98,6 +98,8 @@ public class TechnicalProposals {
 				.put("quantite", item.getQuantity());
 		}
 		technical.describe(estimate.getTenderId()).forEach(line -> content.withArray("choix_techniques").add(line));
+		jdbc.queryForList("SELECT text FROM guide_note WHERE code = 'EQUIPMENT' AND text <> ''", String.class)
+			.forEach(guide -> content.put("guide_materiel_gpe", guide));
 		jdbc.query("""
 				SELECT f.field_key, coalesce(f.corrected_value, f.value) AS value FROM extracted_field f
 				WHERE f.analysis_id = (SELECT max(a.id) FROM analysis a JOIN dossier d ON d.id = a.dossier_id
@@ -224,6 +226,10 @@ public class TechnicalProposals {
 			5G16 », « Coffret de protection DC »). Le matériel retenu dans les choix techniques prime.
 			- caracteristiques : les caractéristiques utiles au chiffrage (puissance, section, indice de protection, \
 			norme…), courtes, une par ligne.
+			  « guide_materiel_gpe », s'il est donné, dit ce que GPE pose d'habitude : quand ni les documents ni les \
+			choix techniques ne fixent le matériel, propose celui du guide qui convient à ce support et à cette \
+			puissance, et écris dans « manquant » qu'il vient des habitudes de GPE, à confirmer. Le DCE l'emporte \
+			toujours sur le guide.
 			- methode : la méthode d'installation ou d'exécution, en une ou deux phrases.
 			- faits : ce que les documents disent de cette prestation, chacun avec document_id, page et citation \
 			(extrait recopié à l'identique de la page, vérifié automatiquement). Sans document, aucun fait.

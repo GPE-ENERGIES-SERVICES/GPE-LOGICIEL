@@ -267,6 +267,29 @@ class MemoirApiTests {
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM memoir_file", Long.class)).isZero();
 	}
 
+	@Autowired
+	private MemoirGuides guides;
+
+	@Test
+	void keepsTheAdditionsOfGpeApartFromTheGuide() {
+		jdbc.update("DELETE FROM memoir_guide");
+		jdbc.update("DELETE FROM guide_note WHERE code = 'ELECTRICITY'");
+		jdbc.update("INSERT INTO memoir_guide VALUES ('ELECTRICITY', '{\"ton\": \"Direct\", \"themes\": []}', '{1}', now(), 'IA')");
+
+		assertThat(put("/api/guide-notes/ELECTRICITY", "{\"text\": \"Citer la charte chantier propre\"}")).hasStatusOk();
+		assertThat(MemoirGuides.forSection(guides.guideFor(tenderId).orElseThrow(), "Déchets", null).path("ajouts_gpe").asString())
+			.isEqualTo("Citer la charte chantier propre");
+		jdbc.update("UPDATE memoir_guide SET guide = '{\"ton\": \"Nouveau\", \"themes\": []}'");
+		assertThat(mvc.get().uri("/api/guide-notes/ELECTRICITY").with(TestUsers.user())).hasStatusOk()
+			.bodyJson()
+			.isLenientlyEqualTo("{\"text\": \"Citer la charte chantier propre\"}");
+
+		assertThat(put("/api/guide-notes/INCONNU", "{\"text\": \"x\"}")).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(put("/api/guide-notes/EQUIPMENT", "{\"text\": \"x\"}")).hasStatus(HttpStatus.FORBIDDEN);
+		assertThat(guides.note("EQUIPMENT").text()).contains("Kogysun");
+		jdbc.update("DELETE FROM memoir_guide");
+	}
+
 	@Test
 	void exportsTheMemoirAsAWordDocument() throws java.io.IOException {
 		post("/api/memoirs", "{\"tenderId\": " + tenderId + "}").exchange();

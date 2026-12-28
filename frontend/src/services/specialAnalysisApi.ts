@@ -74,9 +74,11 @@ function nonEmpty(parts: ReadPart[]): ReadPart[] {
 }
 
 export async function getRcCcapAnalysis(tenderId: number): Promise<RcCcapAnalysis> {
-  const read = reader(await getTenderAnalysis(tenderId), tenderId);
+  const analysis = await getTenderAnalysis(tenderId);
+  const read = reader(analysis, tenderId);
   return {
     done: read.done,
+    analysis,
     rc: nonEmpty([
       part(read, "Procédure", ["procedure", "contract_type", "groupement"]),
       part(read, "Remise de l'offre", [
@@ -107,7 +109,8 @@ export async function getRcCcapAnalysis(tenderId: number): Promise<RcCcapAnalysi
 }
 
 export async function getCctpAnalysis(tenderId: number): Promise<CctpAnalysis> {
-  const read = reader(await getTenderAnalysis(tenderId), tenderId);
+  const analysis = await getTenderAnalysis(tenderId);
+  const read = reader(analysis, tenderId);
   const equipment: EquipmentLine[] = read.values("tech_designer_equipment").map((value) => {
     const { label, text } = split(value.text, "Matériel");
     return {
@@ -146,6 +149,7 @@ export async function getCctpAnalysis(tenderId: number): Promise<CctpAnalysis> {
     }));
   return {
     done: read.done,
+    analysis,
     equipment: [...equipment, ...quantities],
     choices: [
       ...subject("tech_requirements"),

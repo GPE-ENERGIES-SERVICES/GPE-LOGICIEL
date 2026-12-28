@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Fold } from "@/components/Fold";
 import { formatDateTime } from "@/lib/format";
@@ -9,6 +9,7 @@ import { getTenderAnalysis } from "@/services/analysisApi";
 import { updateFollowUp } from "@/services/tenderApi";
 import type {
   Analysis,
+  DecisionCheck,
   DecisionPoint,
   ObstacleKind,
   Verdict,
@@ -55,20 +56,6 @@ const OBSTACLE_LABELS: Record<ObstacleKind, string> = {
   TO_CHECK: "À vérifier",
   MISSING: "Information manquante",
 };
-
-/** How many obstacles of a kind, for the title of the closed list. */
-function obstacleCount(kind: ObstacleKind, count: number): string {
-  const s = count > 1 ? "s" : "";
-  if (kind === "CONFIRMED") {
-    return `${count} confirmé${s}`;
-  }
-  return kind === "TO_CHECK"
-    ? `${count} à vérifier`
-    : `${count} information${s} manquante${s}`;
-}
-
-/** Where to go to start, follow or run again the analysis. */
-const ANALYSIS_LINK = <a href="#fiche">Fiche IA</a>;
 
 /** The source of an argument or an obstacle: shown on request when its quote was found, flagged otherwise. */
 function PointSource({
@@ -205,8 +192,12 @@ function Lead({ text, max }: { text: string; max: number }) {
   );
 }
 
-/** Limits are a reminder, not a report: the details stay in the analysis section. */
-const MAX_LIMITS = 3;
+/** What weighs most is read at once; an analysis made before the short decision may hold more, folded. */
+const SHOWN = 3;
+
+function More({ count, children }: { count: number; children: ReactNode }) {
+  return count > 0 ? <Fold title={`Voir ${count} de plus`}>{children}</Fold> : null;
+}
 
 function DecisionSheet({ analysis }: { analysis: Analysis }) {
   const decision = analysis.decision!;
@@ -214,23 +205,26 @@ function DecisionSheet({ analysis }: { analysis: Analysis }) {
     shortName(analysis.documents.find((document) => document.id === id)?.fileName);
   const readable = (id: number | null) =>
     analysis.documents.some((document) => document.id === id && document.readable);
-  const analysed = analysis.documents.filter(
-    (document) => document.analysed,
-  ).length;
-  const notAnalysed = analysis.documents.length - analysed;
-  const limits = decision.limits.slice(0, MAX_LIMITS);
-
-  const kinds = (["CONFIRMED", "TO_CHECK", "MISSING"] as const)
-    .map(
-      (kind) =>
-        [
-          kind,
-          decision.obstacles.filter((point) => point.kind === kind).length,
-        ] as const,
-    )
-    .filter(([, count]) => count > 0)
-    .map(([kind, count]) => obstacleCount(kind, count))
-    .join(" · ");
+  const checks = (items: DecisionCheck[]) => (
+    <ul className="decision-checks">
+      {items.map((check, index) => (
+        <li key={index}>
+          {check.action}
+          {(check.reason || documentName(check.documentId)) && (
+            <span className="decision-check-why">
+              {check.reason}{" "}
+              {documentName(check.documentId) && (
+                <SourceMark
+                  name={documentName(check.documentId)!}
+                  href={readable(check.documentId) ? `/api/documents/${check.documentId}/pdf` : null}
+                />
+              )}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div className="decision">
@@ -239,21 +233,6 @@ function DecisionSheet({ analysis }: { analysis: Analysis }) {
           <Lead text={decision.conclusion} max={160} />
         </p>
       )}
-      <ul className="decision-figures">
-        <li className="tone-success">
-          {decision.strengths.length} raison{decision.strengths.length > 1 ? "s" : ""} d&apos;y aller
-        </li>
-        <li className="tone-danger">
-          {decision.obstacles.length} obstacle{decision.obstacles.length > 1 ? "s" : ""}
-        </li>
-        <li className="tone-warning">
-          {decision.checks.length} point{decision.checks.length > 1 ? "s" : ""} à lever
-        </li>
-        <li className="tone-muted">
-          {analysed} pièce{analysed > 1 ? "s" : ""} analysée{analysed > 1 ? "s" : ""} sur {analysis.documents.length}
-          {notAnalysed > 0 && <> · {ANALYSIS_LINK}</>}
-        </li>
-      </ul>
 
       <div className="read-grid decision-columns">
         <div className="read-part tone-success">
@@ -267,11 +246,13 @@ function DecisionSheet({ analysis }: { analysis: Analysis }) {
         <div className="read-part tone-danger">
           <h4>
             <PartTitle icon="warning" tone="danger">
-              Obstacles et risques
+              Ce qui peut nous faire renoncer
             </PartTitle>
           </h4>
-          {kinds && <p className="decision-kinds">{kinds}</p>}
-          <Points points={decision.obstacles} analysis={analysis} empty="Aucun obstacle identifié." />
+          <Points points={decision.obstacles.slice(0, SHOWN)} analysis={analysis} empty="Aucun obstacle identifié." />
+          <More count={decision.obstacles.length - SHOWN}>
+            <Points points={decision.obstacles.slice(SHOWN)} analysis={analysis} empty="" />
+          </More>
         </div>
       </div>
 
@@ -279,45 +260,14 @@ function DecisionSheet({ analysis }: { analysis: Analysis }) {
         <div className="read-part tone-warning decision-to-lift">
           <h4>
             <PartTitle icon="clipboard" tone="warning">
-              À lever avant de s&apos;engager
+              À trancher avant de décider
             </PartTitle>
           </h4>
-          <ol className="decision-checks">
-            {decision.checks.map((check, index) => (
-              <li key={index}>
-                {check.action}
-                {(check.reason || documentName(check.documentId)) && (
-                  <span className="decision-check-why">
-                    {check.reason}{" "}
-                    {documentName(check.documentId) && (
-                      <SourceMark
-                        name={documentName(check.documentId)!}
-                        href={readable(check.documentId) ? `/api/documents/${check.documentId}/pdf` : null}
-                      />
-                    )}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ol>
+          {checks(decision.checks.slice(0, SHOWN))}
+          <More count={decision.checks.length - SHOWN}>{checks(decision.checks.slice(SHOWN))}</More>
         </div>
       )}
-
-      <Fold title="Limites de l'analyse" className="decision-limits">
-        {limits.length > 0 && (
-          <ul>
-            {limits.map((limit) => (
-              <li key={limit}>{limit}</li>
-            ))}
-          </ul>
-        )}
-        <p>
-          Avis sur l&apos;intérêt du projet (métier, taille, risques,
-          chances de gagner, délais), jamais sur les formalités. Seuls les
-          points marqués ✓ sont appuyés par un extrait retrouvé dans le
-          document.
-        </p>
-      </Fold>
+      <p className="hint">Avis de l&apos;IA, à confirmer. ✓ : extrait retrouvé dans le document.</p>
     </div>
   );
 }

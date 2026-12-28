@@ -2,16 +2,17 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { DEFAULT_SUMMARY_SECONDS } from "@/components/analysis/DceProgress";
 import { formatDateTime } from "@/lib/format";
+import { estimatedShare } from "@/lib/progress";
+import { useFinishing } from "@/lib/useFinishing";
 import { refreshData, useLoader } from "@/lib/useLoader";
 import { cancelAnalysis, getFinancialAnalysis, getTenderAnalysis, sendAnalysisNow } from "@/services/analysisApi";
 import { allowAutoAnalysis, getDossiers } from "@/services/documentApi";
 import type { Analysis } from "@/types/analysis";
 import type { Dossier } from "@/types/document";
 
-/** What an analysis takes before any has been measured on this server. */
-const DEFAULT_SUMMARY_SECONDS = 180;
-
+/** What the analysis of the prices takes before any has been measured on this server. */
 const DEFAULT_FINANCIAL_SECONDS = 90;
 
 /** Wait before an analysis started by itself is sent (analysis.auto-start-delay). */
@@ -124,7 +125,7 @@ function analysisStep(
     return {
       title,
       state: "running",
-      value: Math.min(elapsed / typical, 0.95),
+      value: estimatedShare(elapsed, typical),
       detail: `Envoyée à l'IA il y a ${duration(elapsed)} · ${left > 0 ? `environ ${duration(left)} restantes` : "presque terminée"} · ne peut plus être annulée`,
       remaining: Math.max(left, 0),
     };
@@ -160,6 +161,7 @@ export function ProcessingPanel({ tenderId, retained }: { tenderId: number; reta
   const dossier = dossiers.data?.[0] ?? null;
   const reading = dossier?.status === "PENDING" || dossier?.status === "PROCESSING";
   const working = reading || isRunning(summary.data?.latest) || isRunning(financial.data?.latest);
+  const finishing = useFinishing(working, true);
   const { reload: reloadDossiers } = dossiers;
   const { reload: reloadSummary } = summary;
   const { reload: reloadFinancial } = financial;
@@ -319,12 +321,12 @@ export function ProcessingPanel({ tenderId, retained }: { tenderId: number; reta
     .filter((step) => step.state === "running" || (step.state === "todo" && step.remaining))
     .reduce((sum, step) => sum + (step.remaining ?? 0), 0);
   const current = steps.find((step) => step.state === "running");
-  const expanded = working || open;
+  const expanded = working || finishing || open;
 
   // Shown while the DCE is processed, or when a step failed; otherwise the tabs say where the tender stands.
   const failed =
     dossier?.status === "FAILED" || summary.data.latest?.status === "FAILED" || financial.data?.latest?.status === "FAILED";
-  if (!working && !failed && !error) {
+  if (!working && !finishing && !failed && !error) {
     return null;
   }
 

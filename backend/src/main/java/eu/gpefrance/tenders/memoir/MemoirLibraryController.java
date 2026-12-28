@@ -35,6 +35,7 @@ import eu.gpefrance.tenders.memoir.MemoirStore.LibraryRow;
 import eu.gpefrance.tenders.user.AppUserPrincipal;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -60,6 +61,9 @@ public class MemoirLibraryController {
 		this.store = store;
 		this.files = files;
 		this.clock = clock;
+	}
+
+	public record NoteRequest(@NotNull @Size(max = 10000) String text) {
 	}
 
 	public record LibraryRequest(@NotBlank @Size(max = 300) String title, LocalDate writtenOn,
@@ -103,6 +107,22 @@ public class MemoirLibraryController {
 	@PostMapping("/api/memoir-library/guide")
 	public MemoirGuides.Status updateGuide(@AuthenticationPrincipal AppUserPrincipal user) {
 		return guides.start(user.displayName());
+	}
+
+	/** What GPE added itself to the guide of a domain, or its equipment guide (EQUIPMENT). */
+	@GetMapping("/api/guide-notes/{code}")
+	public MemoirGuides.Note note(@PathVariable String code) {
+		return guides.note(checkGuide(code));
+	}
+
+	@PutMapping("/api/guide-notes/{code}")
+	public MemoirGuides.Note saveNote(@PathVariable String code, @Valid @RequestBody NoteRequest request,
+			@AuthenticationPrincipal AppUserPrincipal user) {
+		return guides.saveNote(checkGuide(code), request.text().strip(), user.displayName());
+	}
+
+	private static String checkGuide(String code) {
+		return "EQUIPMENT".equals(code) || "GENERAL".equals(code) ? code : checkActivity(code);
 	}
 
 	@PutMapping("/api/memoir-library/{id}")

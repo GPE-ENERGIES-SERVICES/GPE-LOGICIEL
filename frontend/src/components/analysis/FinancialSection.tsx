@@ -6,6 +6,7 @@ import { Fold } from "@/components/Fold";
 import { ANALYSIS_STATUS_LABELS } from "@/lib/analysis";
 import { DOCUMENT_STATE_LABELS, formatDateTime, PIECE_TYPE_LABELS } from "@/lib/format";
 import { AiProgress } from "@/components/AiProgress";
+import { useFinishing } from "@/lib/useFinishing";
 import { refreshData, useLoader } from "@/lib/useLoader";
 import { getFinancialAnalysis, startFinancialAnalysis } from "@/services/analysisApi";
 import { getDossiers } from "@/services/documentApi";
@@ -260,6 +261,7 @@ export function FinancialSection({ tenderId }: { tenderId: number }) {
   const latestDossier = dossiers.data?.[0] ?? null;
   const running =
     analysis?.status === "PENDING" || analysis?.status === "PROCESSING" || analysis?.status === "RETRY_WAITING";
+  const finishing = useFinishing(running, analysis?.status === "DONE");
   const readable = (data?.pieces ?? []).filter((piece) => piece.state === "READ" || piece.state === "SCANNED");
   const { reload } = loaded;
 
@@ -344,17 +346,18 @@ export function FinancialSection({ tenderId }: { tenderId: number }) {
           <span className="hint">Appel à l&apos;IA, payant : lancé seulement sur ce bouton.</span>
         </div>
       )}
-      {running && analysis && (
+      {(running || finishing) && analysis && (
         <AiProgress
           since={analysis.startedAt ?? analysis.createdAt}
-          running
+          running={running}
+          finished={finishing}
           typicalSeconds={data.typicalSeconds}
           label={analysis.startedAt ? "L'IA lit les pièces de prix…" : "Analyse financière en attente d'envoi…"}
         />
       )}
       {error && <p className="error">{error}</p>}
 
-      {analysis?.status === "DONE" && data.result && <Result result={data.result} documents={analysis.documents} />}
+      {analysis?.status === "DONE" && !finishing && data.result && <Result result={data.result} documents={analysis.documents} />}
     </div>
   );
 }

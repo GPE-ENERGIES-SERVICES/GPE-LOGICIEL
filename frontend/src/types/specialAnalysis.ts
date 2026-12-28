@@ -1,4 +1,4 @@
-import type { ExtractedField, GridField } from "@/types/analysis";
+import type { ExtractedField, GridField, TenderAnalysis } from "@/types/analysis";
 
 /** The field of the fiche IA a value comes from: its ✓ opens the same source and actions. */
 export type ReadSource = { field: ExtractedField; grid: GridField | undefined; readable: boolean; tenderId: number };
@@ -18,6 +18,8 @@ export type ReadPart = { title: string; points: ReadPoint[] };
 export type RcCcapAnalysis = {
   /** Whether the analysis of the DCE has answers to show. */
   done: boolean;
+  /** The analysis they are read from, to follow it while it runs. */
+  analysis: TenderAnalysis;
   rc: ReadPart[];
   ccap: ReadPart[];
 };
@@ -36,6 +38,8 @@ export type PowerLine = { item: string; power: string; note: string | null; sour
 export type CctpAnalysis = {
   /** Whether the analysis of the DCE has answers to show. */
   done: boolean;
+  /** The analysis they are read from, to follow it while it runs. */
+  analysis: TenderAnalysis;
   equipment: EquipmentLine[];
   choices: ReadPoint[];
   power: PowerLine[];

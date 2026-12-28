@@ -165,17 +165,15 @@ Aide à la décision » est produit par la même analyse que la fiche de synthè
 supplémentaire. Il ne décrit pas le marché (le résumé de l'avis, au-dessus, le fait) : il donne
 
 - un **verdict** : À étudier en priorité, À examiner, Peu adapté a priori ou Informations
-  insuffisantes, avec une ou deux phrases d'explication ; aucun score ni pourcentage ;
-- au plus trois **raisons d'étudier** le marché ;
-- les **obstacles et risques**, marqués « Confirmé » (exigence écrite, extrait retrouvé dans le
+  insuffisantes, avec une phrase d'explication ; aucun score ni pourcentage ;
+- au plus trois raisons d'y aller ;
+- au plus trois raisons de renoncer, marquées « Confirmé » (exigence écrite, extrait retrouvé dans le
   document), « À vérifier » ou « Information manquante » ; « (déduction) » signale ce que l'IA
   déduit sans que ce soit écrit tel quel ;
-- trois à cinq **vérifications à faire avant de décider** ;
-- ces parties sont repliées : leur titre donne le compte (par exemple « 1 confirmé · 1 à vérifier »),
-  un clic les déplie ;
-- les **limites**, en bref : au plus trois réserves et le nombre de pièces non analysées (leur liste
-  reste dans « Analyse du DCE ») ; le logiciel ne connaît que les critères de veille de GPE, pas
-  ses capacités (qualifications, chiffre d'affaires, moyens).
+- au plus trois **points à trancher avant de décider** : des questions dont la réponse peut changer
+  la décision, jamais une étape normale de la réponse.
+
+Les analyses faites avant le 28/12/2026 peuvent en contenir plus : « Voir … de plus » les déplie.
 
 Le ✓ indique une source vérifiée : cliquer dessus affiche le document, la page et l'extrait. Une analyse faite
 avant l'ajout de ce bloc n'a pas de recommandation : elle s'obtient en relançant l'analyse
@@ -323,6 +321,12 @@ l'inventer.
 Ceux marqués « Référence pour l'IA » l'aident pour le style et la présentation ; elle n'en reprend
 aucun chantier ni aucune information qui ne figure pas dans les données actuelles de l'Entreprise.
 
+Le **guide de rédaction** de chaque domaine s'ouvre avec « Lire et compléter ». Deux façons de l'enrichir :
+écrire dans **Ajouts de GPE** (gratuit, suivi par l'IA dès l'enregistrement et conservé ensuite), ou
+importer un nouveau mémoire puis « Mettre à jour le guide » : seul ce mémoire est lu. Le **guide
+matériel** (page « Fiches techniques ») se modifie de la même façon par un administrateur : l'IA s'en
+sert pour proposer les solutions d'un chiffrage quand le DCE n'impose rien, à confirmer.
+
 ## Ce qui est envoyé à l'IA
 
 Dans « Documents (DCE) », la colonne « Envoi à l'IA » indique pour chaque fichier s'il est
@@ -341,12 +345,14 @@ d'emblée. ✓ signifie que l'extrait a été retrouvé dans le document ; une �
 qui demande votre attention. Ce que les documents ne disent pas est regroupé sur une ligne à la fin de
 chaque partie : cliquer sur un nom permet de le renseigner.
 
+La fiche ne garde que l'essentiel : le détail (pièces à fournir, garanties, pénalités, prix, normes…) se
+lit et se corrige dans « Analyse RC / CCAP » et « CCTP et choix techniques ».
+
 1. **En un coup d'œil** : date limite, visite, lots, montant, durée.
-2. **Points d'attention** : visite obligatoire, délai court, qualifications exigées, date
+2. **Points d'attention** : délai court, date
    limite différente entre l'avis et le dossier, exigences particulières relevées.
-3. **Ce qui est demandé** : objet, acheteur, lieu, procédure, variantes.
-4. **Pour répondre** : critères d'attribution, pièces à fournir, qualifications, assurances,
-   références, plateforme de dépôt, date limite des questions.
+3. **Ce qui est demandé** : objet, prestations, acheteur, lieu.
+4. **Pour répondre** : critères d'attribution, qualifications.
 5. **À vérifier** : tout ce qui n'est pas sûr, et les documents non analysés.
 6. **Documents** : le nombre de pièces analysées et la liste de celles qui ne l'ont pas été, avec
    la raison.

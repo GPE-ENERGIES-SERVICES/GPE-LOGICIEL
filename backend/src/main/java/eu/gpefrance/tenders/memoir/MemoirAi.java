@@ -44,7 +44,7 @@ import tools.jackson.databind.node.ObjectNode;
 @Component
 class MemoirAi {
 
-	static final String VERSION = "memoir-3";
+	static final String VERSION = "memoir-4";
 
 	/** How much of each model of writing is given for a section. */
 	private static final int STYLE_EXCERPT = 6000;
@@ -570,7 +570,9 @@ class MemoirAi {
 				des phrases types et la façon de présenter. Appuie-toi dessus pour le fond et la forme : reprends \
 				les points qui s'appliquent à ce marché, dans l'ordre d'importance, et ses phrases types quand \
 				elles conviennent. Un point du guide qui suppose un fait (un effectif, un matériel, une \
-				certification) ne s'écrit que si ce fait est dans les données de l'entreprise ou du marché.
+				certification) ne s'écrit que si ce fait est dans les données de l'entreprise ou du marché. Ses \
+				« ajouts_gpe », s'il y en a, sont écrits par GPE elle-même : applique ceux qui concernent cette \
+				section ; ils l'emportent sur le reste du guide.
 				- Les anciens mémoires servent pour le style, le vocabulaire et la manière de présenter : ne recopie \
 				jamais un ancien chantier, une ancienne information ou un ancien chiffre qui ne figure pas dans les \
 				données actuelles de l'entreprise.

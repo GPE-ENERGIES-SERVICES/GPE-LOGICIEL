@@ -154,5 +154,13 @@ export type MemoirGuideStatus = {
     toRead: number;
     builtAt: string | null;
     upToDate: boolean;
+    guide: {
+      ton: string;
+      plan_habituel: string[];
+      themes: { theme: string; a_dire: string[]; formulations: string[]; structure: string }[];
+    } | null;
   }[];
 };
+
+/** What GPE wrote itself for a guide. */
+export type GuideNote = { text: string; updatedAt: string | null; updatedBy: string | null };

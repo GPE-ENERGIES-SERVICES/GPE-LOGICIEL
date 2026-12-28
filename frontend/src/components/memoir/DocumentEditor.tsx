@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { AiProgress, useAiRun } from "@/components/AiProgress";
+import { useFinishing } from "@/lib/useFinishing";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import { companyFileUrl, getProfile } from "@/services/companyApi";
@@ -69,6 +70,7 @@ export function DocumentEditor({
   };
   const replacing = useRef(false);
   const writing = job?.status === "RUNNING" && job.kind === "WRITING";
+  const finishing = useFinishing(writing, job?.status === "DONE");
   const visible = sections.filter((section) => !section.proposed);
   const current = writing
     ? sections.find((section) => section.id === job?.currentSectionId)
@@ -359,6 +361,7 @@ export function DocumentEditor({
           kind="MEMOIR_SECTION"
           since={job.startedAt}
           running={writing}
+          finished={finishing}
           steps={{ done: job.doneSteps, total: job.totalSteps }}
           label="Rédaction des sections par l'IA"
         />

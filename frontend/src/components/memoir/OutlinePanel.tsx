@@ -25,6 +25,7 @@ import type {
   RequirementCategory,
 } from "@/types/memoir";
 import { AiProgress } from "@/components/AiProgress";
+import { useFinishing } from "@/lib/useFinishing";
 import { Icon } from "@/components/Icon";
 
 type Props = {
@@ -46,6 +47,7 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
   const [busy, setBusy] = useState(false);
   const { memoir, sections, requirements, job, ai, documents } = workspace;
   const running = job?.status === "RUNNING";
+  const finishing = useFinishing(running, job?.status === "DONE");
   const proposed = sections.filter((section) => section.proposed).length;
   const covered = new Set(
     sections
@@ -183,6 +185,7 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
               kind="MEMOIR_ANALYSIS"
               since={job.startedAt}
               running={running}
+              finished={finishing}
               label="L'IA part de la fiche IA, des choix techniques et du plan GPE, et lit le cadre de mémoire imposé…"
             />
           )}

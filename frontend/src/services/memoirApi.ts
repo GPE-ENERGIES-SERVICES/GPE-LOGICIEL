@@ -5,6 +5,7 @@ import type {
   Memoir,
   MemoirRevision,
   MemoirSection,
+  GuideNote,
   MemoirGuideStatus,
   MemoirStatus,
   MemoirWorkspace,
@@ -262,4 +263,13 @@ export function getMemoirGuide(): Promise<MemoirGuideStatus> {
 /** Reads once the former memoirs not read yet and builds the writing guide again, in the background. */
 export function updateMemoirGuide(): Promise<MemoirGuideStatus> {
   return api("/api/memoir-library/guide", { method: "POST" });
+}
+
+/** What GPE added itself to the guide of a domain; EQUIPMENT for its equipment guide. */
+export function getGuideNote(code: string): Promise<GuideNote> {
+  return api(`/api/guide-notes/${code}`);
+}
+
+export function saveGuideNote(code: string, text: string): Promise<GuideNote> {
+  return api(`/api/guide-notes/${code}`, { method: "PUT", body: { text } });
 }

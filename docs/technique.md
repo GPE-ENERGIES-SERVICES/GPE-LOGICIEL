@@ -125,7 +125,7 @@ fournisseur simulé.
 | `AnalysisGate` | Seul point qui décide qu'un document peut partir, à la demande et juste avant chaque appel |
 | `AnalysisService` | Choix des pièces, empreinte, mise en file, annulation ; aucun appel |
 | `AnalysisWorker` | File persistante : prise d'une analyse, appel, lecture, vérification, enregistrement, reprises |
-| `ExtractionPrompt`, `ExtractionGrid` | Instructions et grille versionnées (`grid-3/prompt-4`), schéma JSON de la réponse (grille et aide à la décision), bloc `<entreprise>` tiré des critères de veille |
+| `ExtractionPrompt`, `ExtractionGrid` | Instructions et grille versionnées (`grid-6/prompt-6`), schéma JSON de la réponse (grille et aide à la décision), bloc `<entreprise>` tiré des critères de veille |
 | `AnswerReader`, `AnswerChecker`, `CitationVerifier` | Lecture stricte de la réponse et vérification des citations, sans IA |
 | `Decision`, `DecisionReader` | Aide à la décision lue dans la même réponse : verdict, arguments, obstacles, vérifications, limites. Chaque extrait est recherché dans le document ; un extrait non retrouvé est écarté et un obstacle sans extrait retrouvé, ou déduit, n'est jamais « confirmé ». Stockée en JSON (colonne `analysis.decision`, V26) ; nulle pour les analyses antérieures, jamais recalculée à l'affichage |
 | `SpreadsheetExtractor`, `SpreadsheetText` (document) | Lecture des tableurs XLS/XLSX (Apache POI), ODS (StAX, sans DTD ni entité externe) et CSV (séparateur et encodage détectés) : cellule par cellule, avec coordonnées, type, formule et valeur enregistrée (jamais recalculée, « valeur non enregistrée » sinon). Limites : 20 Mo, 200 Mo décompressés, 50 feuilles, 20 000 lignes, 200 colonnes, 300 000 cellules ; au-delà la feuille est coupée et le signale. Pages de méthode `SHEET` : une ligne par rangée (« L12 | B12 "…" | F12 1860 [formule D12*E12] ») |
@@ -534,10 +534,11 @@ Paramètres : `memoir.max-dce-characters` (150 000), `memoir.library-excerpts` (
    max), libellé, section de la fiche, forme de la valeur, question posée au modèle.
 2. Changer `ExtractionGrid.VERSION` : les analyses restent comparables par version.
 3. Aucune migration : chaque information est une ligne de `extracted_field`.
-4. Mesurer l'effet sur les dossiers de référence (journal et qualité dans les paramètres).
+4. Une information détaillée dans les onglets RC / CCAP ou CCTP (`specialAnalysisApi.ts`) va aussi dans
+   `DETAILED_ELSEWHERE` (`AnalysisSection.tsx`), pour ne pas être affichée deux fois.
+5. Mesurer l'effet sur les dossiers de référence (journal et qualité dans les paramètres).
 
-Les points d'attention calculés par le code (visite obligatoire, délai court, qualifications,
-date limite contradictoire) sont dans `frontend/src/lib/analysis.ts`.
+Les points d'attention calculés par le code (délai court, date limite contradictoire) sont dans `frontend/src/lib/analysis.ts`.
 
 ## Ajouter une source d'avis
 
@@ -819,8 +820,9 @@ publique** (DECP, arrêté du 22/12/2022), jeu `decp-2022-marches-valides` de `d
 pas de consultation et sont gardés à part (`public_contract`, V67), sans passer par
 `SourceConnector`/`SourceParser`, qui produisent des consultations.
 
-- **Lecture** (`contract/DecpCollector`) : chaque matin à 6 h (`decp.cron`) et au premier démarrage
-  si la table est vide, sur son propre fil. Une requête d'export, limitée aux codes CPV des domaines
+- **Lecture** (`contract/DecpCollector`) : une fois par jour à 6 h, ou dès que le logiciel tourne à nouveau
+  si ce matin-là a été manqué (vérifié 2 min après le démarrage puis toutes les 10 min), sur son propre fil ;
+  un échec est repris une heure après. Une requête d'export, limitée aux codes CPV des domaines
   (`DomainRules.cpvPrefixes`) et aux 12 derniers mois (`decp.months`), puis les mêmes règles de domaine
   que les consultations (`DomainRules.of(texte, cpv)`). Ce qui est lu suit les **critères de
   l'entreprise** (Paramètres > Collecte) : ses domaines (tous si aucun) et ses départements (un marché
@@ -828,7 +830,9 @@ pas de consultation et sont gardés à part (`public_contract`, V67), sans passe
   Un marché relu (même acheteur, identifiant et date de notification) est mis à jour.
 - **Noms** (`contract/CompanyNames`) : le jeu ne donne que les SIRET ; le nom vient de l'API Recherche
   d'entreprises (`approch.companies-url`), demandé une fois par SIREN et gardé dans `company_name`
-  (200 ms entre deux demandes). Le premier chargement prend donc une vingtaine de minutes.
+  (200 ms entre deux demandes). Les marchés sont enregistrés d'abord, les noms manquants ensuite, au fil de
+  l'eau : le premier chargement prend une vingtaine de minutes. Après 5 échecs de suite, la recherche
+  s'arrête et reprend 10 min plus tard. Un SIREN inconnu de l'annuaire est redemandé après 30 jours.
 - **Affichage** (`tender/PublicContractAwards`) : dans `GET /api/awards`, avec les résultats
   enregistrés sur les consultations, `source = DECP`, sans consultation (`tenderId` nul, `id`
   négatif). « Gagné par GPE » : SIRET du titulaire commençant par le SIREN de l'entreprise. Mention

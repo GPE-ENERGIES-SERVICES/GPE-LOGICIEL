@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import { AiCostHint } from "@/components/AiProgress";
+import { DceProgress, isAnalysing } from "@/components/analysis/DceProgress";
 import { FieldItem } from "@/components/analysis/FieldItem";
 import { KeyValues } from "@/components/analysis/PartTitle";
 import { Block } from "@/components/analysis/SpecialAnalyses";
@@ -19,7 +20,8 @@ import {
   NOT_IN_DOCUMENTS,
 } from "@/lib/analysis";
 import { formatDateTime } from "@/lib/format";
-import { analysisProgress, readingProgress } from "@/lib/progress";
+import { readingProgress } from "@/lib/progress";
+import { useFinishing } from "@/lib/useFinishing";
 import { refreshData, useLoader } from "@/lib/useLoader";
 import {
   cancelAnalysis,
@@ -45,6 +47,47 @@ const costFormat = new Intl.NumberFormat("fr-FR", {
 
 /** A value long enough to need the whole width of the grid. */
 const LONG_VALUE = 60;
+
+/**
+ * The answers detailed in the RC / CCAP and CCTP tabs, with their source and
+ * correction there: the fiche only keeps what is essential, never twice.
+ */
+const DETAILED_ELSEWHERE = new Set([
+  "site_visit_details",
+  "preparation_period",
+  "renewals",
+  "tranches_options",
+  "late_penalties",
+  "environmental_social_clauses",
+  "contract_type",
+  "price_form",
+  "technical_standards",
+  "procedure",
+  "variants",
+  "insurance",
+  "references_required",
+  "financial_capacity",
+  "subcontracting",
+  "groupement",
+  "guarantees",
+  "payment_terms",
+  "offer_validity",
+  "application_documents",
+  "offer_documents",
+  "submission_platform",
+  "questions_deadline",
+]);
+
+/** Whether another tab shows every answer: a rejected one, or one given by hand, only appears in the fiche. */
+function detailedElsewhere(grid: GridField, fields: ExtractedField[]): boolean {
+  return (
+    DETAILED_ELSEWHERE.has(grid.key) &&
+    fields.length > 0 &&
+    fields.every(
+      (field) => field.state !== "NOT_INDICATED" && field.decision !== "REJECTED" && Boolean(effectiveValue(field)),
+    )
+  );
+}
 
 /** Several short values read on one line; a long one keeps its own. */
 const SHORT_ITEM = 45;
@@ -175,26 +218,31 @@ function SummarySheet({
 }) {
   const groups = fieldsByKey(analysis);
   const points = attentionPoints(analysis, data.grid);
-  const toCheck = data.grid.flatMap((grid) =>
-    (groups.get(grid.key) ?? [])
+  const toCheck = data.grid.flatMap((grid) => {
+    const items = (groups.get(grid.key) ?? [])
       .map((field) => ({ field, reason: checkReason(field) }))
-      .filter((item) => item.reason !== null)
-      .map(({ field, reason }) => ({
-        id: field.id,
-        text:
-          grid.multiple && field.value
-            ? `${grid.label} : ${formatValue(grid.kind, field.value)}`
-            : grid.label,
-        reason,
-      })),
-  );
+      .filter((item) => item.reason !== null);
+    // Several answers of a list on one line: they are read one by one in their tab.
+    if (grid.multiple && items.length > 1) {
+      const reasons = [...new Set(items.map((item) => item.reason))].join(", ");
+      return [{ id: items[0].field.id, text: `${grid.label} (${items.length})`, reason: reasons }];
+    }
+    return items.map(({ field, reason }) => ({
+      id: field.id,
+      text: grid.multiple && field.value ? `${grid.label} : ${formatValue(grid.kind, field.value)}` : grid.label,
+      reason,
+    }));
+  });
   const notAnalysed = analysis.documents.filter(
     (document) => !document.analysed,
   );
 
 
+  const essential = (name: SummarySection) =>
+    data.grid.filter((grid) => grid.section === name && !detailedElsewhere(grid, groups.get(grid.key) ?? []));
+
   const section = (name: SummarySection) => {
-    const grids = data.grid.filter((grid) => grid.section === name);
+    const grids = essential(name);
     return (
       <>
         <div
@@ -224,7 +272,7 @@ function SummarySheet({
 
   /** How many questions of a part found an answer in the documents. */
   const found = (name: SummarySection) => {
-    const grids = data.grid.filter((grid) => grid.section === name);
+    const grids = essential(name);
     const answered = grids.filter((grid) =>
       (groups.get(grid.key) ?? []).some(
         (field) => field.state !== "NOT_INDICATED" || field.decision !== null,
@@ -232,6 +280,8 @@ function SummarySheet({
     ).length;
     return `${answered} sur ${grids.length} renseignée${grids.length > 1 ? "s" : ""}`;
   };
+  const attention =
+    points.length + essential("ATTENTION").reduce((sum, grid) => sum + (isFound(groups.get(grid.key) ?? []) ? groups.get(grid.key)!.length : 0), 0);
   const plural = (count: number, word: string) =>
     `${count} ${word}${count > 1 ? "s" : ""}`;
 
@@ -263,7 +313,7 @@ function SummarySheet({
                 icon="warning"
                 tone="danger"
                 title="Points d'attention"
-                count={points.length > 0 ? plural(points.length, "point") + " à surveiller" : found("ATTENTION")}
+                count={attention > 0 ? plural(attention, "point") + " à surveiller" : "rien à signaler"}
               >
                 {points.length > 0 && (
                   <ul className="attention">
@@ -275,6 +325,9 @@ function SummarySheet({
                   </ul>
                 )}
                 {section("ATTENTION")}
+                <p className="hint">
+                  Pénalités et clauses environnementales : <a href="#rc-ccap">Analyse RC / CCAP</a>.
+                </p>
               </Block>
             ),
           },
@@ -319,6 +372,10 @@ function SummarySheet({
             content: (
               <Block icon="file" tone="accent" title="Ce qui est demandé" count={found("REQUESTED")}>
                 {section("REQUESTED")}
+                <p className="hint">
+                  Procédure, prix et variantes : <a href="#rc-ccap">Analyse RC / CCAP</a>. Normes et matériel :{" "}
+                  <a href="#cctp">CCTP et choix techniques</a>.
+                </p>
               </Block>
             ),
           },
@@ -329,6 +386,9 @@ function SummarySheet({
             content: (
               <Block icon="clipboard" tone="success" title="Pour répondre" count={found("TO_ANSWER")}>
                 {section("TO_ANSWER")}
+                <p className="hint">
+                  Pièces à fournir, garanties, assurances et dépôt : <a href="#rc-ccap">Analyse RC / CCAP</a>.
+                </p>
               </Block>
             ),
           },
@@ -359,6 +419,7 @@ export function AnalysisSection({ tenderId, decision }: { tenderId: number; deci
   const data = saved ?? loaded.data;
   const analysis = data?.latest ?? null;
   const latestDossier = dossiers.data?.[0] ?? null;
+  const finishing = useFinishing(isAnalysing(data), analysis?.status === "DONE");
   const analysing =
     analysis?.status === "PENDING" || analysis?.status === "PROCESSING";
   // Not sent to the provider yet: can still be cancelled.
@@ -446,10 +507,6 @@ export function AnalysisSection({ tenderId, decision }: { tenderId: number; deci
   };
   const canStart = data.configured && latestDossier?.status === "DONE" && !analysing && !waiting;
 
-  const analysisNow = analysis
-    ? analysisProgress(analysis, data.history, now)
-    : null;
-
   return (
     <div>
       {/* What acts on the whole sheet, at the top right of its block. */}
@@ -524,7 +581,7 @@ export function AnalysisSection({ tenderId, decision }: { tenderId: number; deci
           )}
         </p>
       )}
-      {analysisNow && <ProgressBar {...analysisNow} />}
+      {(isAnalysing(data) || finishing) && <DceProgress data={data} finished={finishing} />}
       {analysis?.errorMessage && (
         <p className={analysis.status === "CANCELLED" ? "muted" : "error"}>
           {analysis.errorMessage}
@@ -574,7 +631,7 @@ export function AnalysisSection({ tenderId, decision }: { tenderId: number; deci
       )}
       {startError && <p className="error">{startError}</p>}
 
-      {analysis?.status === "DONE" && (
+      {analysis?.status === "DONE" && !finishing && (
         <SummarySheet
           data={data}
           analysis={analysis}

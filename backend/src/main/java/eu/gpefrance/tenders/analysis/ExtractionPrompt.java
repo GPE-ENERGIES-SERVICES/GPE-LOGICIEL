@@ -20,7 +20,7 @@ import tools.jackson.databind.node.ObjectNode;
 final class ExtractionPrompt {
 
 	/** Changes whenever the grid or the wording of the instructions changes. */
-	static final String VERSION = ExtractionGrid.VERSION + "/prompt-5";
+	static final String VERSION = ExtractionGrid.VERSION + "/prompt-6";
 
 	static final List<String> STATUSES = List.of("FOUND", "NOT_INDICATED", "AMBIGUOUS", "CONTRADICTORY");
 
@@ -82,14 +82,13 @@ final class ExtractionPrompt {
 		checkProperties.putObject("why").put("type", "string");
 		checkProperties.putObject("document_id").putArray("type").add("integer").add("null");
 
-		ObjectNode decision = object("verdict", "conclusion", "strengths", "obstacles", "checks", "limits");
+		ObjectNode decision = object("verdict", "conclusion", "strengths", "obstacles", "checks");
 		ObjectNode properties = (ObjectNode) decision.path("properties");
 		properties.putObject("verdict").putArray("enum").add("GO").add("GO_CONDITIONS").add("NO_GO").add("INSUFFICIENT");
 		properties.putObject("conclusion").put("type", "string");
 		properties.putObject("strengths").put("type", "array").set("items", point);
 		properties.putObject("obstacles").put("type", "array").set("items", obstacle);
 		properties.putObject("checks").put("type", "array").set("items", check);
-		properties.putObject("limits").put("type", "array").putObject("items").put("type", "string");
 		return decision;
 	}
 
@@ -148,6 +147,8 @@ final class ExtractionPrompt {
 				de service »), sans phrase d'introduction.
 				- Liste : une entrée par élément distinct, chacune avec son propre extrait, sans doublon ; au plus \
 				30 entrées par champ.
+				- Une information ne va que dans un seul champ, le plus précis : ne la répète pas dans un autre. Seule \
+				exception : une pièce à fournir figure toujours dans les pièces de candidature ou de l'offre.
 				- Ne calcule ni ne déduis jamais une date, un délai ou un montant qui n'est pas écrit.
 
 				Grille (clé, forme de la valeur, ce qui est demandé) :
@@ -176,23 +177,28 @@ final class ExtractionPrompt {
 				elle vaut le coup à condition de lever un risque ou un point précis ; NO_GO si elle n'en vaut pas la \
 				peine (hors métier, trop petite ou trop grosse, risques contractuels ou techniques trop lourds, \
 				chances trop faibles, délai impossible) ; INSUFFICIENT si le DCE ne permet pas de juger.
-				- conclusion : une à deux phrases qui disent pourquoi, comme à un dirigeant ; pour GO_CONDITIONS, la \
-				condition.
-				- strengths : au plus 3 raisons d'y aller (métier, taille, rentabilité possible, chance de gagner, \
-				suites, opportunité commerciale). Aucune s'il n'y en a pas.
-				- obstacles : au plus 6 risques ou freins du projet, les plus lourds d'abord (hors métier, taille, \
-				difficultés techniques, incohérences du DCE, délais serrés, visite obligatoire, pénalités ou \
-				responsabilités lourdes, conditions de paiement, critères défavorables), jamais une formalité. kind : CONFIRMED pour une exigence \
-				écrite dans un document, avec son extrait ; TO_CHECK pour un risque plausible à vérifier ; MISSING \
-				pour une information absente qui empêche de conclure, sans extrait. Une exigence n'est bloquante que \
-				si le document le dit. Pas d'inventaire de toutes les clauses.
+				- Le lecteur décide en trente secondes : chaque point tient en une phrase courte, sous la forme \
+				« Sujet : constat » (« Taille : 130 k€ HT, petite affaire pour des études complètes »). Le concret \
+				passe avant la longueur : garde le chiffre, le nom ou la conséquence qui fait comprendre le point, et \
+				retire les mots qui n'apprennent rien (introduction, généralité, répétition). Un sujet n'apparaît \
+				qu'une seule fois dans toute la décision.
+				- Un point n'a sa place que s'il fait pencher la décision. Le reste est déjà dans la grille : le détail \
+				des contradictions techniques, les pénalités courantes, les garanties habituelles, la visite et la date \
+				limite quand elles sont tenables.
+				- conclusion : une seule phrase, directe, qui dit pourquoi, comme à un dirigeant ; pour \
+				GO_CONDITIONS, la condition. Elle ne reprend pas la liste des points.
+				- strengths : au plus 3 raisons d'y aller (métier, taille, rentabilité possible, proximité, chance de \
+				gagner, suites). Aucune s'il n'y en a pas.
+				- obstacles : au plus 3 raisons de ne pas y aller, les plus lourdes d'abord (hors métier, taille, \
+				éloignement, prix trop déterminant, risque financier ou contractuel inhabituel, difficulté technique \
+				qui change le coût, délai intenable), jamais une formalité. kind : CONFIRMED pour une exigence écrite \
+				dans un document, avec son extrait ; TO_CHECK pour un risque plausible à vérifier ; MISSING pour une \
+				information absente qui empêche de conclure, sans extrait.
 				- basis : DOCUMENT quand c'est écrit, DEDUCTION quand tu le déduis de plusieurs éléments.
-				- checks : 3 à 5 vérifications concrètes à faire avant de décider, les plus utiles d'abord, chacune \
-				avec why (pourquoi elle compte) et document_id du document concerné, ou null. Jamais une \
-				vérification que les documents règlent déjà.
-				- limits : ce qui peut changer le verdict (exigences ambiguës ou contradictoires, capacités de \
-				l'entreprise inconnues, rentabilité impossible à estimer sans DPGF ou BPU, texte partiel). Les pièces \
-				non transmises sont signalées par le logiciel : ne les devine pas.
+				- checks : au plus 3 questions dont la réponse peut changer la décision, les plus utiles d'abord, \
+				chacune avec why (en quelques mots, ce que la réponse change) et document_id du document concerné, ou null. Jamais une étape \
+				normale de la réponse (s'inscrire à la visite, chiffrer, rédiger) ni ce que les documents règlent déjà. \
+				Aucune s'il n'y en a pas.
 				- Mêmes règles d'extrait que pour la grille : recopié à l'identique, sur une seule page, vérifié \
 				automatiquement. Sans extrait, quote, document_id et page sont null. N'invente jamais une \
 				citation, une page ni une exigence.
@@ -203,7 +209,7 @@ final class ExtractionPrompt {
 				"decision": {"verdict": "GO_CONDITIONS", "conclusion": "…", "strengths": [{"text": "…", "basis": \
 				"DOCUMENT", "quote": "…", "document_id": 12, "page": 2}], "obstacles": [{"text": "…", "kind": \
 				"CONFIRMED", "basis": "DOCUMENT", "quote": "…", "document_id": 12, "page": 5}], "checks": \
-				[{"action": "…", "why": "…", "document_id": 12}], "limits": ["…"]}}
+				[{"action": "…", "why": "…", "document_id": 12}]}}
 				Chaque clé de la grille apparaît au moins une fois, NOT_INDICATED si rien n'est trouvé.
 				""".formatted(grid);
 	}
