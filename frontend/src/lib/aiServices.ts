@@ -13,6 +13,8 @@ const SERVICES: Record<string, { label: string; step: string }> = {
   MEMOIR_ANALYSIS: { label: "Mémoire : lecture et plan", step: "Mémoire technique" },
   MEMOIR_SECTION: { label: "Mémoire : rédaction d'une partie", step: "Mémoire technique" },
   MEMOIR_EDIT: { label: "Mémoire : retouche d'une partie", step: "Mémoire technique" },
+  MEMOIR_DIGEST: { label: "Bibliothèque : lecture d'un ancien mémoire", step: "Mémoire technique" },
+  MEMOIR_GUIDE: { label: "Bibliothèque : guide de rédaction", step: "Mémoire technique" },
   RESPONSE_FORM: { label: "Formulaires administratifs", step: "Dossier de réponse" },
   RESPONSE_PIECE: { label: "Pièces du dossier de réponse", step: "Dossier de réponse" },
 };

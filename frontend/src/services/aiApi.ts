@@ -13,6 +13,10 @@ export type AiCallSummary = {
   outputTokens: number;
   cost: number | null;
   seconds: number | null;
+  /** The middle cost of the last calls of the kind, null before any or when not priced. */
+  typicalCost: number | null;
+  /** What the calls of the kind cost since the start of the month, all users. */
+  monthCost: number | null;
 };
 
 /** @param since the moment the user asked; without it, only the typical duration */

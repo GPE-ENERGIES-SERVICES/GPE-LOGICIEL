@@ -255,6 +255,9 @@ public class AwardService {
 		List<AwardResponse> found = awards.findAllWithTender()
 			.stream()
 			.filter(award -> award.getTender().getMergedIntoId() == null)
+			// What the company needs by default, as in the tender lists: the DECP is read for its criteria already.
+			.filter(award -> Boolean.TRUE.equals(filters.outsideCriteria()) || award.isWon()
+					|| !Boolean.FALSE.equals(award.getTender().getRetained()))
 			.map(AwardResponse::from)
 			.collect(Collectors.toCollection(ArrayList::new));
 		List<AwardResponse> fromTenders = List.copyOf(found);
@@ -291,10 +294,11 @@ public class AwardService {
 	/**
 	 * Filters of GET /api/awards, all combinable, as sent in the request parameters.
 	 * @param won {@code true} for the contracts won by the company only
+	 * @param outsideCriteria {@code true} to list the results of the tenders excluded by the criteria too
 	 */
 	public record AwardFilters(String q, String winner, String buyer, Integer year, List<String> activity,
 			List<MarketType> marketType, String region, List<String> department, String city, BigDecimal minAmount,
-			BigDecimal maxAmount, Boolean won) {
+			BigDecimal maxAmount, Boolean won, Boolean outsideCriteria) {
 
 		Predicate<AwardResponse> predicate() {
 			List<String> departments = department == null ? List.of()

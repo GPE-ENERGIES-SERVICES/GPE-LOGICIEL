@@ -44,7 +44,7 @@ import tools.jackson.databind.node.ObjectNode;
 @Component
 class MemoirAi {
 
-	static final String VERSION = "memoir-2";
+	static final String VERSION = "memoir-3";
 
 	/** How much of each model of writing is given for a section. */
 	private static final int STYLE_EXCERPT = 6000;
@@ -78,10 +78,13 @@ class MemoirAi {
 
 	private final TechnicalChoiceService technical;
 
+	private final MemoirGuides guides;
+
 	MemoirAi(AiAssistant ai, TenderRepository tenders, DossierRepository dossiers, DocumentPageRepository pages,
 			CompanyDirectory company, MemoirStore store, MemoirProperties properties, Clock clock,
-			TransactionTemplate transaction, TechnicalChoiceService technical) {
+			TransactionTemplate transaction, TechnicalChoiceService technical, MemoirGuides guides) {
 		this.technical = technical;
+		this.guides = guides;
 		this.ai = ai;
 		this.tenders = tenders;
 		this.dossiers = dossiers;
@@ -163,7 +166,8 @@ class MemoirAi {
 		store.equipment(memoir.tenderId()).forEach((item) -> known.withArray("materiel_retenu").add(item));
 		technical.describe(memoir.tenderId()).forEach((line) -> known.withArray("choix_techniques").add(line));
 		String content = context(memoir) + "<fiche>\n" + known + "\n</fiche>\n" + pages;
-		JsonNode root = root(ai.ask("MEMOIR_ANALYSIS", VERSION, outlineInstructions(given.size()), content,
+		String usual = guides.guideFor(memoir.tenderId()).map(MemoirGuides::usualOutline).orElse(GPE_OUTLINE);
+		JsonNode root = root(ai.ask("MEMOIR_ANALYSIS", VERSION, outlineInstructions(given.size(), usual), content,
 				analysisSchema(), 8000, user, memoir.tenderId()).text());
 		return parse(root, texts, given, notSent);
 	}
@@ -340,12 +344,16 @@ class MemoirAi {
 		store.equipment(memoir.tenderId()).forEach((item) -> content.withArray("materiel_retenu").add(item));
 		// The technical choices of GPE for this tender, entered by hand: facts of the memoir.
 		technical.describe(memoir.tenderId()).forEach((line) -> content.withArray("choix_techniques").add(line));
-		// The models of writing chosen by a user, at the place that speaks of this section; otherwise the closest memoirs.
-		List<String> models = store.styleExcerpts(memoir.id(), section.title(), STYLE_EXCERPT);
+		// What the whole library taught, once: the part of the guide about this section, instead of former memoirs sent again.
+		var guide = guides.guideFor(memoir.tenderId());
+		guide.ifPresent(found -> content.set("guide_de_redaction_gpe",
+				MemoirGuides.forSection(found, section.title(), section.description())));
+		// The models of writing chosen by a user, at the place that speaks of this section, followed more closely.
+		List<String> models = store.styleExcerpts(memoir.id(), section.title(), section.description(), STYLE_EXCERPT);
 		if (!models.isEmpty()) {
 			models.forEach(excerpt -> content.withArray("memoires_modeles_de_redaction").add(excerpt));
 		}
-		else {
+		else if (guide.isEmpty()) {
 			store.libraryExcerpts(properties.libraryExcerpts(), properties.excerptLength(), memoir.tenderId())
 				.forEach(excerpt -> content.withArray("anciens_memoires_de_reference").add(excerpt));
 		}
@@ -512,8 +520,11 @@ class MemoirAi {
 			6.3 Empreinte carbone et garantie de performance des matériels ; 6.4 Contrôle qualité des installations
 			""";
 
-	/** @param known how many requirements the summary sheet already holds */
-	static String outlineInstructions(int known) {
+	/**
+	 * @param known how many requirements the summary sheet already holds
+	 * @param usual the usual outline of GPE: that of the writing guide, else {@link #GPE_OUTLINE}
+	 */
+	static String outlineInstructions(int known, String usual) {
 		return """
 				Tu aides GPE, entreprise d'électricité et d'énergie, à bâtir le sommaire du mémoire technique de sa \
 				réponse à un marché public de travaux. Le DCE a déjà été analysé : tu reçois le marché (<marche>), ce \
@@ -540,7 +551,7 @@ class MemoirAi {
 				Réponds par un objet JSON seul.
 
 				Plan habituel de GPE :
-				""".formatted(Math.max(known - 1, 0), known) + GPE_OUTLINE;
+				""".formatted(Math.max(known - 1, 0), known) + usual;
 	}
 
 	static String writingInstructions() {
@@ -548,18 +559,26 @@ class MemoirAi {
 				Tu rédiges une section du mémoire technique de GPE, entreprise d'électricité et d'énergie, pour un \
 				marché public. Tu reçois le marché, le plan du mémoire, la section à rédiger avec ses consignes, les \
 				exigences du DCE qu'elle doit couvrir, les données réelles de l'entreprise (identité, activités, \
-				personnel, matériel, certifications, références) et parfois d'anciens mémoires de GPE.
+				personnel, matériel, certifications, références), le guide de rédaction de GPE et parfois des \
+				mémoires modèles.
 
 				Règles :
 				- N'utilise que les faits fournis. N'invente aucun nom, effectif, matériel, certification, référence, \
 				chiffre ni délai. Ce qui manque va dans missing, pas dans le texte.
+				- « guide_de_redaction_gpe », s'il est donné, est ce que GPE dit habituellement sur le thème de \
+				cette section, tiré de tous ses anciens mémoires : son ton, les points qu'il développe (a_dire), \
+				des phrases types et la façon de présenter. Appuie-toi dessus pour le fond et la forme : reprends \
+				les points qui s'appliquent à ce marché, dans l'ordre d'importance, et ses phrases types quand \
+				elles conviennent. Un point du guide qui suppose un fait (un effectif, un matériel, une \
+				certification) ne s'écrit que si ce fait est dans les données de l'entreprise ou du marché.
 				- Les anciens mémoires servent pour le style, le vocabulaire et la manière de présenter : ne recopie \
 				jamais un ancien chantier, une ancienne information ou un ancien chiffre qui ne figure pas dans les \
 				données actuelles de l'entreprise.
 				- Réponds précisément aux exigences du DCE de la section, de façon concrète et professionnelle.
 				- « memoires_modeles_de_redaction », s'il est donné, ce sont les mémoires que GPE a choisis comme \
-				modèles : écris cette section comme eux (ton, organisation, longueur des paragraphes, intertitres, \
-				listes et tableaux, vocabulaire, façon de présenter GPE et sa méthode). N'en reprends jamais le \
+				modèles : écris cette section au plus près d'eux (ton, organisation, longueur des paragraphes, \
+				intertitres, listes et tableaux, vocabulaire, façon de présenter GPE et sa méthode), en gardant les \
+				points du guide qui y manquent. N'en reprends jamais le \
 				contenu : ni chantier, ni nom, ni chiffre, ni matériel, ni date qui n'est pas dans les données de \
 				ce marché.
 				- « materiel_retenu », s'il est donné, est le matériel choisi pour ce marché (modules, onduleurs, \

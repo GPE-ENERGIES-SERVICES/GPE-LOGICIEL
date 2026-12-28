@@ -42,13 +42,15 @@ import jakarta.validation.constraints.PositiveOrZero;
  * @param year year of publication
  * @param result outcomes of the consultation, see {@link Result}
  * @param activity domains of GPE (ELECTRICITY, PHOTOVOLTAIC), as classified
+ * @param outsideCriteria {@code true} to list in ALL and UPCOMING the tenders
+ * excluded by the criteria of the company too
  */
 public record TenderSearch(String q, List<String> department, String region, String city,
 		List<MarketType> marketType, List<ProcedureType> procedure, List<FollowUpStatus> status,
 		@PositiveOrZero Integer minDaysLeft, @PositiveOrZero Integer maxDaysLeft,
 		@PositiveOrZero Integer publishedWithinDays, @PositiveOrZero BigDecimal minAmount,
 		@PositiveOrZero BigDecimal maxAmount, Boolean hasLots, String buyer, @Positive Integer year,
-		List<Result> result, @Positive Long alert, List<String> activity) {
+		List<Result> result, @Positive Long alert, List<String> activity, Boolean outsideCriteria) {
 
 	/**
 	 * Outcome of a consultation, read as in the detail: AWARDED once an award
@@ -64,12 +66,13 @@ public record TenderSearch(String q, List<String> department, String region, Str
 
 	static TenderSearch none() {
 		return new TenderSearch(null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-				null, null, null, null);
+				null, null, null, null, null);
 	}
 
 	TenderSearch withStatus(List<FollowUpStatus> statuses) {
 		return new TenderSearch(q, department, region, city, marketType, procedure, statuses, minDaysLeft,
-				maxDaysLeft, publishedWithinDays, minAmount, maxAmount, hasLots, buyer, year, result, alert, activity);
+				maxDaysLeft, publishedWithinDays, minAmount, maxAmount, hasLots, buyer, year, result, alert, activity,
+				outsideCriteria);
 	}
 
 	/**
@@ -81,7 +84,7 @@ public record TenderSearch(String q, List<String> department, String region, Str
 			List<Predicate> predicates = new ArrayList<>();
 			// A duplicate merged into another tender is never listed.
 			predicates.add(cb.isNull(root.get("mergedIntoId")));
-			predicates.add(tabPredicate(tab, userId, root, query, cb));
+			predicates.add(tabPredicate(tab, Boolean.TRUE.equals(outsideCriteria), userId, root, query, cb));
 			// A purchase project is a forecast, not a notice: listed in its own view (and when followed) only.
 			Expression<ProcedureType> procedureType = root.get("procedureType");
 			if (tab == TenderTab.UPCOMING) {
@@ -179,7 +182,7 @@ public record TenderSearch(String q, List<String> department, String region, Str
 		return cb.and(cb.exists(matched), cb.exists(owned));
 	}
 
-	private static Predicate tabPredicate(TenderTab tab, Long userId, Root<Tender> root,
+	private static Predicate tabPredicate(TenderTab tab, boolean outsideCriteria, Long userId, Root<Tender> root,
 			CriteriaQuery<?> query, CriteriaBuilder cb) {
 		Predicate active = cb.equal(root.get("status"), TenderStatus.ACTIVE);
 		Expression<FollowUpStatus> followUp = root.get("followUpStatus");
@@ -196,9 +199,8 @@ public record TenderSearch(String q, List<String> department, String region, Str
 					.where(cb.equal(follow.get("tenderId"), root.get("id")), cb.equal(follow.get("userId"), userId));
 				yield cb.exists(follows);
 			}
-			case ALL -> cb.and(notFilteredOut, active);
-			// Announcements only: all of them, narrowed by the filters of the page (domains…), not by the criteria.
-			case UPCOMING -> active;
+			// What the company needs by default; all of them on request, to narrow with the filters of the page.
+			case ALL, UPCOMING -> outsideCriteria ? active : cb.and(notFilteredOut, active);
 			case DISMISSED -> cb.and(cb.equal(followUp, FollowUpStatus.DISMISSED), active);
 			case ARCHIVED -> cb.notEqual(root.get("status"), TenderStatus.ACTIVE);
 			case FILTERED_OUT -> cb.and(cb.not(notFilteredOut), active);
@@ -244,6 +246,8 @@ public record TenderSearch(String q, List<String> department, String region, Str
 		switch (key) {
 			case "published" -> orders.add(descending ? cb.desc(root.get("publishedAt"), false)
 					: cb.asc(root.get("publishedAt"), false));
+			case "forecast" -> orders.add(descending ? cb.desc(root.get("forecastPublication"), false)
+					: cb.asc(root.get("forecastPublication"), false));
 			case "amount" -> orders.add(descending ? cb.desc(root.get("estimatedAmount"), false)
 					: cb.asc(root.get("estimatedAmount"), false));
 			default -> {

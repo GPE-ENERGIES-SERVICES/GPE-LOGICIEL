@@ -23,6 +23,7 @@ import { FollowUpForm } from "@/components/FollowUpForm";
 import { StatusHistory } from "@/components/StatusHistory";
 import {
   DomainChips,
+  placeOf,
   TenderBadges,
   TenderBanner,
   tenderKicker,
@@ -205,12 +206,7 @@ function TenderDetails() {
   const procedure = tender.procedureType
     ? PROCEDURE_LABELS[tender.procedureType]
     : null;
-  const area =
-    tender.postalCode ??
-    (tender.departments.length ? tender.departments.join(", ") : null);
-  const place = [tender.location, area && `(${area})`]
-    .filter(Boolean)
-    .join(" ");
+  const place = placeOf(tender) ?? "";
 
   // Rule RM2: when a rectification moved the deadline, the change is highlighted. Only the notices of the source
   // of the consultation count: another source publishing it never changes it.

@@ -8,6 +8,7 @@ import { Pagination } from "@/components/Pagination";
 import { SearchForm } from "@/components/SearchForm";
 import { TenderItem } from "@/components/TenderCard";
 import { TenderFilters, type FilterKey } from "@/components/TenderFilters";
+import { CriteriaToggle } from "@/components/CriteriaToggle";
 import { formatDate } from "@/lib/format";
 import { tenderHref } from "@/lib/navigation";
 import { useLoader } from "@/lib/useLoader";
@@ -19,8 +20,9 @@ import { getTenders } from "@/services/tenderApi";
 const UPCOMING_FILTERS: FilterKey[] = ["activity", "marketType", "department", "city", "buyer", "publishedWithinDays"];
 
 const SORT_OPTIONS = [
-  { value: "", label: "Plus récents" },
-  { value: "published", label: "Plus anciens" },
+  { value: "", label: "Publication prévue la plus proche" },
+  { value: "-forecast", label: "Publication prévue la plus lointaine" },
+  { value: "-published", label: "Ajoutés récemment" },
 ];
 
 /** Purchase projects announced on APProch before any call for tenders. */
@@ -36,7 +38,7 @@ function UpcomingList() {
   const params = new URLSearchParams(searchParams);
   params.set("tab", "UPCOMING");
   if (!params.get("sort")) {
-    params.set("sort", "-published");
+    params.set("sort", "forecast");
   }
   const list = useLoader(() => getTenders(params), params.toString());
   const sources = useLoader(() => getCollectSources(), "");
@@ -70,6 +72,7 @@ function UpcomingList() {
         onSearch={(value) => navigate({ q: value, page: null })}
       />
       <TenderFilters params={searchParams} onApply={navigate} fields={UPCOMING_FILTERS} />
+      <CriteriaToggle params={searchParams} onNavigate={navigate} what="les projets d'achat" />
 
       {list.error && <p className="banner error">{list.error}</p>}
       {list.loading && !list.data && <p className="page-message">Chargement…</p>}

@@ -21,6 +21,43 @@ function duration(seconds: number): string {
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
 }
 
+/**
+ * What a service of the AI costs, written beside its button before it is
+ * used: the usual cost of one launch and what it cost this month. Several
+ * kinds are added up (a treatment made of several calls).
+ */
+export function AiCostHint({ kinds }: { kinds: string[] }) {
+  const key = kinds.join(",");
+  const [costs, setCosts] = useState<{ typical: number | null; month: number | null } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all(key.split(",").map((kind) => getAiCallSummary(kind)))
+      .then((summaries) => {
+        const sum = (values: (number | null)[]) =>
+          values.some((value) => value !== null) ? values.reduce<number>((total, value) => total + (value ?? 0), 0) : null;
+        if (!cancelled) {
+          setCosts({ typical: sum(summaries.map((s) => s.typicalCost)), month: sum(summaries.map((s) => s.monthCost)) });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+
+  if (!costs || (costs.typical === null && costs.month === null)) {
+    return null;
+  }
+  return (
+    <p className="hint ai-cost">
+      {costs.typical !== null && <>≈ {formatAiCost(costs.typical)} par lancement</>}
+      {costs.typical !== null && costs.month !== null && " · "}
+      {costs.month !== null && <>{formatAiCost(costs.month)} ce mois</>}
+    </p>
+  );
+}
+
 // The clock of the browser and the one of the server may differ by a few seconds.
 const CLOCK_MARGIN_MS = 10_000;
 
@@ -91,7 +128,7 @@ export function AiProgress({
   }, [running, since, result, kind]);
 
   if (!since) {
-    return null;
+    return kind ? <AiCostHint kinds={[kind]} /> : null;
   }
 
   if (running) {

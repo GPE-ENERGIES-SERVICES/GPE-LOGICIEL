@@ -5,6 +5,7 @@ import type {
   Memoir,
   MemoirRevision,
   MemoirSection,
+  MemoirGuideStatus,
   MemoirStatus,
   MemoirWorkspace,
 } from "@/types/memoir";
@@ -252,4 +253,13 @@ export function chooseStyleReferences(
     method: "PUT",
     body: { libraryIds },
   });
+}
+
+export function getMemoirGuide(): Promise<MemoirGuideStatus> {
+  return api("/api/memoir-library/guide");
+}
+
+/** Reads once the former memoirs not read yet and builds the writing guide again, in the background. */
+export function updateMemoirGuide(): Promise<MemoirGuideStatus> {
+  return api("/api/memoir-library/guide", { method: "POST" });
 }

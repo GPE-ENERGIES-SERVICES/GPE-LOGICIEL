@@ -72,8 +72,8 @@ function CriteriaFields({ criteria, onSaved }: { criteria: FilterCriteria; onSav
       </p>
       <p className="hint">
         Les domaines et les départements choisissent aussi les marchés signés récupérés chaque matin dans « Marchés
-        attribués » (tous les domaines si aucun n&apos;est coché). Les « AO à venir » ne sont pas filtrés : on les filtre
-        depuis leur page.
+        attribués » (tous les domaines si aucun n&apos;est coché). Les « AO à venir » suivent les mêmes critères que
+        les appels d&apos;offres.
       </p>
 
       <fieldset>

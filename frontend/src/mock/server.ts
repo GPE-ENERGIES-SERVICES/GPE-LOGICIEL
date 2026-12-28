@@ -152,10 +152,11 @@ function toDetail(tender: TenderDetail): TenderDetail {
  * excluded by the filter stays out of the other views until a user takes a
  * decision on it.
  */
-function inTab(tender: TenderDetail, tab: TenderTab): boolean {
+function inTab(tender: TenderDetail, tab: TenderTab, outsideCriteria = false): boolean {
   const active = tender.status === "ACTIVE";
   const status = tender.followUpStatus;
-  const filteredOut = tender.retained === false && status === "NEW";
+  const excluded = tender.retained === false && status === "NEW";
+  const filteredOut = excluded && !(outsideCriteria && (tab === "ALL" || tab === "UPCOMING"));
   switch (tab) {
     case "NEW":
       return tender.retained === true && status === "NEW" && active;
@@ -170,9 +171,9 @@ function inTab(tender: TenderDetail, tab: TenderTab): boolean {
     case "ARCHIVED":
       return !active;
     case "FILTERED_OUT":
-      return filteredOut && active;
+      return excluded && active;
     case "UPCOMING":
-      return tender.procedureType === "PURCHASE_PROJECT" && active;
+      return tender.procedureType === "PURCHASE_PROJECT" && !filteredOut && active;
   }
 }
 
@@ -255,7 +256,7 @@ function time(value: string | null | undefined): number | null {
  */
 function matches(tender: TenderDetail, params: URLSearchParams): boolean {
   const tab = (params.get("tab") as TenderTab | null) ?? "NEW";
-  return inTab(tender, tab) && matchesFilters(tender, params);
+  return inTab(tender, tab, params.get("outsideCriteria") === "true") && matchesFilters(tender, params);
 }
 
 /** The filters of GET /api/tenders, without the tab. */
@@ -943,7 +944,7 @@ const ROUTES: Route[] = [
   [
     "GET",
     /^\/api\/ai-calls\/summary$/,
-    () => ({ typicalSeconds: null, calls: 0, inputTokens: 0, outputTokens: 0, cost: null, seconds: null }),
+    () => ({ typicalSeconds: null, calls: 0, inputTokens: 0, outputTokens: 0, cost: null, seconds: null, typicalCost: null, monthCost: null }),
   ],
   [
     "GET",
@@ -951,6 +952,7 @@ const ROUTES: Route[] = [
     (id) => find(id) && { steps: [], analysisDone: false, pieces: [], documents: [] },
   ],
   ["GET", /^\/api\/memoir-library$/, () => []],
+  ["GET", /^\/api\/memoir-library\/guide$/, () => ({ progress: { running: false, done: 0, total: 0, error: null }, domains: [] })],
   // The company: empty in the demonstration; its changes answer « indisponible ».
   ["GET", /^\/api\/company\/profile$/, () => ({ interventionDepartments: [], logo: null, updatedAt: "2026-10-01T08:00:00Z" })],
   ["GET", /^\/api\/company\/overview$/, () => ({ counts: {}, expiries: [], warningDays: 60, documentsWithoutFile: 0 })],

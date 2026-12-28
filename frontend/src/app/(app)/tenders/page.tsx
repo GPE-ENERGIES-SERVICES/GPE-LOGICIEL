@@ -7,6 +7,7 @@ import { Suspense, useEffect } from "react";
 import { CollectStatus } from "@/components/CollectStatus";
 import { SearchForm } from "@/components/SearchForm";
 import { OPEN_FILTERS, TenderFilters } from "@/components/TenderFilters";
+import { CriteriaToggle } from "@/components/CriteriaToggle";
 import { TenderResults } from "@/components/TenderResults";
 import { TENDER_TAB_LABELS } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -24,7 +25,6 @@ const MOVED_TABS: Partial<Record<TenderTab, string>> = { FOLLOWED: "/follows", A
 
 const TAB_HINTS: Partial<Record<TenderTab, string>> = {
   TO_PROCESS: "Consultations à analyser ou en préparation.",
-  ALL: "Toutes les consultations en cours, sauf celles écartées par les critères de l'entreprise.",
   FILTERED_OUT:
     "Avis écartés par les critères de l'entreprise. Vérifiez ici que le filtre ne fait pas disparaître de bons marchés.",
 };
@@ -112,7 +112,11 @@ function TenderList() {
         ))}
       </div>
 
-      {TAB_HINTS[tab] && <p className="hint">{TAB_HINTS[tab]}</p>}
+      {tab === "ALL" ? (
+        <CriteriaToggle params={searchParams} onNavigate={navigate} what="les consultations en cours" />
+      ) : (
+        TAB_HINTS[tab] && <p className="hint">{TAB_HINTS[tab]}</p>
+      )}
       {list.error && <p className="banner error">{list.error}</p>}
       {list.loading && !list.data && <p className="page-message">Chargement…</p>}
 

@@ -1,12 +1,21 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
+import { AiCostHint } from "@/components/AiProgress";
 import { DomainFilter } from "@/components/DomainFilter";
 import { Pager, pageOf } from "@/components/Pager";
 import { ACTIVITY_LABELS, formatDate, normalizeText } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
-import { deleteFormerMemoir, formerMemoirUrl, getLibrary, importFormerMemoir, updateFormerMemoir } from "@/services/memoirApi";
+import {
+  deleteFormerMemoir,
+  formerMemoirUrl,
+  getLibrary,
+  getMemoirGuide,
+  importFormerMemoir,
+  updateFormerMemoir,
+  updateMemoirGuide,
+} from "@/services/memoirApi";
 
 /**
  * The former memoirs of GPE: references for the style, the structure and
@@ -27,6 +36,19 @@ export default function MemoirLibraryPage() {
       words.every((word) => normalizeText(`${entry.title} ${entry.context ?? ""} ${entry.fileName}`).includes(word)),
   );
   const forAi = listed.filter((entry) => entry.useForAi && entry.textChars > 0).length;
+  const guide = useLoader(() => getMemoirGuide(), "memoir-guide");
+  const running = guide.data?.progress.running ?? false;
+  const toRead = (guide.data?.domains ?? []).reduce((sum, domain) => sum + domain.toRead, 0);
+  const outdated = (guide.data?.domains ?? []).some((domain) => !domain.upToDate);
+
+  // The update runs in the background: its progress is read again until it ends.
+  useEffect(() => {
+    if (!running) {
+      return;
+    }
+    const timer = window.setTimeout(guide.reload, 3000);
+    return () => window.clearTimeout(timer);
+  }, [running, guide.data, guide.reload]);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -60,6 +82,68 @@ export default function MemoirLibraryPage() {
     <div>
       <h1>Bibliothèque des mémoires</h1>
       {(error || library.error) && <p className="banner error">{error ?? library.error}</p>}
+
+      <section className="card">
+        <h2>Guide de rédaction</h2>
+        <p className="muted">
+          L&apos;IA lit chaque mémoire de la bibliothèque une seule fois et en tire un guide par domaine : le ton, le plan
+          habituel et ce que GPE dit sur chaque thème. Pour rédiger une section, elle ne reçoit que la partie du guide qui la
+          concerne. Un mémoire modèle choisi dans un mémoire reste suivi de plus près.
+        </p>
+        {guide.data && guide.data.domains.length > 0 && (
+          <table>
+            <thead>
+              <tr>
+                <th>Domaine</th>
+                <th>Mémoires</th>
+                <th>Guide</th>
+              </tr>
+            </thead>
+            <tbody>
+              {guide.data.domains.map((domain) => (
+                <tr key={domain.activityCode}>
+                  <td>{ACTIVITY_LABELS[domain.activityCode] ?? "Sans domaine"}</td>
+                  <td>
+                    {domain.memoirs}
+                    {domain.toRead > 0 && <span className="muted"> · {domain.toRead} à lire</span>}
+                  </td>
+                  <td>
+                    {domain.upToDate ? (
+                      `À jour du ${formatDate(domain.builtAt)}`
+                    ) : (
+                      <span className="badge urgent">{domain.builtAt ? "À mettre à jour" : "Pas encore construit"}</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        {guide.data?.progress.error && !running && <p className="banner error">{guide.data.progress.error}</p>}
+        <div className="form-actions">
+          <button
+            type="button"
+            className="primary"
+            disabled={running || !outdated}
+            onClick={async () => {
+              setError(null);
+              try {
+                await updateMemoirGuide();
+                guide.reload();
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Mise à jour impossible.");
+              }
+            }}
+          >
+            {running
+              ? `Lecture en cours… ${guide.data?.progress.done ?? 0} / ${guide.data?.progress.total ?? 0}`
+              : outdated
+                ? `Mettre à jour le guide${toRead > 0 ? ` (${toRead} mémoire${toRead > 1 ? "s" : ""} à lire)` : ""}`
+                : "Guide à jour"}
+          </button>
+          <AiCostHint kinds={["MEMOIR_DIGEST", "MEMOIR_GUIDE"]} />
+        </div>
+      </section>
 
       <section className="card">
         <h2>Mémoires de la bibliothèque</h2>

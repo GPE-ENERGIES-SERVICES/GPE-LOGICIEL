@@ -30,10 +30,22 @@ const RESULT_LABELS: Record<string, string> = {
   CANCELLED: "Annulée",
 };
 
+/** Above this many departments, their count is shown instead of the list. */
+const MAX_LISTED_DEPARTMENTS = 6;
+
+/** The departments of a tender: the list, or their count when it covers a large area. */
+function departmentsOf(departments: string[]): string | null {
+  if (departments.length === 0) return null;
+  if (departments.length >= 90) return "France entière";
+  if (departments.length > MAX_LISTED_DEPARTMENTS) return `${departments.length} départements`;
+  return departments.join(", ");
+}
+
 /** The place of a tender: city, then postal code or departments. */
 export function placeOf(tender: Pick<TenderSummary, "location" | "postalCode" | "departments">): string | null {
-  const area = tender.postalCode ?? (tender.departments.length ? tender.departments.join(", ") : null);
-  return [tender.location, area && `(${area})`].filter(Boolean).join(" ") || null;
+  const area = tender.postalCode ?? departmentsOf(tender.departments);
+  if (!tender.location) return area;
+  return area ? `${tender.location} (${area})` : tender.location;
 }
 
 /** The domains of a tender as small labels. */
@@ -93,6 +105,14 @@ export function TenderCard({ banner, children }: { banner: BannerProps; children
 
 /** What the banner says first: the deadline of an open tender, the outcome of a past one. */
 export function tenderKicker(tender: TenderSummary): ReactNode {
+  if (tender.procedureType === "PURCHASE_PROJECT") {
+    return (
+      <>
+        <Icon name="clock" size={14} /> Publication prévue :{" "}
+        <strong>{tender.forecastPublication ? formatDate(tender.forecastPublication) : NOT_INDICATED}</strong>
+      </>
+    );
+  }
   if (tender.status !== "ACTIVE") {
     const outcome = tender.result ? RESULT_LABELS[tender.result.kind] : `${STATUS_LABELS[tender.status]}, résultat non connu`;
     return (
@@ -117,7 +137,7 @@ export function TenderBadges({ tender }: { tender: TenderSummary }) {
     <>
       <span className={`badge ${followUpClass(tender.followUpStatus)}`}>{FOLLOW_UP_LABELS[tender.followUpStatus]}</span>
       {tender.status !== "ACTIVE" && <span className="badge muted-badge">{STATUS_LABELS[tender.status]}</span>}
-      {tender.retained === false && (
+      {tender.retained === false && tender.procedureType !== "PURCHASE_PROJECT" && (
         <span className="badge warning" title={tender.filterReason ?? undefined}>
           Hors critères
         </span>
@@ -209,7 +229,9 @@ export function TenderItem({ tender, href, onFollowUp, onFollowChanged, busy = f
         </div>
       </div>
       <div className="tender-card-foot">
-        <span className="tender-card-published">Publié le {formatDate(tender.publishedAt)}</span>
+        <span className="tender-card-published">
+          {tender.procedureType === "PURCHASE_PROJECT" ? "Annoncé sur APProch le" : "Publié le"} {formatDate(tender.publishedAt)}
+        </span>
         {onFollowUp && (
           <select
             className={`status-select ${followUpClass(tender.followUpStatus)}`}

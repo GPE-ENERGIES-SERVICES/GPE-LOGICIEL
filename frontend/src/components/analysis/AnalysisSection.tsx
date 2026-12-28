@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { AiCostHint } from "@/components/AiProgress";
 import { FieldItem } from "@/components/analysis/FieldItem";
 import { KeyValues } from "@/components/analysis/PartTitle";
 import { Block } from "@/components/analysis/SpecialAnalyses";
@@ -472,6 +473,7 @@ export function AnalysisSection({ tenderId, decision }: { tenderId: number; deci
               {analysis ? "Relancer l'analyse" : "Lancer l'analyse"}
             </button>
           )}
+          {canStart && <AiCostHint kinds={["DCE_SUMMARY"]} />}
           {analysis?.status === "DONE" && (
             <span
               className="toolbar-hint"

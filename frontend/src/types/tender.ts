@@ -69,6 +69,8 @@ export type TenderSummary = {
   result?: TenderResult | null;
   /** Domains of GPE (ELECTRICITY, PHOTOVOLTAIC, IRVE), see ACTIVITY_LABELS. */
   activities?: string[];
+  /** When a purchase project should be published as a call for tenders. */
+  forecastPublication?: string | null;
   // Provided by the simulated API; the backend does not send them yet.
   /** Distance from the company's headquarters, null when the place is unknown. */
   distanceKm?: number | null;

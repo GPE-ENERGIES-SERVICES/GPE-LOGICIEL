@@ -143,3 +143,16 @@ export type FormerMemoir = {
   uploadedBy: string | null;
   uploadedAt: string;
 };
+
+/** What the AI learned once from the library: one writing guide per domain. */
+export type MemoirGuideStatus = {
+  progress: { running: boolean; done: number; total: number; error: string | null };
+  domains: {
+    /** An activity code, or GENERAL for the former memoirs without one. */
+    activityCode: string;
+    memoirs: number;
+    toRead: number;
+    builtAt: string | null;
+    upToDate: boolean;
+  }[];
+};

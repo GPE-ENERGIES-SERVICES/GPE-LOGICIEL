@@ -29,8 +29,9 @@ public enum TenderTab {
 	FILTERED_OUT,
 
 	/**
-	 * Purchase projects (APProch), open, whatever the criteria of the company:
-	 * forecasts, kept out of every other view but FOLLOWED.
+	 * Purchase projects (APProch), open, except those excluded by the filter
+	 * (the criteria of the company, as ALL): forecasts, kept out of every
+	 * other view but FOLLOWED.
 	 */
 	UPCOMING
 

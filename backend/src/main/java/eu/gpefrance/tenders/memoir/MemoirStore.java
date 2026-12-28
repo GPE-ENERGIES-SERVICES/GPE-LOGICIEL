@@ -455,17 +455,24 @@ class MemoirStore {
 
 	/**
 	 * The passages of the models of writing near what a section is about: the
-	 * place where its title is written, or the text after its beginning.
+	 * place where its title is written in the body (its last mention, the first
+	 * being the table of contents), else where the part its reading note finds
+	 * nearest begins, else the text after its beginning.
 	 */
-	List<String> styleExcerpts(Long memoirId, String sectionTitle, int length) {
+	List<String> styleExcerpts(Long memoirId, String sectionTitle, String description, int length) {
 		String wanted = plain(sectionTitle == null ? "" : sectionTitle).strip();
 		return jdbc.query("""
-				SELECT l.title, l.text FROM memoir m, unnest(m.style_references) WITH ORDINALITY AS r(id, position)
+				SELECT l.title, l.text, l.digest FROM memoir m, unnest(m.style_references) WITH ORDINALITY AS r(id, position)
 				JOIN memoir_library l ON l.id = r.id WHERE m.id = ? AND l.text IS NOT NULL ORDER BY r.position""",
 				(row, n) -> {
 					String text = row.getString("text");
 					String flat = plain(text);
-					int at = wanted.length() < 6 ? -1 : flat.indexOf(wanted);
+					int at = wanted.length() < 6 ? -1 : flat.lastIndexOf(wanted);
+					String near = at >= 0 ? null : MemoirGuides.nearestTitle(row.getString("digest"), sectionTitle, description);
+					String other = near == null ? "" : plain(near).strip();
+					if (other.length() >= 6) {
+						at = flat.lastIndexOf(other);
+					}
 					// shortcut: the place in the plain text, brought back in proportion; close enough for a passage.
 					int start = at >= 0 ? (int) ((long) at * text.length() / Math.max(1, flat.length())) : text.length() / 5;
 					int end = Math.min(text.length(), start + length);

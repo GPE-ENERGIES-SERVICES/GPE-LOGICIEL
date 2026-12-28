@@ -53,7 +53,10 @@ public class MemoirLibraryController {
 
 	private final Clock clock;
 
-	public MemoirLibraryController(MemoirStore store, MemoirFiles files, Clock clock) {
+	private final MemoirGuides guides;
+
+	public MemoirLibraryController(MemoirStore store, MemoirFiles files, Clock clock, MemoirGuides guides) {
+		this.guides = guides;
 		this.store = store;
 		this.files = files;
 		this.clock = clock;
@@ -88,6 +91,18 @@ public class MemoirLibraryController {
 				clock.instant());
 		log.info("Former memoir {} imported by {}", id, user.displayName());
 		return store.libraryEntry(id).orElseThrow();
+	}
+
+	/** What the AI learned from the library: the writing guide of each domain, and its update under way. */
+	@GetMapping("/api/memoir-library/guide")
+	public MemoirGuides.Status guide() {
+		return guides.status();
+	}
+
+	/** Reads once the former memoirs not read yet, then builds again the guides they change. */
+	@PostMapping("/api/memoir-library/guide")
+	public MemoirGuides.Status updateGuide(@AuthenticationPrincipal AppUserPrincipal user) {
+		return guides.start(user.displayName());
 	}
 
 	@PutMapping("/api/memoir-library/{id}")

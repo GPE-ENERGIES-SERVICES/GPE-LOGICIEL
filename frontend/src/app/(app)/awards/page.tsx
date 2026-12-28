@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
+import { CriteriaToggle } from "@/components/CriteriaToggle";
 import { ListToolbar } from "@/components/ListToolbar";
 import { Pagination } from "@/components/Pagination";
 import { SearchForm } from "@/components/SearchForm";
@@ -128,6 +129,7 @@ function AwardList() {
         onSearch={(value) => navigate({ q: value, page: null })}
       />
       <TenderFilters params={searchParams} onApply={navigate} fields={AWARD_FILTERS} />
+      <CriteriaToggle params={searchParams} onNavigate={navigate} what="les attributions" />
 
       <div className="tabs" role="tablist">
         {[

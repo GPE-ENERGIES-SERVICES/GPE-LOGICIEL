@@ -109,9 +109,11 @@ public class AiAssistant {
 	 * call usually takes: the progress and the cost shown beside what he asked.
 	 * @param typicalSeconds the middle duration of the last 20 calls of the kind, null before any
 	 * @param cost in euros, null when the prices are not set
+	 * @param typicalCost the middle cost of the last 20 calls of the kind, shown before the user asks; null before any
+	 * @param monthCost what the calls of the kind cost since the start of the month, all users; null when not priced
 	 */
 	public record CallSummary(Long typicalSeconds, int calls, long inputTokens, long outputTokens, BigDecimal cost,
-			Long seconds) {
+			Long seconds, BigDecimal typicalCost, BigDecimal monthCost) {
 	}
 
 	public CallSummary summary(String kind, Instant since, String user) {
@@ -119,8 +121,15 @@ public class AiAssistant {
 				SELECT duration_ms FROM ai_call WHERE kind = ? AND duration_ms IS NOT NULL ORDER BY id DESC LIMIT 20""",
 				Long.class, kind).stream().sorted().toList();
 		Long typical = durations.isEmpty() ? null : Math.round(durations.get(durations.size() / 2) / 1000.0);
+		List<BigDecimal> costs = jdbc.queryForList("""
+				SELECT cost FROM ai_call WHERE kind = ? AND status = 'DONE' AND cost IS NOT NULL ORDER BY id DESC LIMIT 20""",
+				BigDecimal.class, kind).stream().sorted().toList();
+		BigDecimal typicalCost = costs.isEmpty() ? null : costs.get(costs.size() / 2);
+		BigDecimal monthCost = jdbc.queryForObject("""
+				SELECT sum(cost) FROM ai_call WHERE kind = ? AND created_at >= date_trunc('month', now())""", BigDecimal.class,
+				kind);
 		if (since == null) {
-			return new CallSummary(typical, 0, 0, 0, null, null);
+			return new CallSummary(typical, 0, 0, 0, null, null, typicalCost, monthCost);
 		}
 		return jdbc.queryForObject("""
 				SELECT count(*) AS calls, coalesce(sum(input_tokens), 0) AS input, coalesce(sum(output_tokens), 0) AS output,
@@ -134,7 +143,7 @@ public class AiAssistant {
 					int calls = row.getInt("calls");
 					BigDecimal cost = row.getBigDecimal("cost");
 					return new CallSummary(typical, calls, input, output, calls == 0 ? null : cost,
-							measured ? Math.round(duration / 1000.0) : null);
+							measured ? Math.round(duration / 1000.0) : null, typicalCost, monthCost);
 				}, kind, user, java.sql.Timestamp.from(since));
 	}
 
