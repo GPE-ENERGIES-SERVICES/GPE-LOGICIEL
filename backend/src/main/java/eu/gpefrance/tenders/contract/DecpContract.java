@@ -31,15 +31,6 @@ record DecpContract(String decpId, String buyerSiret, String winnerId, String ob
 				text(row.get("procedure")), integer(text(row.get("offresrecues"))));
 	}
 
-	/** SIREN of the winner, null when it is not identified by a SIRET. */
-	String winnerSiren() {
-		return winnerId != null && winnerId.matches("\\d{14}") ? winnerId.substring(0, 9) : null;
-	}
-
-	String buyerSiren() {
-		return buyerSiret.matches("\\d{14}|\\d{9}") ? buyerSiret.substring(0, 9) : null;
-	}
-
 	static String department(String code, String type) {
 		if (code == null || type == null) {
 			return null;

@@ -2,12 +2,16 @@ package eu.gpefrance.tenders.contract;
 
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -15,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClient;
 
 import eu.gpefrance.tenders.ClockConfiguration;
@@ -58,10 +63,21 @@ public class DecpCollector {
 
 	private final CollectProperties collect;
 
+	private final TransactionTemplate transaction;
+
+	private final AtomicBoolean running = new AtomicBoolean();
+
+	/** A failed collection is not tried again before this. */
+	private static final Duration RETRY = Duration.ofHours(1);
+
+	private Instant lastAttempt;
+
 	private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofPlatform().name("decp").factory());
 
 	DecpCollector(DecpProperties properties, FilterCriteriaRepository criteria, CompanyNames names, JdbcTemplate jdbc,
-			RestClient.Builder builder, Clock clock, CollectProperties collect) {
+			RestClient.Builder builder, Clock clock, CollectProperties collect,
+			TransactionTemplate transaction) {
+		this.transaction = transaction;
 		this.properties = properties;
 		this.criteria = criteria;
 		this.names = names;
@@ -71,30 +87,56 @@ public class DecpCollector {
 		this.collect = collect;
 	}
 
-	@Scheduled(cron = "${decp.cron:0 0 6 * * *}", zone = "Europe/Paris")
-	void daily() {
-		if (properties.enabled()) {
-			worker.submit(this::collectQuietly);
+	/**
+	 * Reads the contracts once a day, at 6:00 or as soon as the application
+	 * runs again after it, then the names still missing. Checked from the start
+	 * and every 10 minutes, so that nothing is lost when the machine was off.
+	 */
+	@Scheduled(initialDelayString = "${decp.first-delay:PT2M}", fixedDelayString = "${decp.check-interval:PT10M}")
+	void check() {
+		if (properties.enabled() && running.compareAndSet(false, true)) {
+			worker.submit(() -> {
+				try {
+					catchUp();
+				}
+				finally {
+					running.set(false);
+				}
+			});
 		}
 	}
 
-	/** The first start reads the contracts without waiting for the next morning. */
-	@Scheduled(initialDelayString = "${decp.first-delay:PT2M}", fixedDelay = Long.MAX_VALUE)
-	void first() {
-		Integer count = jdbc.queryForObject("SELECT count(*) FROM public_contract", Integer.class);
-		if (properties.enabled() && count != null && count == 0) {
-			worker.submit(this::collectQuietly);
+	void catchUp() {
+		Instant now = clock.instant();
+		Timestamp last = jdbc.queryForObject("SELECT max(collected_at) FROM public_contract", Timestamp.class);
+		if (due(last == null ? null : last.toInstant(), now)
+				&& (lastAttempt == null || lastAttempt.isBefore(now.minus(RETRY)))) {
+			lastAttempt = now;
+			try {
+				log.info("DECP: {} contracts read", collect());
+			}
+			catch (RuntimeException ex) {
+				log.warn("DECP collection failed, tried again in an hour", ex);
+			}
 		}
-	}
-
-	private void collectQuietly() {
 		try {
-			int stored = collect();
-			log.info("DECP: {} contracts read", stored);
+			int read = names.fill();
+			if (read > 0) {
+				log.info("DECP: {} company names read", read);
+			}
 		}
 		catch (RuntimeException ex) {
-			log.warn("DECP collection failed, tried again tomorrow", ex);
+			log.warn("DECP company names not read, tried again in a few minutes", ex);
 		}
+	}
+
+	/** Whether nothing was read since the last 6:00 passed, Paris time. */
+	static boolean due(Instant last, Instant now) {
+		ZonedDateTime since = now.atZone(ClockConfiguration.ZONE).truncatedTo(ChronoUnit.DAYS).withHour(6);
+		if (since.toInstant().isAfter(now)) {
+			since = since.minusDays(1);
+		}
+		return last == null || last.isBefore(since.toInstant());
 	}
 
 	/** @return the number of contracts stored or updated */
@@ -103,11 +145,16 @@ public class DecpCollector {
 		List<String> domains = current.getActivities().isEmpty() ? DomainRules.ALL : current.getActivities();
 		LocalDate since = LocalDate.ofInstant(clock.instant(), ClockConfiguration.ZONE).minusMonths(properties.months());
 		JsonNode export = HttpRetry.once("DECP export", collect.retryDelay(), () -> fetch(domains, since));
+		// All or nothing: a collection cut in the middle must not look done.
+		return transaction.execute(status -> store(export, domains, current.getDepartments()));
+	}
+
+	private int store(JsonNode export, List<String> domains, List<String> departments) {
 		Instant now = clock.instant();
 		int stored = 0;
 		for (JsonNode row : export.values()) {
 			DecpContract contract = DecpContract.from(row);
-			if (contract == null || !inDepartments(contract, current.getDepartments())) {
+			if (contract == null || !inDepartments(contract, departments)) {
 				continue;
 			}
 			List<String> activities = DomainRules.of(contract.object(),
@@ -115,7 +162,7 @@ public class DecpCollector {
 			if (activities.stream().noneMatch(domains::contains)) {
 				continue;
 			}
-			store(contract, activities, names.of(contract.buyerSiren()), names.of(contract.winnerSiren()), now);
+			store(contract, activities, now);
 			stored++;
 		}
 		return stored;
@@ -143,20 +190,20 @@ public class DecpCollector {
 		return export;
 	}
 
-	private void store(DecpContract c, List<String> activities, String buyerName, String winnerName, Instant now) {
+	private void store(DecpContract c, List<String> activities, Instant now) {
 		jdbc.update("""
-				INSERT INTO public_contract (decp_id, buyer_siret, buyer_name, winner_id, winner_name, object, cpv_code,
+				INSERT INTO public_contract (decp_id, buyer_siret, winner_id, object, cpv_code,
 				    amount, notified_on, department, procedure, offers_received, activities, collected_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::varchar[], ?)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::varchar[], ?)
 				ON CONFLICT (buyer_siret, decp_id, notified_on) DO UPDATE SET
-				    buyer_name = coalesce(EXCLUDED.buyer_name, public_contract.buyer_name),
 				    winner_id = EXCLUDED.winner_id,
-				    winner_name = coalesce(EXCLUDED.winner_name, public_contract.winner_name),
+				    winner_name = CASE WHEN EXCLUDED.winner_id = public_contract.winner_id
+				        THEN public_contract.winner_name END,
 				    object = EXCLUDED.object, cpv_code = EXCLUDED.cpv_code, amount = EXCLUDED.amount,
 				    department = EXCLUDED.department, procedure = EXCLUDED.procedure,
 				    offers_received = EXCLUDED.offers_received, activities = EXCLUDED.activities,
 				    collected_at = EXCLUDED.collected_at
-				""", c.decpId(), c.buyerSiret(), buyerName, c.winnerId(), winnerName, c.object(), c.cpvCode(),
+				""", c.decpId(), c.buyerSiret(), c.winnerId(), c.object(), c.cpvCode(),
 				c.amount(), c.notifiedOn(), c.department(), c.procedure(), c.offersReceived(),
 				"{" + String.join(",", activities) + "}", Timestamp.from(now));
 	}

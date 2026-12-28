@@ -3,6 +3,7 @@ package eu.gpefrance.tenders.contract;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -13,6 +14,16 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Reading of a contract of the DECP export, as received on 22/12/2026. */
 class DecpContractTests {
+
+	@Test
+	void readsAgainWhenTheLastMorningWasMissed() {
+		Instant now = Instant.parse("2026-12-28T14:51:00Z");
+		assertThat(DecpCollector.due(null, now)).isTrue();
+		assertThat(DecpCollector.due(Instant.parse("2026-12-22T14:00:00Z"), now)).isTrue();
+		assertThat(DecpCollector.due(Instant.parse("2026-12-28T05:01:00Z"), now)).isFalse();
+		// Before 6:00 in Paris, the reading of the day before is enough.
+		assertThat(DecpCollector.due(Instant.parse("2026-12-27T05:01:00Z"), Instant.parse("2026-12-28T04:00:00Z"))).isFalse();
+	}
 
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -28,8 +39,8 @@ class DecpContractTests {
 		DecpContract contract = DecpContract.from(JSON.readTree(ROW));
 
 		assertThat(contract.decpId()).isEqualTo("2026T27869");
-		assertThat(contract.buyerSiren()).isEqualTo("266307461");
-		assertThat(contract.winnerSiren()).isEqualTo("411483654");
+		assertThat(contract.buyerSiret()).isEqualTo("26630746100019");
+		assertThat(contract.winnerId()).isEqualTo("41148365400025");
 		assertThat(contract.cpvCode()).isEqualTo("45316110");
 		assertThat(contract.amount()).isEqualByComparingTo(new BigDecimal("9390.05"));
 		assertThat(contract.notifiedOn()).isEqualTo(LocalDate.of(2026, 12, 14));
@@ -45,7 +56,6 @@ class DecpContractTests {
 		row.put("offresrecues", "CDL");
 		DecpContract contract = DecpContract.from(row);
 		assertThat(contract.winnerId()).isNull();
-		assertThat(contract.winnerSiren()).isNull();
 		assertThat(contract.offersReceived()).isNull();
 
 		row.remove("objet");
