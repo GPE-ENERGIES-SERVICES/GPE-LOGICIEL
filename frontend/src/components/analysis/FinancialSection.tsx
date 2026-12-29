@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { Fold } from "@/components/Fold";
+import { formatCost } from "@/lib/aiServices";
 import { ANALYSIS_STATUS_LABELS } from "@/lib/analysis";
 import { DOCUMENT_STATE_LABELS, formatDateTime, PIECE_TYPE_LABELS } from "@/lib/format";
 import { AiProgress } from "@/components/AiProgress";
@@ -16,7 +17,6 @@ import { Icon } from "@/components/Icon";
 
 const amountFormat = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const costFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 4 });
 
 const ROLE_LABELS: Record<PriceCheck["columns"][number]["role"], string> = {
   REFERENCE: "N°",
@@ -325,7 +325,7 @@ export function FinancialSection({ tenderId }: { tenderId: number }) {
             {ANALYSIS_STATUS_LABELS[analysis.status]}
           </span>{" "}
           Analyse du {formatDateTime(analysis.createdAt)}
-          {analysis.cost !== null && <> — coût {costFormat.format(analysis.cost)}</>}
+          {analysis.cost !== null && <> — coût {formatCost(analysis.cost)}</>}
           {data.previous > 0 && <span className="muted"> ({plural(data.previous, "analyse précédente")} conservée{data.previous > 1 ? "s" : ""})</span>}
         </p>
       )}

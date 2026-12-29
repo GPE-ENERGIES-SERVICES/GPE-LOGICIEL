@@ -14,8 +14,7 @@ les appels d'offres, Mes suivis, Mes veilles, Marchés attribués, Archives) et 
 récupération des DCE ; journal et qualité des analyses IA) et **Paramètres** (comptes utilisateurs,
 critères de filtrage, configuration de l'IA).
 
-**Entreprise** rassemble les informations de GPE, consultables par tous et modifiables par un
-administrateur : identité et interlocuteurs, activités et compétences, personnel et habilitations,
+**Entreprise** rassemble les informations de GPE, consultables et modifiables par tous : identité et interlocuteurs, activités et compétences, personnel et habilitations,
 matériel, certifications, références, documents administratifs et économie (coûts horaires, TVA et
 coefficients des chiffrages, autres paramètres). La vue d'ensemble liste ce qui a expiré ou expire
 dans les 60 jours (documents, certifications, habilitations, contrôles du matériel). Un document se
@@ -119,6 +118,39 @@ historique.
    préparation, Réponse envoyée ou Écarté. Il se change directement dans la liste, ou dans la
    section « Suivi » de la fiche avec un commentaire. L'étoile ☆ sert à suivre un appel d'offres :
    ce suivi est personnel et retrouvé dans l'onglet « Mes suivis ».
+
+## La boîte de questions
+
+Le bouton « Poser une question », en bas à droite de chaque page, répond à une phrase écrite
+normalement : « AO photovoltaïques dans le 13 avant fin janvier », « prix prise RJ45 »,
+« chiffrage Istres », « où je change mon mot de passe ? ». Elle fonctionne par mots-clés, sans IA
+et sans rien dépenser.
+
+- Au-dessus des résultats, « J'ai compris » rappelle les critères retenus : lieu, domaine, date,
+  montant, et les mots cherchés tels quels. À vérifier si le résultat surprend.
+- « et dans le 83 ? » complète la question précédente.
+- Pour le travail en cours : « qu'est-ce qu'on doit rendre cette semaine ? », « quels AO finissent
+  bientôt et on n'a rien décidé ? », « qu'est-ce qu'il manque pour Eyragues ? », « quels chiffrages
+  ne sont pas finis ? », « quels AO en préparation n'ont pas de chiffrage ? ».
+- Pour la mémoire de l'entreprise : « on a déjà eu affaire à Miramas ? », « à combien on a déjà vendu
+  une prise RJ45 ? », « nos attestations sont à jour ? ».
+- Les résultats sont ceux des listes du logiciel ; « Voir toute la liste » les ouvre avec les mêmes
+  filtres. Si rien ne correspond aux critères de l'entreprise, elle dit ce qui existe en dehors.
+- Elle ne lit pas le contenu des DCE et ne raisonne pas : elle retrouve.
+
+Elle se masque dans Paramètres › Préférences, pour ce navigateur seulement.
+
+## Les paramètres
+
+- **Mon compte** : changer son mot de passe (l'actuel est vérifié d'abord), déconnecter les autres
+  ordinateurs.
+- **Préférences** : thème, menu, boîte de questions, page affichée après la connexion.
+- **Utilisateurs et droits** (administrateurs) : la liste des comptes ; chacun se modifie dans sa
+  fenêtre (nom, rôle, plafond IA, mot de passe provisoire, désactivation). Un compte désactivé est
+  déconnecté partout tout de suite.
+- **Collecte** (administrateurs) : couper ou activer une source, changer les critères après avoir vu
+  combien d'appels d'offres arriveraient ou partiraient.
+- **Intelligence artificielle** (administrateurs) : pause, plafond du mois, test gratuit de la clé.
 
 ## Ajouter un appel d'offres absent de la veille
 
@@ -282,7 +314,7 @@ acceptée ajoute un coût au prix du tarif ; la validation reste toujours humain
 
 Les **paramètres de chiffrage** (TVA et coefficients par défaut, coûts horaires) se gèrent dans
 « Entreprise › Économie » ; les **fournisseurs** (création, import d'un fichier de prix CSV ou XLSX) dans
-« Chiffrage › Tarifs fournisseurs ». Les deux sont réservés aux administrateurs.
+« Chiffrage › Tarifs fournisseurs ».
 
 ## Le mémoire technique
 
@@ -324,7 +356,7 @@ aucun chantier ni aucune information qui ne figure pas dans les données actuell
 Le **guide de rédaction** de chaque domaine s'ouvre avec « Lire et compléter ». Deux façons de l'enrichir :
 écrire dans **Ajouts de GPE** (gratuit, suivi par l'IA dès l'enregistrement et conservé ensuite), ou
 importer un nouveau mémoire puis « Mettre à jour le guide » : seul ce mémoire est lu. Le **guide
-matériel** (page « Fiches techniques ») se modifie de la même façon par un administrateur : l'IA s'en
+matériel** (page « Fiches techniques ») se modifie de la même façon : l'IA s'en
 sert pour proposer les solutions d'un chiffrage quand le DCE n'impose rien, à confirmer.
 
 ## Ce qui est envoyé à l'IA

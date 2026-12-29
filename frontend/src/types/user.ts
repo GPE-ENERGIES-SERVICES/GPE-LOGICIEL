@@ -14,4 +14,7 @@ export type User = {
   role: Role;
   enabled: boolean;
   createdAt: string;
+  lastLoginAt: string | null;
+  /** Null while the password is the one given by an administrator. */
+  passwordChangedAt: string | null;
 };

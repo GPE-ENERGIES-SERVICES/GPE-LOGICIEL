@@ -76,7 +76,7 @@ class FilterCriteriaControllerTests {
 			.bodyJson()
 			.extractingPath("$.detail")
 			.asString()
-			.contains("département invalide", "début de code CPV invalide", "le montant minimum dépasse le maximum");
+			.contains("Département invalide", "Début de code CPV invalide", "Le montant minimum dépasse le maximum");
 
 		verifyNoInteractions(filterService);
 	}

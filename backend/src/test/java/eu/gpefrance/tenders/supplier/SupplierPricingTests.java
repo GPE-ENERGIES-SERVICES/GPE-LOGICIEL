@@ -78,9 +78,8 @@ class SupplierPricingTests {
 	}
 
 	@Test
-	void listsThePricesOfASupplierForAnAdministrator() {
-		assertThat(mvc.get().uri("/api/suppliers/1/offers").with(TestUsers.user())).hasStatus(HttpStatus.FORBIDDEN);
-		assertThat(mvc.get().uri("/api/suppliers/1/offers").with(TestUsers.admin())).hasStatusOk().bodyJson()
+	void listsThePricesOfASupplier() {
+		assertThat(mvc.get().uri("/api/suppliers/1/offers").with(TestUsers.user())).hasStatusOk().bodyJson()
 			.isLenientlyEqualTo("""
 					[{"designation": "Disjoncteur 16A", "netPrice": 10.0000}, {"designation": "Sans trigramme", "netPrice": 20.0000}]""");
 	}
@@ -243,7 +242,6 @@ class SupplierPricingTests {
 		connector.price("NEW-2", "40.00", null);
 		connector.price("A-1", "11.00", null);
 
-		assertThat(post("/api/suppliers/connectors/ACME/catalogue", "")).hasStatus(HttpStatus.FORBIDDEN);
 		assertThat(mvc.post().uri("/api/suppliers/connectors/ACME/catalogue").with(csrf()).with(TestUsers.admin()))
 			.hasStatus(HttpStatus.ACCEPTED);
 		for (int wait = 0; wait < 100 && Boolean.TRUE.equals(pricing.filling("ACME").running()); wait++) {
@@ -332,7 +330,6 @@ class SupplierPricingTests {
 	void updatesEveryPriceOfTheSupplierFromItsService() throws Exception {
 		connector.price("A-1", "13.00", null);
 
-		assertThat(post("/api/suppliers/connectors/ACME/prices", "")).hasStatus(HttpStatus.FORBIDDEN);
 		assertThat(mvc.post().uri("/api/suppliers/connectors/ACME/prices").with(csrf()).with(TestUsers.admin()))
 			.hasStatus(HttpStatus.ACCEPTED);
 		for (int wait = 0; wait < 100 && Boolean.TRUE.equals(pricing.update("ACME").running()); wait++) {

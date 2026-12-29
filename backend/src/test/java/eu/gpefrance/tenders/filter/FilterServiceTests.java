@@ -67,6 +67,20 @@ class FilterServiceTests {
 		assertThat(criteria.getCurrent().getDepartments()).containsExactly("13");
 	}
 
+	@Test
+	void previewsOtherCriteriaWithoutSavingThem() {
+		tenders.save(tender("26-1", "Travaux d'électricité", "69"));
+		tenders.save(tender("26-2", "Travaux d'électricité", "13"));
+		service.filterPending();
+
+		assertThat(service.preview(request(List.of("13"), List.of("électricité"))))
+			.isEqualTo(new FilterService.Preview(1, 1, 1, 1));
+		assertThat(service.preview(request(List.of(), List.of("électricité"))))
+			.isEqualTo(new FilterService.Preview(1, 2, 1, 0));
+		assertThat(criteria.getCurrent().getDepartments()).containsExactly("69");
+		assertThat(tenders.findBySourceAndExternalId("BOAMP", "26-2").orElseThrow().getRetained()).isFalse();
+	}
+
 	private static FilterCriteriaRequest request(List<String> departments, List<String> keywords) {
 		return new FilterCriteriaRequest(departments, List.of(MarketType.WORKS), null, List.of(), keywords, List.of(),
 				null, null, null);

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 
+import { ConfirmDialog } from "@/components/settings/ConfirmDialog";
 import { ACTIVITY_LABELS, formatDateTime, MARKET_TYPE_LABELS } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
-import { getFilterCriteria, saveFilterCriteria } from "@/services/settingsApi";
-import type { FilterCriteria } from "@/types/settings";
+import { getFilterCriteria, previewFilterCriteria, saveFilterCriteria } from "@/services/settingsApi";
+import type { CriteriaPreview, FilterCriteria } from "@/types/settings";
 import type { MarketType } from "@/types/tender";
 
 /** One value per line or separated by commas. */
@@ -20,7 +21,7 @@ function toNumber(text: string): number | null {
   return text.trim() === "" ? null : Number(text);
 }
 
-function CriteriaFields({ criteria, onSaved }: { criteria: FilterCriteria; onSaved: () => void }) {
+function CriteriaFields({ criteria, onSaved, onCancel }: { criteria: FilterCriteria; onSaved: () => void; onCancel: () => void }) {
   const [departments, setDepartments] = useState(criteria.departments.join(", "));
   const [marketTypes, setMarketTypes] = useState<MarketType[]>(criteria.marketTypes);
   const [activities, setActivities] = useState<string[]>(criteria.activities ?? []);
@@ -30,8 +31,21 @@ function CriteriaFields({ criteria, onSaved }: { criteria: FilterCriteria; onSav
   const [excludedKeywords, setExcludedKeywords] = useState(criteria.excludedKeywords.join("\n"));
   const [minAmount, setMinAmount] = useState(criteria.minAmount?.toString() ?? "");
   const [maxAmount, setMaxAmount] = useState(criteria.maxAmount?.toString() ?? "");
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<CriteriaPreview | null>(null);
+
+  const typed: FilterCriteria = {
+    departments: toList(departments),
+    marketTypes,
+    activities,
+    minDaysBeforeDeadline: toNumber(minDays),
+    cpvPrefixes: toList(cpvPrefixes),
+    keywords: toList(keywords),
+    excludedKeywords: toList(excludedKeywords),
+    minAmount: toNumber(minAmount),
+    maxAmount: toNumber(maxAmount),
+  };
 
   const toggleMarketType = (type: MarketType) =>
     setMarketTypes((current) => (current.includes(type) ? current.filter((t) => t !== type) : [...current, type]));
@@ -40,26 +54,14 @@ function CriteriaFields({ criteria, onSaved }: { criteria: FilterCriteria; onSav
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    setSaving(true);
-    setMessage(null);
+    setWorking(true);
+    setError(null);
     try {
-      await saveFilterCriteria({
-        departments: toList(departments),
-        marketTypes,
-        activities,
-        minDaysBeforeDeadline: toNumber(minDays),
-        cpvPrefixes: toList(cpvPrefixes),
-        keywords: toList(keywords),
-        excludedKeywords: toList(excludedKeywords),
-        minAmount: toNumber(minAmount),
-        maxAmount: toNumber(maxAmount),
-      });
-      setMessage({ error: false, text: "Critères enregistrés. Tous les appels d'offres ont été filtrés à nouveau." });
-      onSaved();
+      setPreview(await previewFilterCriteria(typed));
     } catch (err) {
-      setMessage({ error: true, text: err instanceof Error ? err.message : "Enregistrement impossible." });
+      setError(err instanceof Error ? err.message : "Vérification impossible.");
     } finally {
-      setSaving(false);
+      setWorking(false);
     }
   };
 
@@ -148,29 +150,119 @@ function CriteriaFields({ criteria, onSaved }: { criteria: FilterCriteria; onSav
         </label>
       </fieldset>
 
-      {message && <p className={message.error ? "error" : "success"}>{message.text}</p>}
+      {error && <p className="error">{error}</p>}
       <div className="form-actions">
-        <button type="submit" className="primary" disabled={saving}>
-          {saving ? "Enregistrement…" : "Enregistrer les critères"}
+        <button type="button" className="secondary" onClick={onCancel}>
+          Annuler
         </button>
-        {criteria.updatedAt && (
-          <span className="muted">
-            Dernière modification le {formatDateTime(criteria.updatedAt)}
-            {criteria.updatedBy ? ` par ${criteria.updatedBy}` : ""}
-          </span>
-        )}
+        <button type="submit" className="primary" disabled={working} aria-busy={working}>
+          Voir l&apos;effet avant d&apos;enregistrer
+        </button>
       </div>
+      {preview && (
+        <ConfirmDialog
+          title="Ce que ça change"
+          action="Enregistrer les critères"
+          onConfirm={async () => {
+            await saveFilterCriteria(typed);
+            onSaved();
+          }}
+          onClose={() => setPreview(null)}
+        >
+          <p>
+            Parmi les appels d&apos;offres ouverts, <strong>{preview.after.toLocaleString("fr-FR")}</strong> seraient
+            gardés, contre {preview.kept.toLocaleString("fr-FR")} aujourd&apos;hui.
+          </p>
+          <ul>
+            <li>{preview.added.toLocaleString("fr-FR")} arriveraient dans la liste</li>
+            <li>{preview.removed.toLocaleString("fr-FR")} partiraient dans « Hors critères »</li>
+          </ul>
+          <p className="hint">Rien n&apos;est supprimé : tout est trié à nouveau si vous changez d&apos;avis.</p>
+        </ConfirmDialog>
+      )}
     </form>
   );
 }
 
+/** The criteria as sentences; what is not used is said so. */
+function CriteriaSummary({ criteria }: { criteria: FilterCriteria }) {
+  const amount = (value: number) => `${value.toLocaleString("fr-FR")} € HT`;
+  const listed = (values: string[]) => (values.length > 0 ? values.join(", ") : null);
+  const amounts = [
+    criteria.minAmount !== null && `au moins ${amount(criteria.minAmount)}`,
+    criteria.maxAmount !== null && `au plus ${amount(criteria.maxAmount)}`,
+  ].filter(Boolean);
+  const rows: [string, string | null, string][] = [
+    ["Départements", listed(criteria.departments), "Toute la France"],
+    ["Types de marché", listed(criteria.marketTypes.map((type) => MARKET_TYPE_LABELS[type])), "Tous"],
+    ["Domaines", listed((criteria.activities ?? []).map((code) => ACTIVITY_LABELS[code] ?? code)), "Tous"],
+    [
+      "Délai avant la date limite",
+      criteria.minDaysBeforeDeadline === null ? null : `${criteria.minDaysBeforeDeadline} jours au moins`,
+      "Aucun minimum",
+    ],
+    ["Montant", listed(amounts as string[]), "Tous"],
+    ["Codes CPV", listed(criteria.cpvPrefixes), "Aucun"],
+    ["Mots-clés recherchés", listed(criteria.keywords), "Aucun"],
+    ["Mots-clés exclus", listed(criteria.excludedKeywords), "Aucun"],
+  ];
+  return (
+    <dl className="settings-rows">
+      {rows.map(([label, value, unused]) => (
+        <Fragment key={label}>
+          <dt>{label}</dt>
+          <dd>{value ?? <span className="muted">{unused}</span>}</dd>
+        </Fragment>
+      ))}
+    </dl>
+  );
+}
+
+/** The criteria in force, changed only when asked, and after seeing what it would change. */
 export function CriteriaForm() {
   const { data, error, reload } = useLoader(() => getFilterCriteria(), "criteria");
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   if (error) {
     return <p className="error">{error}</p>;
   }
   if (!data) {
     return <p className="muted">Chargement…</p>;
   }
-  return <CriteriaFields key={data.updatedAt} criteria={data} onSaved={reload} />;
+  if (editing) {
+    return (
+      <CriteriaFields
+        criteria={data}
+        onCancel={() => setEditing(false)}
+        onSaved={() => {
+          setEditing(false);
+          setSaved(true);
+          reload();
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      <CriteriaSummary criteria={data} />
+      <div className="form-actions">
+        <button
+          type="button"
+          onClick={() => {
+            setSaved(false);
+            setEditing(true);
+          }}
+        >
+          Modifier les critères
+        </button>
+        {saved && <span className="settings-saved">Critères enregistrés, les appels d&apos;offres sont triés à nouveau</span>}
+        {!saved && data.updatedAt && (
+          <span className="muted">
+            Changés le {formatDateTime(data.updatedAt)}
+            {data.updatedBy ? ` par ${data.updatedBy}` : ""}
+          </span>
+        )}
+      </div>
+    </>
+  );
 }

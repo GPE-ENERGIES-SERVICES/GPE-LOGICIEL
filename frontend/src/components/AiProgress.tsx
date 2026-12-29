@@ -2,22 +2,13 @@
 
 import { useEffect, useState } from "react";
 
+import { formatCost } from "@/lib/aiServices";
 import { estimatedShare } from "@/lib/progress";
 import { FINISH_MS } from "@/lib/useFinishing";
 import { getAiCallSummary } from "@/services/aiApi";
 
 /** What a finished treatment took. */
 export type AiResult = { seconds: number | null; cost: number | null };
-
-/** A cost under a cent keeps its four decimals: 0,0011 €. */
-export function formatAiCost(cost: number): string {
-  return new Intl.NumberFormat("fr-FR", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: cost < 0.01 ? 4 : 2,
-    maximumFractionDigits: cost < 0.01 ? 4 : 2,
-  }).format(cost);
-}
 
 function duration(seconds: number): string {
   return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
@@ -53,9 +44,9 @@ export function AiCostHint({ kinds }: { kinds: string[] }) {
   }
   return (
     <p className="hint ai-cost">
-      {costs.typical !== null && <>≈ {formatAiCost(costs.typical)} par lancement</>}
+      {costs.typical !== null && <>≈ {formatCost(costs.typical)} par lancement</>}
       {costs.typical !== null && costs.month !== null && " · "}
-      {costs.month !== null && <>{formatAiCost(costs.month)} ce mois</>}
+      {costs.month !== null && <>{formatCost(costs.month)} ce mois</>}
     </p>
   );
 }
@@ -181,7 +172,7 @@ export function AiProgress({
   return (
     <p className="hint ai-done">
       IA : fait{done.seconds !== null ? ` en ${duration(done.seconds)}` : ""}
-      {done.cost !== null ? ` · ${formatAiCost(done.cost)}` : ""}
+      {done.cost !== null ? ` · ${formatCost(done.cost)}` : ""}
     </p>
   );
 }

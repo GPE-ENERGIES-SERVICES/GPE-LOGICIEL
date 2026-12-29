@@ -136,7 +136,8 @@ public class LibraryPriceService {
 					+ "prix : ajoutez des DPGF rendus à la bibliothèque, ou saisissez les prix.");
 		}
 		// The AI only for what the code could not decide, the whole schedule in one click.
-		if (ai.availability().available()) {
+		boolean withAi = ai.availability(user).available();
+		if (withAi) {
 			for (int start = 0; start < postes.size(); start += MAX_ITEMS) {
 				ObjectNode content = JSON.createObjectNode();
 				postes.subList(start, Math.min(start + MAX_ITEMS, postes.size())).forEach(content.withArray("postes")::add);
@@ -146,7 +147,7 @@ public class LibraryPriceService {
 			}
 		}
 		log.info("{} library prices proposed for estimate {} asked by {} ({} by the code, {} items sent to the AI)",
-				saved.size(), estimateId, user, byCode, ai.availability().available() ? postes.size() : 0);
+				saved.size(), estimateId, user, byCode, withAi ? postes.size() : 0);
 		return saved.stream().map(EstimateSuggestion::response).toList();
 	}
 

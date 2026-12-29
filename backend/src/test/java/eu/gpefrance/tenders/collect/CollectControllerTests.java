@@ -114,7 +114,7 @@ class CollectControllerTests {
 		failure.fail(0, 0, "HttpServerErrorException: 503", Instant.parse("2026-10-23T05:00:30Z"));
 		given(collectService.sources()).willReturn(List.of(new CollectService.SourceState("BOAMP",
 				SourceAccess.AUTOMATED, true, false, failure, success, failure, Instant.parse("2026-10-23T11:00:00Z"),
-				30L, true)));
+				30L, true, true)));
 		given(catchUp.isRunning()).willReturn(true);
 
 		assertThat(mvc.get().uri("/api/collect-runs/sources").with(TestUsers.user()))

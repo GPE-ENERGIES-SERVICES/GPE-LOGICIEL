@@ -71,6 +71,12 @@ export function formatDate(value: string | null): string {
   return `${day}/${month}/${year}`;
 }
 
+/** A place without the European code of its area: « FRK23 - Drôme, Valence » reads « Valence », « FRL05 - Var » reads « Var ». */
+export function formatPlace(location: string): string {
+  const coded = /^FR[A-Z0-9]* - ([^,]+)(?:,\s*([\s\S]+))?$/.exec(location);
+  return coded ? (coded[2] ?? coded[1]) : location;
+}
+
 export function formatAmount(value: number | null): string {
   return value === null ? NOT_INDICATED : `${amountFormat.format(value)} HT`;
 }

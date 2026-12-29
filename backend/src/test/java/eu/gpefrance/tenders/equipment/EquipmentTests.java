@@ -87,8 +87,7 @@ class EquipmentTests {
 
 	@Test
 	void keepsASheetOnceAndLetsAUserCorrectIt() {
-		assertThat(upload("SUN2000-50KTL-M3.pdf", TestUsers.user())).hasStatus(HttpStatus.FORBIDDEN);
-		assertThat(upload("SUN2000-50KTL-M3.pdf", TestUsers.admin())).hasStatus(HttpStatus.CREATED)
+		assertThat(upload("SUN2000-50KTL-M3.pdf", TestUsers.user())).hasStatus(HttpStatus.CREATED)
 			.bodyJson()
 			.isLenientlyEqualTo("{\"id\": 1, \"category\": \"INVERTER\", \"brand\": \"Huawei\", \"reference\": \"SUN2000-50KTL-M3\"}");
 		// The same file again: the sheet already kept.

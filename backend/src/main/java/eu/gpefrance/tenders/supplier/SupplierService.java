@@ -213,7 +213,7 @@ public class SupplierService {
 			return extractor.read(copy, extension);
 		}
 		catch (IOException ex) {
-			throw problem(HttpStatus.BAD_REQUEST, "Fichier de prix illisible : " + ex.getMessage());
+			throw problem(HttpStatus.BAD_REQUEST, "Fichier de prix illisible : " + SpreadsheetExtractor.reason(ex));
 		}
 		finally {
 			if (copy != null) {

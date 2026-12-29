@@ -1,7 +1,9 @@
 package eu.gpefrance.tenders.analysis.anthropic;
 
 import java.io.InterruptedIOException;
+import java.time.Duration;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -46,6 +48,8 @@ public class AnthropicExtractionClient implements ExtractionClient {
 
 	static final String PROVIDER = "anthropic";
 
+	private static final Duration CHECK_TIMEOUT = Duration.ofSeconds(15);
+
 	private static final JsonMapper JSON = JsonMapper.builder().build();
 
 	private final AnthropicProperties properties;
@@ -78,28 +82,8 @@ public class AnthropicExtractionClient implements ExtractionClient {
 
 	@Override
 	public ModelAnswer complete(ExtractionRequest request) {
-		if (client == null) {
-			throw new ProviderException(FailureKind.NOT_CONFIGURED, "Clé Anthropic absente (ANALYSIS_API_KEY)");
-		}
-		Message message;
-		try {
-			message = client.messages()
-				.create(params(request), RequestOptions.builder().timeout(request.timeout()).build());
-		}
-		catch (UnauthorizedException | PermissionDeniedException ex) {
-			throw new ProviderException(FailureKind.AUTHENTICATION, "Anthropic : clé refusée (HTTP " + ex.statusCode() + ")");
-		}
-		catch (RateLimitException ex) {
-			throw new ProviderException(FailureKind.RATE_LIMITED, "Anthropic : limite de débit atteinte (HTTP 429)");
-		}
-		catch (AnthropicServiceException ex) {
-			throw failure(ex);
-		}
-		catch (AnthropicIoException ex) {
-			boolean timeout = ex.getCause() instanceof InterruptedIOException;
-			throw new ProviderException(timeout ? FailureKind.TIMEOUT : FailureKind.TEMPORARY,
-					"Anthropic : " + (timeout ? "pas de réponse dans le délai" : "connexion impossible"));
-		}
+		Message message = call(client -> client.messages()
+			.create(params(request), RequestOptions.builder().timeout(request.timeout()).build()));
 		StopReason stop = message.stopReason().orElse(null);
 		// A refused or cut answer is billed all the same: its tokens go with the failure.
 		ModelAnswer billed = new ModelAnswer("", Math.toIntExact(message.usage().inputTokens()),
@@ -118,6 +102,36 @@ public class AnthropicExtractionClient implements ExtractionClient {
 			.collect(Collectors.joining());
 		return new ModelAnswer(text, Math.toIntExact(message.usage().inputTokens()),
 				Math.toIntExact(message.usage().outputTokens()));
+	}
+
+	/** Reads the description of the model: free. */
+	@Override
+	public void check() {
+		call(client -> client.models()
+			.retrieve(properties.model(), RequestOptions.builder().timeout(CHECK_TIMEOUT).build()));
+	}
+
+	private <T> T call(Function<AnthropicClient, T> request) {
+		if (client == null) {
+			throw new ProviderException(FailureKind.NOT_CONFIGURED, "Clé Anthropic absente (ANALYSIS_API_KEY)");
+		}
+		try {
+			return request.apply(client);
+		}
+		catch (UnauthorizedException | PermissionDeniedException ex) {
+			throw new ProviderException(FailureKind.AUTHENTICATION, "Anthropic : clé refusée (HTTP " + ex.statusCode() + ")");
+		}
+		catch (RateLimitException ex) {
+			throw new ProviderException(FailureKind.RATE_LIMITED, "Anthropic : limite de débit atteinte (HTTP 429)");
+		}
+		catch (AnthropicServiceException ex) {
+			throw failure(ex);
+		}
+		catch (AnthropicIoException ex) {
+			boolean timeout = ex.getCause() instanceof InterruptedIOException;
+			throw new ProviderException(timeout ? FailureKind.TIMEOUT : FailureKind.TEMPORARY,
+					"Anthropic : " + (timeout ? "pas de réponse dans le délai" : "connexion impossible"));
+		}
 	}
 
 	MessageCreateParams params(ExtractionRequest request) {
@@ -159,6 +173,9 @@ public class AnthropicExtractionClient implements ExtractionClient {
 		String detail = "Anthropic : HTTP " + status + " (" + type + ")";
 		FailureKind kind = switch (status) {
 			case 402 -> FailureKind.QUOTA_EXCEEDED;
+			// An account without credit is refused as a bad request.
+			case 400 -> String.valueOf(ex.getMessage()).contains("credit balance") ? FailureKind.QUOTA_EXCEEDED
+					: FailureKind.UNEXPECTED;
 			case 413 -> FailureKind.CONTEXT_TOO_LARGE;
 			case 408 -> FailureKind.TIMEOUT;
 			default -> status >= 500 ? FailureKind.TEMPORARY : FailureKind.UNEXPECTED;

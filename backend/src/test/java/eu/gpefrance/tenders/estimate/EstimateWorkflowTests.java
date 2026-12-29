@@ -73,9 +73,8 @@ class EstimateWorkflowTests {
 	}
 
 	@Test
-	void theSettingsOfGpeAreChangedByAnAdministratorOnly() {
-		assertThat(put("/api/pricing-settings", "{\"vatRate\": 0.10}", TestUsers.user())).hasStatus(HttpStatus.FORBIDDEN);
-		assertThat(post("/api/pricing-rates", rate("ELEC", "45"), TestUsers.user())).hasStatus(HttpStatus.FORBIDDEN);
+	void theSettingsOfGpeAreChangedByEveryUser() {
+		assertThat(put("/api/pricing-settings", "{\"vatRate\": 0.10}", TestUsers.user())).hasStatusOk();
 
 		assertThat(put("/api/pricing-settings",
 				"{\"vatRate\": 0.10, \"coefficients\": {\"LABOR\": 1.45}, \"overheadRate\": 0.07}", TestUsers.admin()))

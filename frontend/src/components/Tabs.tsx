@@ -1,7 +1,7 @@
 "use client";
 
-import { smoothly } from "@/lib/smoothly";
-import { useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { releaseScroll, smoothly } from "@/lib/smoothly";
+import { useEffect, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
 /** @param step where this part of the way of a tender stands; without it, a plain tab */
 export type Tab = { id: string; label: string; content: ReactNode; step?: "done" | "current" | "todo" };
@@ -28,6 +28,8 @@ function open(id: string) {
 export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
   const current = useSyncExternalStore(subscribe, hash, () => "");
   const active = tabs.find((tab) => `#${tab.id}` === current) ?? tabs[0];
+
+  useEffect(() => releaseScroll, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {

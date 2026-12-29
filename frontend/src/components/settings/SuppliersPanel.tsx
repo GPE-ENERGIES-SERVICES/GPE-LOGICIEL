@@ -191,6 +191,7 @@ export function SuppliersPanel() {
                           filling?.running ||
                           supplier.offers === 0
                         }
+                        aria-busy={update?.running}
                         title={`Demander à ${supplier.name} le prix actuel de chaque référence du catalogue`}
                         onClick={() => updatePrices(supplier.code)}
                       >

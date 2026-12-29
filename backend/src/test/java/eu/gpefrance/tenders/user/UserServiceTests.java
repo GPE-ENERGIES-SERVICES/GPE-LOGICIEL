@@ -57,6 +57,19 @@ class UserServiceTests {
 	}
 
 	@Test
+	void refusesTwoAccountsWithTheSameName() {
+		service.create(new CreateUserRequest("marie@gpe.test", "Marie", "un-mot-de-passe-solide", Role.USER));
+		Long paul = service.create(new CreateUserRequest("paul@gpe.test", "Paul", "un-mot-de-passe-solide", Role.USER))
+			.id();
+
+		assertThatThrownBy(() -> service
+			.create(new CreateUserRequest("autre@gpe.test", " marie ", "un-mot-de-passe-solide", Role.USER)))
+			.isInstanceOf(UserRuleException.class);
+		assertThatThrownBy(() -> service.update(paul, new UpdateUserRequest("Marie", Role.USER, true, null)))
+			.isInstanceOf(UserRuleException.class);
+	}
+
+	@Test
 	void keepsAtLeastOneActiveAdministrator() {
 		service.createFirstAdmin();
 		Long adminId = users.findByEmail("admin@gpe.test").orElseThrow().getId();

@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -77,8 +78,15 @@ class FinancialAnalysisTests {
 
 	@BeforeEach
 	void cleanDatabase() {
-		jdbc.execute("TRUNCATE extracted_field, analysis_document, analysis, document_page, document, dossier, "
-				+ "tender_notice, lot, tender RESTART IDENTITY CASCADE");
+		String truncate = "TRUNCATE extracted_field, analysis_document, analysis, document_page, document, dossier, "
+				+ "tender_notice, lot, tender RESTART IDENTITY CASCADE";
+		try {
+			jdbc.execute(truncate);
+		}
+		catch (PessimisticLockingFailureException ex) {
+			// What follows the analysis of the former test was still being written.
+			jdbc.execute(truncate);
+		}
 		given(client.provider()).willReturn("test");
 		given(client.model()).willReturn("test-model");
 		given(client.complete(any(ExtractionRequest.class))).willAnswer(invocation -> answer(invocation.getArgument(0)));

@@ -1,5 +1,6 @@
 package eu.gpefrance.tenders.collect;
 
+import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
@@ -83,6 +85,8 @@ public class CollectService {
 	/** The scheduled collections, null when there are none. */
 	private final CronExpression schedule;
 
+	private final JdbcTemplate jdbc;
+
 	/** Sources being collected. */
 	private final Set<String> running = ConcurrentHashMap.newKeySet();
 
@@ -90,9 +94,10 @@ public class CollectService {
 			RawNoticeRepository rawNotices, CollectRunRepository runs, TransactionTemplate transaction, Clock clock,
 			@Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor, NormalizationService normalization,
 			FilterService filter, TenderLifecycleService lifecycle, EligibilityService eligibility,
-			CollectCatchUpProperties catchUp,
+			CollectCatchUpProperties catchUp, JdbcTemplate jdbc,
 			@Value("${collect.cron}") String cron) {
 		this.catchUp = catchUp;
+		this.jdbc = jdbc;
 		this.schedule = Scheduled.CRON_DISABLED.equals(cron) ? null : CronExpression.parse(cron);
 		for (SourceConnector connector : connectors) {
 			if (this.connectors.putIfAbsent(connector.source(), connector) != null) {
@@ -226,7 +231,8 @@ public class CollectService {
 						runs.findFirstBySourceOrderByStartedAtDescIdDesc(source).orElse(null), lastSuccess,
 						runs.findFirstBySourceAndStatusOrderByStartedAtDescIdDesc(source, CollectStatus.FAILED)
 							.orElse(null),
-						isActive ? nextRun : null, late == null ? null : late.toHours(), overdue);
+						isActive ? nextRun : null, late == null ? null : late.toHours(), overdue,
+						isAvailable(connector));
 			})
 			.toList();
 	}
@@ -242,14 +248,16 @@ public class CollectService {
 	 * since the start of the last successful run, null without one
 	 * @param overdue an active source without successful collection for more
 	 * than {@code collect.catch-up.alert-working-hours}, or never collected
+	 * @param switchable an administrator may switch it off and on
 	 */
 	public record SourceState(String source, SourceAccess access, boolean active, boolean running, CollectRun lastRun,
 			CollectRun lastSuccess, CollectRun lastFailure, Instant nextRun, Long workingHoursSinceSuccess,
-			boolean overdue) {
+			boolean overdue, boolean switchable) {
 
 		public SourceState(String source, SourceAccess access, boolean active, boolean running, CollectRun lastRun,
 				CollectRun lastSuccess) {
-			this(source, access, active, running, lastRun, lastSuccess, null, null, null, false);
+			this(source, access, active, running, lastRun, lastSuccess, null, null, null, false,
+					access.isCollected());
 		}
 
 	}
@@ -309,11 +317,36 @@ public class CollectService {
 	}
 
 	private List<SourceConnector> active() {
+		List<String> off = jdbc.queryForList("SELECT source FROM collect_source_off", String.class);
 		return connectors.values()
 			.stream()
-			.filter(connector -> connector.access().isCollected())
-			.filter(connector -> !properties.disabledSources().contains(connector.source()))
+			.filter(this::isAvailable)
+			.filter(connector -> !off.contains(connector.source()))
 			.toList();
+	}
+
+	/** Whether the server lets this source be collected; an administrator may then switch it off and on. */
+	private boolean isAvailable(SourceConnector connector) {
+		return connector.access().isCollected() && !properties.disabledSources().contains(connector.source());
+	}
+
+	/** Switched on again, a source resumes where it stopped at the next collection. */
+	public void switchSource(String source, boolean active, String by) {
+		SourceConnector connector = connectors.get(source);
+		if (connector == null) {
+			throw CollectSourceException.unknown(source);
+		}
+		if (!isAvailable(connector)) {
+			throw CollectSourceException.notCollected(source);
+		}
+		if (active) {
+			jdbc.update("DELETE FROM collect_source_off WHERE source = ?", source);
+		}
+		else {
+			jdbc.update("INSERT INTO collect_source_off VALUES (?, ?, ?) ON CONFLICT DO NOTHING", source,
+					Timestamp.from(clock.instant()), by);
+		}
+		log.info("Source {} switched {}", source, active ? "on" : "off");
 	}
 
 	private SourceConnector collected(String source) {
@@ -321,7 +354,7 @@ public class CollectService {
 		if (connector == null) {
 			throw CollectSourceException.unknown(source);
 		}
-		if (!connector.access().isCollected() || properties.disabledSources().contains(source)) {
+		if (!active().contains(connector)) {
 			throw CollectSourceException.notCollected(source);
 		}
 		return connector;

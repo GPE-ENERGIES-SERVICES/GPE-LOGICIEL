@@ -792,6 +792,7 @@ function collectSources(): CollectSource[] {
       workingHoursSinceSuccess: 0,
       overdue: false,
       catchingUp: false,
+      switchable: true,
     },
   ];
 }
@@ -811,6 +812,9 @@ const ANALYSIS_CONFIGURATION: AnalysisConfiguration = {
   externalTransmissionAllowed: false,
   availableProviders: [],
   problems: [],
+  paused: false,
+  settingsUpdatedAt: null,
+  settingsUpdatedBy: null,
   limits: {
     maxCharacters: 400000,
     maxDocumentsPerTender: 10,

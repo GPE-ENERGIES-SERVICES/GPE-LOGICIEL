@@ -44,8 +44,11 @@ public class AiLedger {
 
 	private final Clock clock;
 
+	private final UserAiBudget people;
+
 	public AiLedger(JdbcTemplate jdbc, PlatformTransactionManager transactions, AnalysisProperties properties,
-			AiPrices prices, Clock clock) {
+			AiPrices prices, Clock clock, UserAiBudget people) {
+		this.people = people;
 		this.jdbc = jdbc;
 		this.apart = new TransactionTemplate(transactions);
 		this.apart.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -61,17 +64,20 @@ public class AiLedger {
 	 */
 	public long start(String kind, String model, Long tenderId, String user) {
 		return insert("""
-				INSERT INTO ai_call (kind, model, input_tokens, output_tokens, created_by, created_at, tender_id, status)
-				VALUES (?, ?, 0, 0, ?, ?, ?, 'RUNNING')""", kind, model, user, Timestamp.from(clock.instant()), tenderId);
+				INSERT INTO ai_call (kind, model, input_tokens, output_tokens, created_by, created_at, tender_id, user_id,
+				                     status)
+				VALUES (?, ?, 0, 0, ?, ?, ?, ?, 'RUNNING')""", kind, model, user, Timestamp.from(clock.instant()), tenderId,
+				people.account(user));
 	}
 
 	/** An attempt of an analysis about to be sent: its tender and who asked come from the analysis. */
 	public long startAnalysis(Long analysisId, String model) {
 		return insert("""
 				INSERT INTO ai_call (kind, model, input_tokens, output_tokens, created_by, created_at, tender_id,
-				                     analysis_id, status)
-				SELECT a.kind, ?, 0, 0, a.requested_by, ?, a.tender_id, a.id, 'RUNNING' FROM analysis a WHERE a.id = ?""",
-				model, Timestamp.from(clock.instant()), analysisId);
+				                     analysis_id, user_id, status)
+				SELECT a.kind, ?, 0, 0, a.requested_by, ?, a.tender_id, a.id, ?::bigint, 'RUNNING'
+				FROM analysis a WHERE a.id = ?""",
+				model, Timestamp.from(clock.instant()), people.accountOfAnalysis(analysisId), analysisId);
 	}
 
 	/** The provider answered: its tokens and their cost. */
@@ -126,7 +132,7 @@ public class AiLedger {
 			.divide(MILLION, 6, RoundingMode.HALF_UP);
 	}
 
-	/** What the calls of the calendar month cost so far, in euros. */
+	/** What the calls of the calendar month cost so far, in US dollars. */
 	public BigDecimal spentSince(Instant since) {
 		return jdbc.queryForObject("SELECT coalesce(sum(cost), 0) FROM ai_call WHERE created_at >= ?",
 				BigDecimal.class, Timestamp.from(since));

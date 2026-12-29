@@ -43,8 +43,11 @@ public class AnalysisGate {
 
 	private final Clock clock;
 
+	private final AiSettings settings;
+
 	public AnalysisGate(ObjectProvider<ExtractionClient> clients, AnalysisProperties properties,
-			AnalysisRepository analyses, Clock clock) {
+			AnalysisRepository analyses, Clock clock, AiSettings settings) {
+		this.settings = settings;
 		this.clients = clients.orderedStream().toList();
 		this.properties = properties;
 		this.analyses = analyses;
@@ -69,6 +72,10 @@ public class AnalysisGate {
 		Status configuration = configurationStatus();
 		if (configuration.state() != State.READY) {
 			return configuration;
+		}
+		if (settings.current().paused()) {
+			return new Status(State.PAUSED, "L'IA est en pause : un administrateur peut la remettre en marche dans "
+					+ "Paramètres › Intelligence artificielle.", List.of(), configuration.client());
 		}
 		if (budgetLeft().map(left -> left.signum() <= 0).orElse(false)) {
 			return new Status(State.BUDGET_REACHED, "Le plafond mensuel de dépense est atteint : aucune analyse "
@@ -110,7 +117,7 @@ public class AnalysisGate {
 		return analyses.sumTokensSince(monthStart());
 	}
 
-	/** What the calls of the month cost so far, in euros, as priced when made (0 without prices). */
+	/** What the calls of the month cost so far, in US dollars, as priced when made (0 without prices). */
 	public BigDecimal monthCost() {
 		return analyses.sumCostSince(monthStart());
 	}
@@ -120,7 +127,8 @@ public class AnalysisGate {
 		return analyses.sumTokensByKindSince(monthStart());
 	}
 
-	private Instant monthStart() {
+	/** The first day of the month in Paris, where the ceilings start again. */
+	Instant monthStart() {
 		return ZonedDateTime.now(clock.withZone(ClockConfiguration.ZONE))
 			.withDayOfMonth(1)
 			.truncatedTo(ChronoUnit.DAYS)
@@ -128,39 +136,37 @@ public class AnalysisGate {
 	}
 
 	/**
-	 * @return what remains of the monthly ceiling in euros, empty without
+	 * @return what remains of the monthly ceiling in US dollars, empty without
 	 * ceiling
 	 */
 	private Optional<BigDecimal> budgetLeft() {
-		if (properties.monthlyBudget() == null) {
-			return Optional.empty();
-		}
-		return Optional.of(properties.monthlyBudget().subtract(monthCost()));
+		BigDecimal budget = settings.current().monthlyBudget();
+		return budget == null ? Optional.empty() : Optional.of(budget.subtract(monthCost()));
 	}
 
 	private Status configurationStatus() {
 		if (!properties.enabled()) {
-			return new Status(State.DISABLED, "L'analyse par IA est préparée mais désactivée sur ce serveur "
-					+ "(analysis.enabled=false) : aucun document n'est envoyé.", List.of(), null);
+			return new Status(State.DISABLED, "L'analyse par IA est préparée mais désactivée sur ce serveur : "
+					+ "aucun document n'est envoyé.", List.of(), null);
 		}
 		List<String> problems = new ArrayList<>();
 		if (AnalysisProperties.NO_PROVIDER.equals(properties.provider())) {
-			problems.add("analysis.provider n'est pas choisi");
+			problems.add("Aucun fournisseur d'IA n'est choisi sur le serveur");
 		}
-		if (properties.monthlyBudget() != null && !properties.pricesSet()) {
-			problems.add("analysis.monthly-budget exige les prix du modèle (ANALYSIS_INPUT_PRICE, ANALYSIS_OUTPUT_PRICE)");
+		if (settings.current().monthlyBudget() != null && !properties.pricesSet()) {
+			problems.add("Un plafond de dépense est fixé, mais les prix du modèle manquent sur le serveur");
 		}
 		List<ExtractionClient> matching = clients.stream()
 			.filter(client -> properties.provider().equalsIgnoreCase(client.provider()))
 			.toList();
 		if (!AnalysisProperties.NO_PROVIDER.equals(properties.provider()) && matching.isEmpty()) {
-			problems.add("aucun fournisseur « " + properties.provider() + " » dans l'application");
+			problems.add("Le logiciel ne connaît pas le fournisseur d'IA « " + properties.provider() + " »");
 		}
 		if (matching.size() > 1) {
-			problems.add("plusieurs fournisseurs « " + properties.provider() + " »");
+			problems.add("Plusieurs fournisseurs d'IA portent le nom « " + properties.provider() + " »");
 		}
 		if (!problems.isEmpty()) {
-			return new Status(State.MISCONFIGURED, "Configuration de l'analyse par IA incohérente : analyse désactivée.",
+			return new Status(State.MISCONFIGURED, "L'IA est mal réglée sur le serveur : elle reste coupée.",
 					problems, null);
 		}
 		ExtractionClient client = matching.getFirst();
@@ -170,7 +176,7 @@ public class AnalysisGate {
 		}
 		if (!properties.externalTransmissionAllowed()) {
 			return new Status(State.TRANSMISSION_NOT_ALLOWED, "L'envoi des documents à un fournisseur externe n'est "
-					+ "pas autorisé (analysis.external-transmission-allowed=false) : analyse désactivée.", List.of(),
+					+ "pas autorisé sur ce serveur : analyse désactivée.", List.of(),
 					null);
 		}
 		return new Status(State.READY, "Analyse par IA disponible.", List.of(), client);
@@ -189,6 +195,9 @@ public class AnalysisGate {
 
 		/** The transmission of the documents is not allowed. */
 		TRANSMISSION_NOT_ALLOWED,
+
+		/** Stopped from the settings by an administrator. */
+		PAUSED,
 
 		/** The monthly ceiling is reached. */
 		BUDGET_REACHED,

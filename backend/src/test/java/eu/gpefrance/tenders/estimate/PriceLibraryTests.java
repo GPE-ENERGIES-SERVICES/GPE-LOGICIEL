@@ -56,8 +56,7 @@ class PriceLibraryTests {
 
 	@Test
 	void keepsThePricesOfAScheduleAndFindsThemByTheirWords() {
-		assertThat(upload(TestUsers.user())).hasStatus(HttpStatus.FORBIDDEN);
-		assertThat(upload(TestUsers.admin())).hasStatus(HttpStatus.CREATED)
+		assertThat(upload(TestUsers.user())).hasStatus(HttpStatus.CREATED)
 			.bodyJson()
 			.isLenientlyEqualTo("{\"label\": \"Chambre funéraire Istres\", \"priceYear\": 2020, \"itemCount\": 3}");
 

@@ -1,3 +1,5 @@
+import { whileWorking } from "@/lib/clickedButton";
+
 /**
  * Calls the backend through the same-origin proxy. The session travels in a
  * cookie; requests that change data carry the CSRF token read from the
@@ -64,13 +66,27 @@ async function ensureCsrfToken(): Promise<string | null> {
   if (token) {
     return token;
   }
-  await fetch("/api/auth/csrf", { credentials: "same-origin" });
+  await send("/api/auth/csrf", { credentials: "same-origin" });
   return csrfToken();
 }
 
+/** The server cannot be reached: the browser only says « Failed to fetch ». */
+function send(path: string, init: RequestInit): Promise<Response> {
+  return fetch(path, init).catch(() => {
+    throw new ApiError(0, "Le logiciel est injoignable : vérifiez votre connexion internet, puis réessayez.");
+  });
+}
+
+/** Why it failed, in plain words: never a code. */
 async function errorMessage(response: Response): Promise<string> {
+  let answered = false;
   try {
     const problem = await response.json();
+    answered = true;
+    // Said by the framework in English when the server is older than the screens.
+    if (problem?.detail?.startsWith?.("No static resource")) {
+      return "Cette fonction n'est pas encore en service sur le serveur : il faut le mettre à jour.";
+    }
     if (typeof problem?.detail === "string" && problem.detail) {
       return problem.detail;
     }
@@ -83,21 +99,30 @@ async function errorMessage(response: Response): Promise<string> {
     case 403:
       return "Vous n'avez pas les droits pour cette action.";
     case 404:
-      return "Élément introuvable.";
+      return "Cet élément n'existe plus : il a peut-être été supprimé.";
+    case 413:
+      return "Le fichier est trop volumineux pour être envoyé.";
     default:
-      return "Une erreur est survenue. Veuillez réessayer.";
+      // Without an answer of the application, it is the proxy speaking: the server is off.
+      return answered
+        ? "Le logiciel a rencontré un problème interne. Réessayez, et prévenez un administrateur si ça continue."
+        : "Le serveur du logiciel ne répond pas : il redémarre peut-être. Réessayez dans une minute.";
   }
 }
 
 /**
  * Sends files as multipart form data.
  */
-export async function upload<T>(path: string, form: FormData): Promise<T> {
+export function upload<T>(path: string, form: FormData): Promise<T> {
+  return whileWorking(() => sendFiles<T>(path, form));
+}
+
+async function sendFiles<T>(path: string, form: FormData): Promise<T> {
   if (DEMO_DATA) {
     throw new ApiError(501, "Le dépôt de fichiers n'est pas disponible avec les données de démonstration.");
   }
   const token = await ensureCsrfToken();
-  const response = await fetch(path, {
+  const response = await send(path, {
     method: "POST",
     headers: token ? { "X-XSRF-TOKEN": token, Accept: "application/json" } : { Accept: "application/json" },
     credentials: "same-origin",
@@ -109,7 +134,14 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
   return (await response.json()) as T;
 }
 
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+type Options = { method?: string; body?: unknown };
+
+export function api<T>(path: string, options: Options = {}): Promise<T> {
+  // Reading data is not the work of a button: only what changes something shows on it.
+  return UNSAFE_METHODS.has(options.method ?? "GET") ? whileWorking(() => call<T>(path, options)) : call<T>(path, options);
+}
+
+async function call<T>(path: string, options: Options): Promise<T> {
   const method = options.method ?? "GET";
   if (DEMO_DATA) {
     // Loaded on demand: the demo data is never downloaded with the real backend.
@@ -127,7 +159,7 @@ export async function api<T>(path: string, options: { method?: string; body?: un
     }
   }
 
-  const response = await fetch(path, {
+  const response = await send(path, {
     method,
     headers,
     credentials: "same-origin",

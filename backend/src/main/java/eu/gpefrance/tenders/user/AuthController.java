@@ -75,6 +75,7 @@ public class AuthController {
 		context.setAuthentication(authentication);
 		securityContextHolder.setContext(context);
 		securityContextRepository.saveContext(context, request, response);
+		SessionCheckFilter.bind(request.getSession(), principal.id(), userService.signedIn(principal.id()));
 		return CurrentUserResponse.from(principal);
 	}
 
@@ -83,12 +84,33 @@ public class AuthController {
 		return CurrentUserResponse.from(principal);
 	}
 
-	/** The signed-in user changes his own password, giving the current one. */
+	/** The account of the signed-in user, with its dates. */
+	@GetMapping("/account")
+	public UserResponse account(@AuthenticationPrincipal AppUserPrincipal principal) {
+		return userService.account(principal.id());
+	}
+
+	@PostMapping("/password/check")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void checkPassword(@AuthenticationPrincipal AppUserPrincipal principal,
+			@Valid @RequestBody CheckPasswordRequest request) {
+		userService.checkPassword(principal.id(), request.currentPassword());
+	}
+
+	/** The signed-in user changes his own password, giving the current one; only this session stays open. */
 	@PutMapping("/password")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void changePassword(@AuthenticationPrincipal AppUserPrincipal principal,
-			@Valid @RequestBody ChangePasswordRequest request) {
-		userService.changeOwnPassword(principal.id(), request.currentPassword(), request.newPassword());
+			@Valid @RequestBody ChangePasswordRequest request, HttpServletRequest http) {
+		int version = userService.changeOwnPassword(principal.id(), request.currentPassword(), request.newPassword());
+		SessionCheckFilter.bind(http.getSession(), principal.id(), version);
+	}
+
+	/** Signs the user out everywhere but here. */
+	@PostMapping("/sessions/end-others")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void endOtherSessions(@AuthenticationPrincipal AppUserPrincipal principal, HttpServletRequest http) {
+		SessionCheckFilter.bind(http.getSession(), principal.id(), userService.endSessions(principal.id()));
 	}
 
 	@ExceptionHandler(AuthenticationException.class)
@@ -97,6 +119,9 @@ public class AuthController {
 	}
 
 	public record LoginRequest(@NotBlank String email, @NotBlank String password) {
+	}
+
+	public record CheckPasswordRequest(@NotBlank String currentPassword) {
 	}
 
 	public record ChangePasswordRequest(@NotBlank String currentPassword,

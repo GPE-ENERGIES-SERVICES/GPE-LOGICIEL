@@ -55,6 +55,8 @@ public interface TenderRepository extends JpaRepository<Tender, Long>, JpaSpecif
 	@Query("select t from Tender t where t.source <> 'MANUAL' and (t.filteredAt is null or t.updatedAt > t.filteredAt) order by t.id")
 	List<Tender> findToFilter(Pageable pageable);
 
+	List<Tender> findByStatusAndIdGreaterThanOrderById(TenderStatus status, Long id, Pageable pageable);
+
 	List<Tender> findByIdGreaterThanOrderById(Long id, Pageable pageable);
 
 	@Modifying

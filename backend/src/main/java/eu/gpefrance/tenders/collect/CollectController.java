@@ -6,12 +6,18 @@ import java.util.List;
 
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import eu.gpefrance.tenders.user.AppUserPrincipal;
 
 @RestController
 @RequestMapping("/api/collect-runs")
@@ -48,8 +54,18 @@ public class CollectController {
 			.map(state -> new SourceResponse(state.source(), state.access(), state.active(), state.running(),
 					CollectRunResponse.from(state.lastRun()), CollectRunResponse.from(state.lastSuccess()),
 					CollectRunResponse.from(state.lastFailure()), state.nextRun(), state.workingHoursSinceSuccess(),
-					state.overdue(), catchUp.isRunning()))
+					state.overdue(), catchUp.isRunning(), state.switchable()))
 			.toList();
+	}
+
+	public record SwitchRequest(boolean active) {
+	}
+
+	@PutMapping("/sources/{source}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void switchSource(@PathVariable String source, @RequestBody SwitchRequest request,
+			@AuthenticationPrincipal AppUserPrincipal user) {
+		collectService.switchSource(source, request.active(), user.displayName());
 	}
 
 	/**
@@ -78,11 +94,12 @@ public class CollectController {
 	 * the start of the last successful run
 	 * @param overdue active and without successful collection for more than
 	 * the alert threshold, or never collected
+	 * @param switchable an administrator may switch it off and on
 	 * @param catchingUp a catch-up of missed collections is running
 	 */
 	public record SourceResponse(String source, SourceAccess access, boolean active, boolean running,
 			CollectRunResponse lastRun, CollectRunResponse lastSuccess, CollectRunResponse lastFailure,
-			Instant nextRun, Long workingHoursSinceSuccess, boolean overdue, boolean catchingUp) {
+			Instant nextRun, Long workingHoursSinceSuccess, boolean overdue, boolean catchingUp, boolean switchable) {
 	}
 
 }

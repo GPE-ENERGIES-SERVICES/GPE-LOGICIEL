@@ -37,8 +37,11 @@ public class AiAssistant {
 
 	private final AiLedger ledger;
 
+	private final UserAiBudget people;
+
 	public AiAssistant(AnalysisGate gate, AnalysisProperties properties, JdbcTemplate jdbc, Clock clock,
-			AiLedger ledger) {
+			AiLedger ledger, UserAiBudget people) {
+		this.people = people;
 		this.ledger = ledger;
 		this.gate = gate;
 		this.properties = properties;
@@ -56,6 +59,15 @@ public class AiAssistant {
 	public Availability availability() {
 		AnalysisGate.Status status = gate.status();
 		return new Availability(status.ready(), status.message());
+	}
+
+	/** The same, for work that goes on without the AI once this person reached his own ceiling. */
+	public Availability availability(String user) {
+		Availability everyone = availability();
+		return !everyone.available() ? everyone
+				: people.refusal(people.account(user), 0, 0)
+					.map(message -> new Availability(false, message))
+					.orElse(everyone);
 	}
 
 	/**
@@ -85,6 +97,10 @@ public class AiAssistant {
 		if (!gate.fitsBudget(instructions.length() + content.length())) {
 			throw problem(HttpStatus.CONFLICT, "Le plafond mensuel de dépense de l'IA ne permet pas cette demande.");
 		}
+		people.refusal(people.account(user), instructions.length() + content.length(), maxOutputTokens)
+			.ifPresent(message -> {
+				throw problem(HttpStatus.CONFLICT, message);
+			});
 		ExtractionRequest request = new ExtractionRequest(kind, promptVersion, instructions, content, outputSchema,
 				maxOutputTokens, 0, min(properties.requestTimeout(), timeout));
 		long call = ledger.start(kind, client.model(), tenderId, user);
@@ -96,7 +112,7 @@ public class AiAssistant {
 		catch (ProviderException ex) {
 			ledger.failed(call, ex.kind().name(), ex.usage());
 			log.warn("AI call {} failed: {} {}", kind, ex.kind(), SecretRedactor.redact(ex.getMessage()));
-			throw problem(HttpStatus.BAD_GATEWAY, "L'IA n'a pas répondu (" + ex.kind() + ") : réessayez plus tard.");
+			throw problem(HttpStatus.BAD_GATEWAY, ex.kind().label() + (ex.kind().retryable() ? ". Réessayez dans quelques minutes." : "."));
 		}
 		catch (RuntimeException ex) {
 			ledger.failed(call, "UNEXPECTED", null);
@@ -108,7 +124,7 @@ public class AiAssistant {
 	 * The calls of a kind made by a user since a moment, and how long such a
 	 * call usually takes: the progress and the cost shown beside what he asked.
 	 * @param typicalSeconds the middle duration of the last 20 calls of the kind, null before any
-	 * @param cost in euros, null when the prices are not set
+	 * @param cost in US dollars, null when the prices are not set
 	 * @param typicalCost the middle cost of the last 20 calls of the kind, shown before the user asks; null before any
 	 * @param monthCost what the calls of the kind cost since the start of the month, all users; null when not priced
 	 */

@@ -132,6 +132,7 @@ function PieceWriter({
         <button
           type="button"
           disabled={ai.running}
+          aria-busy={ai.running}
           onClick={() => {
             if (
               (piece.content || dirty) &&

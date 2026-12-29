@@ -31,6 +31,13 @@ public interface ExtractionClient {
 	 */
 	ModelAnswer complete(ExtractionRequest request);
 
+	/**
+	 * Checks that the provider accepts the key and knows the model, without a
+	 * paid call.
+	 * @throws ProviderException when it does not
+	 */
+	void check();
+
 	record ModelAnswer(String text, int inputTokens, int outputTokens) {
 	}
 

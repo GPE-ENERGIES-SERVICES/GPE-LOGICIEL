@@ -29,8 +29,10 @@ export function serviceStep(kind: string): string {
   return SERVICES[kind]?.step ?? "Autre";
 }
 
-const precise = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 4 });
-const cents = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+/** Anthropic bills in US dollars: no conversion, the amounts are those of its invoice. */
+const DOLLARS = { style: "currency", currency: "USD", currencyDisplay: "narrowSymbol" } as const;
+const precise = new Intl.NumberFormat("fr-FR", { ...DOLLARS, maximumFractionDigits: 4 });
+const cents = new Intl.NumberFormat("fr-FR", DOLLARS);
 
 /** A cost of the AI: to the cent, or to the hundredth of a cent below one cent; "—" when not priced. */
 export function formatCost(value: number | null | undefined): string {

@@ -11,7 +11,7 @@ import { SearchForm } from "@/components/SearchForm";
 import { AWARD_FILTERS, TenderFilters } from "@/components/TenderFilters";
 import { Icon } from "@/components/Icon";
 import { DomainChips, TenderCard } from "@/components/TenderCard";
-import { formatAmount, formatDate, MARKET_TYPE_LABELS } from "@/lib/format";
+import { formatAmount, formatDate, formatPlace, MARKET_TYPE_LABELS } from "@/lib/format";
 import { tenderHref } from "@/lib/navigation";
 import { NotConnected } from "@/components/NotConnected";
 import { useLoader } from "@/lib/useLoader";
@@ -42,7 +42,7 @@ type RowProps = {
 
 /** An award in the banner of its tender: who won it, for how much. */
 function AwardItem({ award, from, onWinner }: RowProps) {
-  const place = [award.location, award.postalCode && `(${award.postalCode})`].filter(Boolean).join(" ") || null;
+  const place = [award.location && formatPlace(award.location), award.postalCode && `(${award.postalCode})`].filter(Boolean).join(" ") || null;
   return (
     <TenderCard
       banner={{

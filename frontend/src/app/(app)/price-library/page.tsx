@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 
-import { useAuth } from "@/components/AuthProvider";
 import { DomainFilter } from "@/components/DomainFilter";
 import { Pager, pageOf } from "@/components/Pager";
 import { formatMoney } from "@/lib/estimate";
@@ -19,11 +18,9 @@ import {
 
 /**
  * The prices GPE already gave: the price schedules it filled and sent, searched
- * line by line. Read by every user, filled by an administrator.
+ * line by line. Read and filled by every user.
  */
 export default function PriceLibraryPage() {
-  const { user } = useAuth();
-  const admin = user.role === "ADMIN";
   const imports = useLoader(() => getPriceLibraryImports(), "price-library-imports");
   const [results, setResults] = useState<PriceLibraryItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +175,7 @@ export default function PriceLibraryPage() {
                   Lignes de prix
                 </th>
                 <th>Ajouté</th>
-                {admin && <th />}
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -202,49 +199,45 @@ export default function PriceLibraryPage() {
                   <td>{entry.domain ? ACTIVITY_LABELS[entry.domain] : "–"}</td>
                   <td className="number">{entry.itemCount}</td>
                   <td className="nowrap">{formatDate(entry.importedAt)}</td>
-                  {admin && (
-                    <td className="row-actions">
-                      <button type="button" className="secondary danger" onClick={() => remove(entry.id, entry.label)}>
-                        Retirer
-                      </button>
-                    </td>
-                  )}
+                  <td className="row-actions">
+                    <button type="button" className="secondary danger" onClick={() => remove(entry.id, entry.label)}>
+                      Retirer
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
         <Pager page={listPage} total={listed.length} label="Pages des DPGF" onChange={setListPage} />
-        {admin && (
-          <form className="inline-form" onSubmit={add}>
-            <label>
-              DPGF rempli
-              <input type="file" name="file" accept=".xlsx,.xls,.xlsm,.ods,.csv" required />
-            </label>
-            <label>
-              Affaire
-              <input name="label" required maxLength={200} placeholder="ex. Chambre funéraire Istres" />
-            </label>
-            <label>
-              Année des prix
-              <input name="year" type="number" min={1990} max={2100} size={6} />
-            </label>
-            <label>
-              Domaine
-              <select name="domain" defaultValue="">
-                <option value="">–</option>
-                {Object.entries(ACTIVITY_LABELS).map(([code, label]) => (
-                  <option key={code} value={code}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="submit" className="primary" disabled={busy}>
-              {busy ? "Import…" : "Ajouter"}
-            </button>
-          </form>
-        )}
+        <form className="inline-form" onSubmit={add}>
+          <label>
+            DPGF rempli
+            <input type="file" name="file" accept=".xlsx,.xls,.xlsm,.ods,.csv" required />
+          </label>
+          <label>
+            Affaire
+            <input name="label" required maxLength={200} placeholder="ex. Chambre funéraire Istres" />
+          </label>
+          <label>
+            Année des prix
+            <input name="year" type="number" min={1990} max={2100} size={6} />
+          </label>
+          <label>
+            Domaine
+            <select name="domain" defaultValue="">
+              <option value="">–</option>
+              {Object.entries(ACTIVITY_LABELS).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="submit" className="primary" disabled={busy}>
+            {busy ? "Import…" : "Ajouter"}
+          </button>
+        </form>
       </section>
     </div>
   );

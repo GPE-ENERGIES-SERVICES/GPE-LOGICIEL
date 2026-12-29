@@ -54,7 +54,7 @@ public interface AnalysisRepository extends JpaRepository<Analysis, Long> {
 			from ai_call where created_at >= :since""")
 	TokenTotals sumTokensSince(Instant since);
 
-	/** What the calls made since the given time cost, in euros, as priced when they were made. */
+	/** What the calls made since the given time cost, in US dollars, as priced when they were made. */
 	@Query(nativeQuery = true, value = "select coalesce(sum(cost), 0) from ai_call where created_at >= :since")
 	BigDecimal sumCostSince(Instant since);
 

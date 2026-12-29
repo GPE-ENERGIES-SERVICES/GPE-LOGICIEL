@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { Icon } from "@/components/Icon";
 import { Pager } from "@/components/Pager";
+import { AiByPerson } from "@/components/supervision/AiByPerson";
 import { AI_SERVICE_KINDS, formatCost, serviceLabel, serviceStep } from "@/lib/aiServices";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -353,7 +354,6 @@ function History({ initialStatus }: { initialStatus: string }) {
                   <td className="number">{call.durationMs === null ? "—" : `${Math.round(call.durationMs / 1000)} s`}</td>
                   <td className="number">
                     {formatCost(call.cost)}
-                    {call.cost !== null && !call.costConfirmed && <div className="small muted">estimé</div>}
                   </td>
                 </tr>
               ))}
@@ -378,9 +378,9 @@ function History({ initialStatus }: { initialStatus: string }) {
   );
 }
 
-type View = "services" | "tenders" | "history";
+type View = "services" | "people" | "tenders" | "history";
 
-/** The consumption of the AI: by service, by tender, call by call. */
+/** The consumption of the AI: by service, by person, by tender, call by call. */
 export function AiUsagePanel({
   overview,
   view,
@@ -394,6 +394,7 @@ export function AiUsagePanel({
 }) {
   const tabs: { id: View; label: string }[] = [
     { id: "services", label: "Par service" },
+    { id: "people", label: "Par personne" },
     { id: "tenders", label: "Par appel d'offres" },
     { id: "history", label: "Historique" },
   ];
@@ -414,6 +415,7 @@ export function AiUsagePanel({
         ))}
       </div>
       {view === "services" && <ByService overview={overview} />}
+      {view === "people" && <AiByPerson />}
       {view === "tenders" && <ByTender overview={overview} />}
       {view === "history" && <History key={historyStatus} initialStatus={historyStatus} />}
     </section>

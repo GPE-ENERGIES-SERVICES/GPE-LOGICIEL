@@ -30,7 +30,7 @@ import {
 } from "@/components/TenderCard";
 import {
   formatAmount,
-  formatDate,
+  formatDate, formatPlace,
   formatDateTime,
   lotTitle,
   MARKET_TYPE_LABELS,
@@ -40,6 +40,8 @@ import { consultationUrl } from "@/lib/dceUrl";
 import { backLink } from "@/lib/navigation";
 import { useJourney } from "@/lib/useJourney";
 import { useLoader } from "@/lib/useLoader";
+import { effectiveValue, isReliable } from "@/lib/analysis";
+import { getTenderAnalysis } from "@/services/analysisApi";
 import { getTenderAwards } from "@/services/awardApi";
 import { available } from "@/services/http";
 import {
@@ -47,8 +49,24 @@ import {
   MANUAL_SOURCE,
   setTenderActivities,
 } from "@/services/tenderApi";
+import type { TenderAnalysis } from "@/types/analysis";
 import type { AwardedContract } from "@/types/award";
 import type { TenderDetail } from "@/types/tender";
+
+/** What the DCE says of the buyer and the deadline, for a tender whose notice does not (added by hand, mostly). */
+function readInDce(analysis: TenderAnalysis | null): { buyer: string | null; deadline: string | null } {
+  const value = (key: string) => {
+    const field = analysis?.latest?.fields.find((candidate) => candidate.key === key);
+    return field && isReliable(field) ? effectiveValue(field)?.trim() || null : null;
+  };
+  const deadline = value("deadline");
+  return {
+    // « Acheteur ; maître d'œuvre : … »: the buyer only.
+    buyer: value("buyer")?.split(/\s*;\s/)[0] ?? null,
+    // A date without its time is left to the tabs: the banner would show a wrong hour.
+    deadline: deadline?.includes("T") ? deadline : null,
+  };
+}
 
 /** A fact of the tender, left out when it is not known. */
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -182,6 +200,7 @@ function TenderDetails() {
     `${id}/${saved?.followUpStatus ?? ""}`,
   );
   const journey = useJourney(Number(id));
+  const analysis = useLoader(() => getTenderAnalysis(Number(id)), id);
   const tender = saved ?? loaded.data;
 
   if (loaded.error) {
@@ -207,6 +226,8 @@ function TenderDetails() {
     ? PROCEDURE_LABELS[tender.procedureType]
     : null;
   const place = placeOf(tender) ?? "";
+  const dce = readInDce(analysis.data);
+  const deadlineFromDce = tender.status === "ACTIVE" && !tender.deadline && dce.deadline !== null;
 
   // Rule RM2: when a rectification moved the deadline, the change is highlighted. Only the notices of the source
   // of the consultation count: another source publishing it never changes it.
@@ -254,8 +275,13 @@ function TenderDetails() {
 
       <header className="tender-card tender-hero">
         <TenderBanner
-          kicker={tenderKicker(tender)}
-          buyer={tender.buyer}
+          kicker={
+            <>
+              {tenderKicker({ ...tender, deadline: tender.deadline ?? dce.deadline })}
+              {deadlineFromDce && " · date lue dans le DCE"}
+            </>
+          }
+          buyer={tender.buyer || dce.buyer}
           place={place}
           lead={
             <FollowButton
@@ -379,7 +405,7 @@ function TenderDetails() {
                   <Fact label="Lieu">
                     {tender.location && (
                       <>
-                        <strong>{tender.location}</strong>
+                        <strong>{formatPlace(tender.location)}</strong>
                         {tender.distanceKm != null && ` · ${tender.distanceKm} km du siège`}
                       </>
                     )}
@@ -655,7 +681,7 @@ function TenderDetails() {
           },
           {
             id: "suivi",
-            label: "Suivi et historique",
+            label: "Suivi",
             content: (
               <>
                 <section className="card section tone-warning">

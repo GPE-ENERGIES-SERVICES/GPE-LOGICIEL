@@ -1,6 +1,6 @@
 import type { Page } from "./common";
 
-/** One service of the AI over a period; costs in euros, null where no price was set. */
+/** One service of the AI over a period; costs in US dollars, null where no price was set. */
 export type ServiceUse = {
   kind: string;
   calls: number;
@@ -44,6 +44,19 @@ export type TenderCost = {
   calls: number;
   cost: number | null;
   services: ServiceUse[];
+};
+
+/** What an account spent on the AI; id null for the calls of no account. */
+export type PersonUse = {
+  id: number | null;
+  name: string | null;
+  enabled: boolean;
+  /** Monthly ceiling in euros, null without one. */
+  budget: number | null;
+  monthCalls: number;
+  monthCost: number | null;
+  calls: number;
+  cost: number | null;
 };
 
 export type AiCallStatus = "RUNNING" | "DONE" | "FAILED" | "INTERRUPTED";

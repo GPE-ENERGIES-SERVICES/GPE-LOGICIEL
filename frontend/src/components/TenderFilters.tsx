@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { ACTIVITY_LABELS, FOLLOW_UP_LABELS, MARKET_TYPE_LABELS, PROCEDURE_LABELS } from "@/lib/format";
+import { ACTIVITY_LABELS, FOLLOW_UP_LABELS, formatDate, MARKET_TYPE_LABELS, PROCEDURE_LABELS } from "@/lib/format";
 import { REGIONS } from "@/lib/regions";
 import { available, type Feature } from "@/services/http";
 
@@ -19,6 +19,8 @@ export type FilterKey =
   | "procedure"
   | "status"
   | "maxDaysLeft"
+  | "deadlineFrom"
+  | "deadlineTo"
   | "publishedWithinDays"
   | "minAmount"
   | "maxAmount"
@@ -38,10 +40,13 @@ export const OPEN_FILTERS: FilterKey[] = [
   "procedure",
   "status",
   "maxDaysLeft",
+  "deadlineFrom",
+  "deadlineTo",
   "publishedWithinDays",
   "minAmount",
   "maxAmount",
   "hasLots",
+  "buyer",
 ];
 
 /** Filters of the awarded contracts; the year is the one of the award. */
@@ -99,6 +104,7 @@ type FieldDef = {
   emptyLabel?: string;
   placeholder?: string;
   amount?: boolean;
+  date?: boolean;
 };
 
 const FIELDS: Record<Exclude<FilterKey, "department">, FieldDef> = {
@@ -109,6 +115,8 @@ const FIELDS: Record<Exclude<FilterKey, "department">, FieldDef> = {
   procedure: { label: "Procédure", options: PROCEDURE_LABELS, emptyLabel: "Toutes" },
   status: { label: "Statut", options: FOLLOW_UP_LABELS, emptyLabel: "Tous" },
   maxDaysLeft: { label: "Date limite", options: DEADLINE_OPTIONS, emptyLabel: "Toutes" },
+  deadlineFrom: { label: "À partir du", date: true },
+  deadlineTo: { label: "Jusqu'au", date: true },
   publishedWithinDays: { label: "Publication", options: PUBLICATION_OPTIONS, emptyLabel: "Toutes" },
   minAmount: { label: "Montant min. (€ HT)", amount: true },
   maxAmount: { label: "Montant max. (€ HT)", amount: true },
@@ -124,7 +132,7 @@ const SECTIONS: { title: string; keys: FilterKey[] }[] = [
   { title: "Localisation", keys: ["department", "city", "maxDistanceKm"] },
   { title: "Type de travaux", keys: ["activity"] },
   { title: "Année", keys: ["year"] },
-  { title: "Date limite", keys: ["maxDaysLeft"] },
+  { title: "Date limite", keys: ["maxDaysLeft", "deadlineFrom", "deadlineTo"] },
   { title: "Montant", keys: ["minAmount", "maxAmount"] },
   { title: "Résultat", keys: ["result"] },
   { title: "Type de marché", keys: ["marketType"] },
@@ -164,6 +172,9 @@ function display(key: FilterKey, value: string): string {
   if (def.amount) {
     return `${Number(value).toLocaleString("fr-FR")} €`;
   }
+  if (def.date) {
+    return `${key === "deadlineFrom" ? "dès le" : "jusqu'au"} ${formatDate(value)}`;
+  }
   return def.options
     ? value
         .split(",")
@@ -176,7 +187,7 @@ function display(key: FilterKey, value: string): string {
 function Field({ name, value }: { name: Exclude<FilterKey, "department">; value: string }) {
   const def = FIELDS[name];
   if (!def.options) {
-    const amountProps = def.amount ? { type: "number", min: 0, step: 1000 } : {};
+    const amountProps = def.amount ? { type: "number", min: 0, step: 1000 } : def.date ? { type: "date" } : {};
     return (
       <label>
         {def.label}

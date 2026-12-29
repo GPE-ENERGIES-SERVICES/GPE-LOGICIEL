@@ -31,6 +31,7 @@ export function NoticeHistory({ tender }: { tender: TenderDetail }) {
           n&apos;apparaît plus dans les listes.
         </p>
       )}
+      {notices.length === 0 && <p className="muted">Aucune publication : appel d&apos;offres ajouté à la main.</p>}
       <ol className="history">
         {notices.map((notice) => (
           <li key={`${notice.source}-${notice.externalId}`}>

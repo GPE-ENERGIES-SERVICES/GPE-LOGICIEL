@@ -43,6 +43,12 @@ function reader(analysis: TenderAnalysis, tenderId: number): Reader {
   };
 }
 
+/** « Reseaux_indA.pdf, page 1 », without the folders of the DCE. */
+function documentOf(source: ReadSource | null): string | null {
+  const name = source?.field.documentName?.replace(/^.*\//, "");
+  return name ? `${name}, page ${source?.field.pageNumber}` : null;
+}
+
 /** A value as the fiche IA shows it: a date as « 07/08/2026 à 12:00 », an amount in euros. */
 function shown(kind: GridField["kind"] | undefined, text: string): string {
   return text === "" ? "" : formatValue(kind, text);
@@ -53,6 +59,42 @@ function shown(kind: GridField["kind"] | undefined, text: string): string {
 function split(text: string, fallback: string): { label: string; text: string } {
   const at = text.indexOf(" : ");
   return at > 0 && at <= 60 ? { label: text.slice(0, at), text: text.slice(at + 3) } : { label: fallback, text };
+}
+
+/** « Modules photovoltaïques » as its words, without accents nor plural, to compare two names of an equipment. */
+function words(label: string): string[] {
+  return label
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((word) => word.replace(/s$/, ""));
+}
+
+function sameEquipment(one: string, other: string): boolean {
+  const [short, long] = [words(one), words(other)].sort((a, b) => a.length - b.length);
+  return short.length > 0 && short.every((word, index) => word === long[index]);
+}
+
+/**
+ * The equipment then the quantities, a number of units going on the line of
+ * its equipment when a single one of each fits: « 2 onduleurs » for two models
+ * does not say how many of each, so it keeps its own line.
+ */
+function withQuantities(equipment: EquipmentLine[], quantities: EquipmentLine[]): EquipmentLine[] {
+  const units = quantities.filter((line) => /^\d[\d\s]*u\b/.test(line.quantity ?? ""));
+  const placed = new Set<EquipmentLine>();
+  const lines = equipment.map((line) => {
+    const fitting = units.filter((unit) => sameEquipment(line.designation, unit.designation));
+    const alone = equipment.filter((other) => fitting.some((unit) => sameEquipment(other.designation, unit.designation)));
+    if (fitting.length !== 1 || alone.length !== 1) {
+      return line;
+    }
+    placed.add(fitting[0]);
+    return { ...line, quantity: fitting[0].quantity, quantitySource: fitting[0].source };
+  });
+  return [...lines, ...quantities.filter((line) => !placed.has(line))];
 }
 
 /** One point per answer; the answers of a list after the first keep the label empty, so it reads as a list. */
@@ -134,7 +176,7 @@ export async function getCctpAnalysis(tenderId: number): Promise<CctpAnalysis> {
     read.values(key).map((value) => ({
       item,
       power: value.text,
-      note: null,
+      document: documentOf(value.source),
       source: value.source,
     }));
   const power = [
@@ -150,7 +192,7 @@ export async function getCctpAnalysis(tenderId: number): Promise<CctpAnalysis> {
   return {
     done: read.done,
     analysis,
-    equipment: [...equipment, ...quantities],
+    equipment: withQuantities(equipment, quantities),
     choices: [
       ...subject("tech_requirements"),
       ...points(read, "tech_valorisation"),

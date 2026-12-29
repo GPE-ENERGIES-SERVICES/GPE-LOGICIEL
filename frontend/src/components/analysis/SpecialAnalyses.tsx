@@ -119,35 +119,35 @@ export function RcCcapSection({ tenderId }: { tenderId: number }) {
   if (running || finishing) {
     return <DceProgress data={data.analysis} finished={finishing} />;
   }
+  if (!data.done) {
+    return <NotAnalysed />;
+  }
   return (
-    <>
-      {!data.done && <NotAnalysed />}
-      <SubSteps
-        label="Parties de l'analyse RC / CCAP"
-        steps={[
-          {
-            id: "rc",
-            label: "Règlement de consultation (RC)",
-            tone: "accent",
-            content: (
-              <Block icon="clipboard" tone="accent" title="Règlement de consultation (RC)">
-                <Parts parts={data.rc} />
-              </Block>
-            ),
-          },
-          {
-            id: "ccap",
-            label: "Clauses administratives (CCAP)",
-            tone: "warning",
-            content: (
-              <Block icon="file" tone="warning" title="Clauses administratives (CCAP)">
-                <Parts parts={data.ccap} />
-              </Block>
-            ),
-          },
-        ]}
-      />
-    </>
+    <SubSteps
+      label="Parties de l'analyse RC / CCAP"
+      steps={[
+        {
+          id: "rc",
+          label: "Règlement de consultation (RC)",
+          tone: "accent",
+          content: (
+            <Block icon="clipboard" tone="accent" title="Règlement de consultation (RC)">
+              <Parts parts={data.rc} />
+            </Block>
+          ),
+        },
+        {
+          id: "ccap",
+          label: "Clauses administratives (CCAP)",
+          tone: "warning",
+          content: (
+            <Block icon="file" tone="warning" title="Clauses administratives (CCAP)">
+              <Parts parts={data.ccap} />
+            </Block>
+          ),
+        },
+      ]}
+    />
   );
 }
 
@@ -165,138 +165,145 @@ export function CctpSection({ tenderId, choices }: { tenderId: number; choices?:
   if (running || finishing) {
     return <DceProgress data={data.analysis} finished={finishing} />;
   }
+  const ownChoices = choices && (
+    <Block icon="star" tone="success" title="Nos choix techniques (décision GPE)">
+      {choices}
+    </Block>
+  );
+  if (!data.done) {
+    return (
+      <>
+        <NotAnalysed />
+        {ownChoices}
+      </>
+    );
+  }
   return (
-    <>
-      {!data.done && <NotAnalysed />}
-
-      <SubSteps
-        label="Parties de l'analyse du CCTP"
-        steps={[
-          {
-            id: "materiel",
-            label: "Liste du matériel",
-            tone: "accent",
-            content: (
-              <Block icon="tag" tone="accent" title="Liste du matériel">
-                {data.equipment.length === 0 ? (
-                  <Empty />
-                ) : (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Désignation</th>
-                        <th>Exigence du CCTP</th>
-                        <th>Quantité</th>
-                        <th>Source</th>
+    <SubSteps
+      label="Parties de l'analyse du CCTP"
+      steps={[
+        {
+          id: "materiel",
+          label: "Liste du matériel",
+          tone: "accent",
+          content: (
+            <Block icon="tag" tone="accent" title="Liste du matériel">
+              {data.equipment.length === 0 ? (
+                <Empty />
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Désignation</th>
+                      <th>Exigence du CCTP</th>
+                      <th>Quantité</th>
+                      <th>Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.equipment.map((line, index) => (
+                      <tr key={index}>
+                        <td>
+                          <strong>{line.designation}</strong>
+                        </td>
+                        <td>{line.requirement ?? <span className="muted">Libre</span>}</td>
+                        <td className="nowrap">
+                          {line.quantity ?? "—"} <Source source={line.quantitySource ?? null} />
+                        </td>
+                        <td>
+                          <Source source={line.source} />
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {data.equipment.map((line, index) => (
-                        <tr key={index}>
-                          <td>
-                            <strong>{line.designation}</strong>
-                          </td>
-                          <td>{line.requirement ?? <span className="muted">Libre</span>}</td>
-                          <td className="nowrap">{line.quantity ?? "—"}</td>
-                          <td>
-                            <Source source={line.source} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </Block>
-            ),
-          },
-          {
-            id: "imposes",
-            label: "Choix imposés",
-            tone: "accent",
-            content: (
-              <Block icon="settings" tone="accent" title="Choix techniques imposés">
-                <Points points={data.choices} />
-              </Block>
-            ),
-          },
-          {
-            id: "puissance",
-            label: "Analyse de puissance",
-            tone: "success",
-            content: (
-              <Block icon="calculator" tone="success" title="Analyse de puissance">
-                {data.power.length === 0 ? (
-                  <Empty />
-                ) : (
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Poste</th>
-                        <th>Puissance</th>
-                        <th>Remarque</th>
-                        <th>Source</th>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Block>
+          ),
+        },
+        {
+          id: "imposes",
+          label: "Choix imposés",
+          tone: "accent",
+          content: (
+            <Block icon="settings" tone="accent" title="Choix techniques imposés">
+              <Points points={data.choices} />
+            </Block>
+          ),
+        },
+        {
+          id: "puissance",
+          label: "Analyse de puissance",
+          tone: "success",
+          content: (
+            <Block icon="calculator" tone="success" title="Analyse de puissance">
+              {data.power.length === 0 ? (
+                <Empty />
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Poste</th>
+                      <th>Puissance</th>
+                      <th>Document</th>
+                      <th>Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.power.map((line, index) => (
+                      <tr key={index}>
+                        <td>{line.item}</td>
+                        <td className="nowrap">
+                          <strong>{line.power}</strong>
+                        </td>
+                        <td>{line.document ?? "—"}</td>
+                        <td>
+                          <Source source={line.source} />
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {data.power.map((line, index) => (
-                        <tr key={index}>
-                          <td>{line.item}</td>
-                          <td className="nowrap">
-                            <strong>{line.power}</strong>
-                          </td>
-                          <td>{line.note ?? ""}</td>
-                          <td>
-                            <Source source={line.source} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-                {data.totalPower && (
-                  <p className="read-total">
-                    Total : <KeyValues text={data.totalPower} />
-                  </p>
-                )}
-              </Block>
-            ),
-          },
-          {
-            id: "chantier",
-            label: "Analyse du chantier",
-            tone: "muted",
-            content: (
-              <Block icon="building" tone="muted" title="Analyse du chantier">
-                <Points points={data.site} />
-              </Block>
-            ),
-          },
-          {
-            id: "vigilance",
-            label: "Points de vigilance",
-            tone: "danger",
-            content: (
-              <Block icon="warning" tone="danger" title="Points de vigilance">
-                <Points points={data.vigilance} />
-              </Block>
-            ),
-          },
-          ...(choices
-            ? [
-                {
-                  id: "choix",
-                  label: "Nos choix techniques",
-                  tone: "success" as const,
-                  content: (
-                    <Block icon="star" tone="success" title="Nos choix techniques (décision GPE)">
-                      {choices}
-                    </Block>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
-    </>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {data.totalPower && (
+                <p className="read-total">
+                  Total : <KeyValues text={data.totalPower} />
+                </p>
+              )}
+            </Block>
+          ),
+        },
+        {
+          id: "chantier",
+          label: "Analyse du chantier",
+          tone: "muted",
+          content: (
+            <Block icon="building" tone="muted" title="Analyse du chantier">
+              <Points points={data.site} />
+            </Block>
+          ),
+        },
+        {
+          id: "vigilance",
+          label: "Points de vigilance",
+          tone: "danger",
+          content: (
+            <Block icon="warning" tone="danger" title="Points de vigilance">
+              <Points points={data.vigilance} />
+            </Block>
+          ),
+        },
+        ...(choices
+          ? [
+              {
+                id: "choix",
+                label: "Nos choix techniques",
+                tone: "success" as const,
+                content: ownChoices,
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }

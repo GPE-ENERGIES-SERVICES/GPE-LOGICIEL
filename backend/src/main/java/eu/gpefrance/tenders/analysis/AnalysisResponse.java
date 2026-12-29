@@ -10,7 +10,7 @@ import eu.gpefrance.tenders.document.PieceType;
 /**
  * An analysis with its answers and the documents of the dossier, read or
  * not. In the history of a tender, answers and documents are left empty.
- * @param cost cost of the call to the model in euros, when prices are set
+ * @param cost cost of the call to the model in US dollars, when prices are set
  * @param noticeDeadline deadline published in the notice, shown next to the
  * one read in the documents
  * @param validatedBy who validated the whole sheet, or null

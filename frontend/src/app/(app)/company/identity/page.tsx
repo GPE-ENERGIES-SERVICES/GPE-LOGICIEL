@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 
-import { useAuth } from "@/components/AuthProvider";
 import { RecordTable } from "@/components/company/RecordTable";
 import { formatDateTime } from "@/lib/format";
 import { refreshData, useLoader } from "@/lib/useLoader";
@@ -66,8 +65,6 @@ function shown(value: unknown): string {
 
 /** The identity of GPE, its logo and its contacts. */
 export default function CompanyIdentityPage() {
-  const { user } = useAuth();
-  const admin = user.role === "ADMIN";
   const profile = useLoader(() => getProfile(), "company-profile");
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -121,35 +118,33 @@ export default function CompanyIdentityPage() {
                 Modifié par {data.updatedBy} le {formatDateTime(data.updatedAt)}
               </p>
             )}
-            {admin && (
-              <div className="form-actions">
-                {!editing && (
-                  <button type="button" onClick={() => setEditing(true)}>
-                    Modifier
-                  </button>
-                )}
-                <label className="button secondary">
-                  Changer le logo
-                  <input
-                    type="file"
-                    accept=".png,.jpg,.jpeg"
-                    hidden
-                    onChange={async (event) => {
-                      const file = event.target.files?.[0];
-                      if (!file) {
-                        return;
-                      }
-                      try {
-                        await uploadLogo(file);
-                        refreshData("company-profile");
-                      } catch (err) {
-                        setError(err instanceof Error ? err.message : "Logo refusé.");
-                      }
-                    }}
-                  />
-                </label>
-              </div>
-            )}
+            <div className="form-actions">
+              {!editing && (
+                <button type="button" onClick={() => setEditing(true)}>
+                  Modifier
+                </button>
+              )}
+              <label className="button secondary">
+                Changer le logo
+                <input
+                  type="file"
+                  accept=".png,.jpg,.jpeg"
+                  hidden
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) {
+                      return;
+                    }
+                    try {
+                      await uploadLogo(file);
+                      refreshData("company-profile");
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Logo refusé.");
+                    }
+                  }}
+                />
+              </label>
+            </div>
           </div>
         </div>
         {error && <p className="banner error">{error}</p>}

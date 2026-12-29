@@ -1,6 +1,7 @@
 package eu.gpefrance.tenders.collect;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -74,6 +75,22 @@ class CollectServiceTests {
 		assertThat(run.getNoticesReceived()).isEqualTo(3);
 		assertThat(run.getNoticesNew()).isEqualTo(3);
 		assertThat(rawNotices.count()).isEqualTo(3);
+	}
+
+	@Test
+	void aSourceSwitchedOffIsNoLongerCollectedUntilItIsOnAgain() {
+		service.switchSource("BOAMP", false, "Admin GPE");
+		try {
+			assertThat(service.activeSources()).doesNotContain("BOAMP");
+			assertThatThrownBy(() -> service.collect("BOAMP", CollectTrigger.MANUAL, null))
+				.isInstanceOf(CollectSourceException.class);
+		}
+		finally {
+			service.switchSource("BOAMP", true, "Admin GPE");
+		}
+		assertThat(service.activeSources()).contains("BOAMP");
+		assertThatThrownBy(() -> service.switchSource("INCONNUE", false, "Admin GPE"))
+			.isInstanceOf(CollectSourceException.class);
 	}
 
 	@Test

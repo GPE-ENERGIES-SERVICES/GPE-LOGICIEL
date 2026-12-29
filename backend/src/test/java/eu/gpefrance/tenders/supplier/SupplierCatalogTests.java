@@ -66,15 +66,12 @@ class SupplierCatalogTests {
 
 	@Test
 	void importsAPriceFileAndCopiesAPriceInAnEstimate() {
-		assertThat(post("/api/suppliers", "{\"code\": \"REXEL\", \"name\": \"Rexel\"}", TestUsers.user()))
-			.hasStatus(HttpStatus.FORBIDDEN);
-		assertThat(post("/api/suppliers", "{\"code\": \"rexel\", \"name\": \"Rexel\"}", TestUsers.admin()))
+		assertThat(post("/api/suppliers", "{\"code\": \"rexel\", \"name\": \"Rexel\"}", TestUsers.user()))
 			.hasStatus(HttpStatus.CREATED)
 			.bodyJson()
 			.isLenientlyEqualTo("{\"id\": 1, \"code\": \"REXEL\"}");
 
-		assertThat(upload(PRICES, TestUsers.user())).hasStatus(HttpStatus.FORBIDDEN);
-		assertThat(upload(PRICES, TestUsers.admin())).hasStatusOk()
+		assertThat(upload(PRICES, TestUsers.user())).hasStatusOk()
 			.bodyJson()
 			.isLenientlyEqualTo("""
 					{"imported": 2, "rejected": 2, "columns": {"SUPPLIER_REF": "Référence",
@@ -124,8 +121,6 @@ class SupplierCatalogTests {
 		long offer = jdbc.queryForObject("SELECT min(id) FROM supplier_offer", Long.class);
 
 		assertThat(mvc.delete().uri("/api/suppliers/offers/" + offer).with(csrf()).with(TestUsers.user()))
-			.hasStatus(HttpStatus.FORBIDDEN);
-		assertThat(mvc.delete().uri("/api/suppliers/offers/" + offer).with(csrf()).with(TestUsers.admin()))
 			.hasStatus(HttpStatus.NO_CONTENT);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM supplier_offer", Long.class)).isEqualTo(1);
 
@@ -152,7 +147,6 @@ class SupplierCatalogTests {
 		post("/api/suppliers", "{\"code\": \"SONEPAR\", \"name\": \"Sonepar\"}", TestUsers.admin()).exchange();
 		upload(PRICES, TestUsers.admin());
 
-		assertThat(mvc.get().uri("/api/suppliers/offers?size=1").with(TestUsers.user())).hasStatus(HttpStatus.FORBIDDEN);
 		assertThat(mvc.get().uri("/api/suppliers/offers?size=1&page=1").with(TestUsers.admin())).hasStatusOk()
 			.bodyJson()
 			.isLenientlyEqualTo("{\"total\": 2, \"page\": 1, \"size\": 1, \"content\": [{\"supplierRef\": \"LEG077121\"}]}");
@@ -170,7 +164,6 @@ class SupplierCatalogTests {
 				{"supplierRef": "NEX123", "designation": "Câble R2V 3G2,5 couronne 100 m", "unit": "M",
 				 "packQuantity": 100, "netPrice": 80, "validFrom": "2026-11-01"}""";
 
-		assertThat(post("/api/suppliers/1/offers/manual", price, TestUsers.user())).hasStatus(HttpStatus.FORBIDDEN);
 		assertThat(post("/api/suppliers/1/offers/manual", "{\"supplierRef\": \"X\", \"designation\": \"Y\"}",
 				TestUsers.admin()))
 			.hasStatus(HttpStatus.BAD_REQUEST);

@@ -31,7 +31,7 @@ export function GuideNote({ code, label, rows, readOnly }: { code: string; label
     <div>
       {(error || note.error) && <p className="banner error">{error ?? note.error}</p>}
       <div className="form-grid">
-        <label className="wide">
+        <label className="span-all">
           {label}
           <textarea
             rows={rows}

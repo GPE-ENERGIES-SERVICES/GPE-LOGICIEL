@@ -32,8 +32,8 @@ import { api, upload } from "./http";
 // Estimates: every change answers the whole estimate, computed again by the backend.
 
 /** The estimates of every tender, the last changed first. */
-export function getRecentEstimates(): Promise<ListedEstimate[]> {
-  return api("/api/estimates");
+export function getRecentEstimates(limit = 100): Promise<ListedEstimate[]> {
+  return api(`/api/estimates?limit=${limit}`);
 }
 
 export function getEstimates(tenderId: number): Promise<EstimateSummary[]> {

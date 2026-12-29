@@ -3,7 +3,6 @@
 import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import { usePaged } from "@/components/Pager";
 
-import { useAuth } from "@/components/AuthProvider";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import {
@@ -102,13 +101,11 @@ function read(form: FormData, field: Field): unknown {
 }
 
 /**
- * A list of the company as a table: read by everyone, changed by an
- * administrator in a short form above the table. Lines with an end show
+ * A list of the company as a table: read and changed by
+ * everyone, in a short form above the table. Lines with an end show
  * their validity; lines with files list them, the last first, once opened.
  */
 export function RecordTable({ list, columns, fields, noun, empty, filter, fixed, detail, detailLabel }: Props) {
-  const { user } = useAuth();
-  const admin = user.role === "ADMIN";
   const rows = useLoader(() => getRows(list), list);
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [open, setOpen] = useState<number | null>(null);
@@ -169,8 +166,8 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
   return (
     <div className="record-table">
       {rows.error && <p className="banner error">{rows.error}</p>}
-      {admin && editing === "new" && form()}
-      {admin && editing !== "new" && (
+      {editing === "new" && form()}
+      {editing !== "new" && (
         <div className="form-actions record-add">
           <button type="button" onClick={() => setEditing("new")}>
             Ajouter {noun}
@@ -225,25 +222,23 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
                           {withFiles && !detail && ` (${row.files?.length ?? 0})`}
                         </button>
                       )}
-                      {admin && (
-                        <>
-                          <button type="button" className="secondary" onClick={() => setEditing(row.id)} disabled={busy}>
-                            Modifier
-                          </button>
-                          <button
-                            type="button"
-                            className="secondary danger"
-                            disabled={busy}
-                            onClick={() => {
-                              if (window.confirm(`Supprimer ${noun} et ses fichiers ?`)) {
-                                run(() => deleteRow(list, row.id));
-                              }
-                            }}
-                          >
-                            Supprimer
-                          </button>
-                        </>
-                      )}
+                      <>
+                        <button type="button" className="secondary" onClick={() => setEditing(row.id)} disabled={busy}>
+                          Modifier
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary danger"
+                          disabled={busy}
+                          onClick={() => {
+                            if (window.confirm(`Supprimer ${noun} et ses fichiers ?`)) {
+                              run(() => deleteRow(list, row.id));
+                            }
+                          }}
+                        >
+                          Supprimer
+                        </button>
+                      </>
                     </td>
                   </tr>
                 )}
@@ -251,7 +246,7 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
                   <tr className="record-detail">
                     <td colSpan={columnCount}>
                       {row.files !== null && (
-                        <Files row={row} admin={admin} busy={busy} run={run} list={list} />
+                        <Files row={row} busy={busy} run={run} list={list} />
                       )}
                       {detail?.(row)}
                     </td>
@@ -308,13 +303,11 @@ function FieldInput({ field, value }: { field: Field; value: unknown }) {
 /** The files of a line, the last first (for a document, the current one), and adding one. */
 function Files({
   row,
-  admin,
   busy,
   run,
   list,
 }: {
   row: CompanyRow;
-  admin: boolean;
   busy: boolean;
   run: (action: () => Promise<unknown>) => Promise<boolean>;
   list: CompanyList;
@@ -336,42 +329,38 @@ function Files({
                 {file.uploadedBy && ` par ${file.uploadedBy}`}
                 {list === "documents" && (index === 0 ? " · version en vigueur" : " · ancienne version")}
               </span>
-              {admin && (
-                <button
-                  type="button"
-                  className="secondary danger"
-                  disabled={busy}
-                  onClick={() => {
-                    if (window.confirm(`Supprimer le fichier « ${file.fileName} » ?`)) {
-                      run(() => deleteCompanyFile(file.id));
-                    }
-                  }}
-                >
-                  Supprimer
-                </button>
-              )}
+              <button
+                type="button"
+                className="secondary danger"
+                disabled={busy}
+                onClick={() => {
+                  if (window.confirm(`Supprimer le fichier « ${file.fileName} » ?`)) {
+                    run(() => deleteCompanyFile(file.id));
+                  }
+                }}
+              >
+                Supprimer
+              </button>
             </li>
           ))}
         </ul>
       )}
-      {admin && (
-        <label className="record-upload">
-          {list === "documents" && files.length > 0 ? "Remplacer par un nouveau fichier : " : "Ajouter un fichier : "}
-          <input
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.doc,.docx,.xls,.xlsx,.odt,.ods"
-            disabled={busy}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) {
-                run(() => uploadRowFile(list, row.id, file));
-                event.target.value = "";
-              }
-            }}
-          />
-        </label>
-      )}
-      {list === "documents" && admin && (
+      <label className="record-upload">
+        {list === "documents" && files.length > 0 ? "Remplacer par un nouveau fichier : " : "Ajouter un fichier : "}
+        <input
+          type="file"
+          accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.doc,.docx,.xls,.xlsx,.odt,.ods"
+          disabled={busy}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) {
+              run(() => uploadRowFile(list, row.id, file));
+              event.target.value = "";
+            }
+          }}
+        />
+      </label>
+      {list === "documents" && (
         <p className="hint">Pensez à mettre à jour les dates du document (bouton Modifier) après l&apos;avoir remplacé.</p>
       )}
     </div>

@@ -14,23 +14,23 @@ import jakarta.validation.constraints.Size;
 
 public record FilterCriteriaRequest(
 		@NotNull List<@NotNull @Pattern(regexp = "\\s*(\\d{2}|2[ABab]|97\\d)\\s*",
-				message = "département invalide (ex. 69, 2A, 974)") String> departments,
+				message = "Département invalide (ex. 69, 2A, 974)") String> departments,
 		@NotNull List<@NotNull MarketType> marketTypes,
 		@PositiveOrZero @Max(365) Integer minDaysBeforeDeadline,
 		@NotNull List<@NotNull @Pattern(regexp = "\\s*\\d{2,8}\\s*",
-				message = "début de code CPV invalide (2 à 8 chiffres)") String> cpvPrefixes,
+				message = "Début de code CPV invalide (2 à 8 chiffres)") String> cpvPrefixes,
 		@NotNull List<@NotNull @Size(max = 100) String> keywords,
 		@NotNull List<@NotNull @Size(max = 100) String> excludedKeywords,
 		@PositiveOrZero BigDecimal minAmount,
 		@PositiveOrZero BigDecimal maxAmount,
-		List<@NotNull @Pattern(regexp = "ELECTRICITY|PHOTOVOLTAIC|IRVE", message = "domaine inconnu") String> activities) {
+		List<@NotNull @Pattern(regexp = "ELECTRICITY|PHOTOVOLTAIC|IRVE", message = "Domaine inconnu") String> activities) {
 
 	/** The domains required, none when not given. */
 	List<String> cleanActivities() {
 		return activities == null ? List.of() : activities.stream().distinct().toList();
 	}
 
-	@AssertTrue(message = "le montant minimum dépasse le maximum")
+	@AssertTrue(message = "Le montant minimum dépasse le maximum")
 	boolean isAmountRangeValid() {
 		return minAmount == null || maxAmount == null || minAmount.compareTo(maxAmount) <= 0;
 	}

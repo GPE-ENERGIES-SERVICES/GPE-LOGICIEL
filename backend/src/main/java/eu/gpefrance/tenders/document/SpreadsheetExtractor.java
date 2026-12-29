@@ -657,6 +657,15 @@ public class SpreadsheetExtractor {
 
 	}
 
+	/** Why a spreadsheet was not read, in words the user understands. */
+	public static String reason(IOException ex) {
+		return switch (ex) {
+			case UnreadableSpreadsheetException unreadable -> unreadable.getMessage();
+			case TooLargeException tooLarge -> "le fichier est trop volumineux";
+			default -> "le fichier est peut-être abîmé";
+		};
+	}
+
 	public static class TooLargeException extends IOException {
 
 		TooLargeException() {

@@ -9,10 +9,10 @@ import { useLoader } from "@/lib/useLoader";
 import { useUrlParams } from "@/lib/useUrlParams";
 import { getAiUsage } from "@/services/aiUsageApi";
 
-const VIEWS = ["services", "tenders", "history"] as const;
+const VIEWS = ["services", "people", "tenders", "history"] as const;
 type View = (typeof VIEWS)[number];
 
-/** What the AI spends, by service, by tender and call by call; the view stays in the URL. */
+/** What the AI spends, by service, by person, by tender and call by call; the view stays in the URL. */
 function AiConsumption() {
   const [params, navigate] = useUrlParams();
   const usage = useLoader(() => getAiUsage(), "supervision-ai-usage");

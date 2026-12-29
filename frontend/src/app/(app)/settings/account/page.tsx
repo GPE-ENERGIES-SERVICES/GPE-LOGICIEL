@@ -1,57 +1,45 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { PageHead, SettingsCard } from "@/components/PageNav";
+import { ConfirmDialog } from "@/components/settings/ConfirmDialog";
+import { PasswordDialog } from "@/components/settings/PasswordDialog";
 import { ROLE_LABELS } from "@/components/settings/UsersPanel";
-import { changePassword } from "@/services/authApi";
+import { formatDateTime } from "@/lib/format";
+import { useLoader } from "@/lib/useLoader";
+import { endOtherSessions, getAccount } from "@/services/authApi";
 
-const MIN_LENGTH = 12;
-
-/** The account of the signed-in user: who he is, and his password. */
+/** The account of the signed-in user: who he is, and what protects it; nothing opens before it is asked. */
 export default function AccountPage() {
-  const { user } = useAuth();
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [saving, setSaving] = useState(false);
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    const current = String(data.get("current") ?? "");
-    const next = String(data.get("next") ?? "");
-    setSaved(false);
-    if (next.length < MIN_LENGTH) {
-      setError(`Le nouveau mot de passe doit contenir au moins ${MIN_LENGTH} caractères.`);
-      return;
-    }
-    if (next !== data.get("confirmation")) {
-      setError("La confirmation ne correspond pas au nouveau mot de passe.");
-      return;
-    }
-    setError(null);
-    setSaving(true);
-    try {
-      await changePassword(current, next);
-      form.reset();
-      setSaved(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Changement impossible.");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const { user, logout } = useAuth();
+  const account = useLoader(() => getAccount(), "account");
+  const [open, setOpen] = useState<"password" | "sessions" | null>(null);
+  const [ended, setEnded] = useState(false);
+  const data = account.data;
 
   return (
     <>
-      <PageHead title="Mon compte" lead="Vos informations de connexion et votre mot de passe." />
+      <PageHead title="Mon compte" lead="Qui vous êtes dans le logiciel, et ce qui protège votre accès." />
+      {account.error && <p className="banner error">{account.error}</p>}
 
-      <SettingsCard title="Profil" lead="Le nom et le rôle sont modifiés par un administrateur, dans Utilisateurs et droits.">
+      <SettingsCard
+        title="Profil"
+        lead={
+          user.role === "ADMIN" ? (
+            <>
+              Votre nom se change dans <Link href="/settings/users">Utilisateurs et droits</Link>.
+            </>
+          ) : (
+            "Votre nom et votre rôle sont tenus par un administrateur."
+          )
+        }
+      >
         <dl className="settings-rows">
           <dt>Nom</dt>
-          <dd>{user.displayName}</dd>
+          <dd>{data?.displayName ?? user.displayName}</dd>
           <dt>E-mail</dt>
           <dd>
             {user.email}
@@ -59,39 +47,72 @@ export default function AccountPage() {
           </dd>
           <dt>Rôle</dt>
           <dd>{ROLE_LABELS[user.role]}</dd>
+          <dt>Compte créé</dt>
+          <dd>{data ? formatDateTime(data.createdAt) : "–"}</dd>
         </dl>
       </SettingsCard>
 
-      <form onSubmit={submit}>
-        <SettingsCard
-          title="Mot de passe"
-          lead={`Au moins ${MIN_LENGTH} caractères. Le mot de passe actuel est demandé pour confirmer que c'est bien vous.`}
-          footer={
-            <>
-              {saved && <span className="settings-saved">Mot de passe changé</span>}
-              {error && <span className="error">{error}</span>}
-              <button type="submit" className="primary" disabled={saving}>
-                {saving ? "Changement…" : "Changer le mot de passe"}
-              </button>
-            </>
-          }
+      <SettingsCard title="Sécurité">
+        <ul className="setting-lines">
+          <li>
+            <div>
+              <strong>Mot de passe</strong>
+              <span className="muted">
+                {!data
+                  ? "–"
+                  : data.passwordChangedAt
+                    ? `Changé par vous le ${formatDateTime(data.passwordChangedAt)}`
+                    : "Aucun changement de votre part enregistré"}
+              </span>
+            </div>
+            <button type="button" onClick={() => setOpen("password")}>
+              Changer
+            </button>
+          </li>
+          <li>
+            <div>
+              <strong>Autres ordinateurs</strong>
+              <span className="muted">
+                {ended
+                  ? "Déconnectés : seul cet ordinateur reste ouvert sur votre compte"
+                  : "Si vous avez laissé votre compte ouvert ailleurs"}
+              </span>
+            </div>
+            <button type="button" onClick={() => setOpen("sessions")}>
+              Déconnecter
+            </button>
+          </li>
+          <li>
+            <div>
+              <strong>Cet ordinateur</strong>
+              <span className="muted">
+                {data?.lastLoginAt ? `Dernière connexion le ${formatDateTime(data.lastLoginAt)}` : "Connecté"}
+              </span>
+            </div>
+            <button type="button" onClick={logout}>
+              Se déconnecter
+            </button>
+          </li>
+        </ul>
+      </SettingsCard>
+
+      {open === "password" && <PasswordDialog onClose={() => setOpen(null)} onChanged={account.reload} />}
+      {open === "sessions" && (
+        <ConfirmDialog
+          title="Déconnecter les autres ordinateurs"
+          action="Déconnecter les autres"
+          onConfirm={async () => {
+            await endOtherSessions();
+            setEnded(true);
+          }}
+          onClose={() => setOpen(null)}
         >
-          <div className="settings-fields">
-            <label>
-              Mot de passe actuel
-              <input type="password" name="current" autoComplete="current-password" required />
-            </label>
-            <label>
-              Nouveau mot de passe
-              <input type="password" name="next" autoComplete="new-password" minLength={MIN_LENGTH} required />
-            </label>
-            <label>
-              Confirmation
-              <input type="password" name="confirmation" autoComplete="new-password" required />
-            </label>
-          </div>
-        </SettingsCard>
-      </form>
+          <p>
+            Votre compte sera fermé partout sauf ici. Ce qui n&apos;est pas enregistré sur les autres ordinateurs sera
+            perdu.
+          </p>
+        </ConfirmDialog>
+      )}
     </>
   );
 }

@@ -200,6 +200,11 @@ class TenderApiTests {
 			.containsExactly("Rénovation de l'école");
 		titles("/api/tenders?tab=ALL&city=aubagne&procedure=OPEN&maxDaysLeft=7&minAmount=100000")
 			.containsExactly("Rénovation de l'école");
+		LocalDate day = LocalDate.ofInstant(NOW.plus(Duration.ofDays(5)), ClockConfiguration.ZONE);
+		titles("/api/tenders?tab=ALL&deadlineFrom=" + day + "&deadlineTo=" + day)
+			.containsExactlyInAnyOrder("Rénovation de l'école", "Travaux à Lyon");
+		titles("/api/tenders?tab=ALL&deadlineTo=" + day.minusDays(1)).isEmpty();
+		titles("/api/tenders?tab=ALL&deadlineFrom=" + day.plusDays(1)).containsExactly("Maintenance des bâtiments");
 		titles("/api/tenders?tab=ALL&q=45453&status=NEW").containsExactly("Rénovation de l'école");
 		titles("/api/tenders?tab=ALL&q=toulon").containsExactly("Maintenance des bâtiments");
 		assertThat(mvc.get().uri("/api/tenders?tab=ALL&hasLots=true").with(TestUsers.user())).bodyJson()

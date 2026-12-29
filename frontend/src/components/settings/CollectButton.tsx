@@ -40,7 +40,7 @@ export function CollectButton() {
 
   return (
     <div className="collect-button">
-      <button type="button" className="primary" onClick={start} disabled={running}>
+      <button type="button" className="primary" onClick={start} disabled={running} aria-busy={running}>
         {running ? "Collecte en cours…" : "Lancer une collecte"}
       </button>
       {error && <span className="error">{error}</span>}

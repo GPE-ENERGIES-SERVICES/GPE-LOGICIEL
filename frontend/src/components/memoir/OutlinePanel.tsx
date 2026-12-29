@@ -158,6 +158,7 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
             disabled={
               busy || running || !ai.available || documents.length === 0
             }
+            aria-busy={running && job?.kind === "ANALYSIS"}
             title={
               !ai.available
                 ? ai.message

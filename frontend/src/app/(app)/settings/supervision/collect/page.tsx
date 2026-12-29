@@ -29,7 +29,7 @@ export default function CollectHistoryPage() {
   return (
     <>
       <PageHead
-        title="Collecte"
+        title="Suivi de la collecte"
         lead={
           <>
             Les {HISTORY} dernières collectes. Les sources et les critères se règlent dans{" "}

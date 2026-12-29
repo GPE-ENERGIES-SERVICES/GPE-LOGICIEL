@@ -18,23 +18,19 @@ import { companyFileUrl, getProfile } from "@/services/companyApi";
 import { getAdministrativeForms } from "@/services/responseApi";
 import { available } from "@/services/http";
 
+import { AskBox } from "./AskBox";
 import { useAuth } from "./AuthProvider";
 import { Icon, type IconName } from "./Icon";
-import { ThemeToggle } from "./ThemeToggle";
 
 /**
- * @param title the name above the page when the label of the menu is shortened
  * @param group the title shown above the first entry of a group, or none
- * @param admin shown to administrators only
  * @param separator a line above it, apart from what precedes
  */
 type Section = {
   href: string;
   label: string;
-  title?: string;
   icon: IconName;
   group?: string;
-  admin?: boolean;
   separator?: boolean;
 };
 
@@ -44,14 +40,12 @@ const SECTIONS: Section[] = [
   {
     href: "/tenders",
     label: "Tous les AO",
-    title: "Tous les appels d'offres",
     icon: "tenders",
     group: "Appels d'offres",
   },
   {
     href: "/upcoming",
     label: "AO à venir",
-    title: "Appels d'offres à venir",
     icon: "clock",
     group: "Appels d'offres",
   },
@@ -102,14 +96,12 @@ const SECTIONS: Section[] = [
     label: "Tarifs fournisseurs",
     icon: "tag",
     group: "Chiffrage",
-    admin: true,
   },
   {
     href: "/estimate-settings",
     label: "Paramètres du chiffrage",
     icon: "calculator",
     group: "Chiffrage",
-    admin: true,
   },
   {
     href: "/memoirs",
@@ -261,18 +253,6 @@ function SectionNav({
   );
 }
 
-function SectionTitle({
-  sections,
-  origin,
-}: {
-  sections: Section[];
-  origin: string | null;
-}) {
-  const pathname = usePathname();
-  const section = activeSection(sections, origin ?? pathname);
-  return <p className="app-context">{section?.title ?? section?.label}</p>;
-}
-
 /** The details of a tender belong to the section they were opened from (?from=…). */
 function useOrigin(sections: Section[]) {
   const pathname = usePathname();
@@ -305,10 +285,6 @@ function SectionNavWithOrigin({
   );
 }
 
-function SectionTitleWithOrigin({ sections }: { sections: Section[] }) {
-  return <SectionTitle sections={sections} origin={useOrigin(sections)} />;
-}
-
 function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   return (
@@ -323,8 +299,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   // The logo entered in Entreprise; the one built with the application until there is one.
   const profile = useLoader(() => getProfile(), "company-profile");
   const logo = profile.data?.logo ? companyFileUrl(profile.data.logo.id) : BRAND.logo.src;
-  const admin = user.role === "ADMIN";
-  const sections = SECTIONS.filter((section) => !section.admin || admin);
   // shortcut: read when the application opens, not again after each change; a reload updates it.
   const alerts = useLoader(
     () => (available("alerts") ? getAlerts() : Promise.resolve([])),
@@ -395,7 +369,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Suspense
           fallback={
             <SectionNav
-              sections={sections}
+              sections={SECTIONS}
               origin={null}
               onNavigate={closeMenu}
               badges={badges}
@@ -404,7 +378,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           }
         >
           <SectionNavWithOrigin
-            sections={sections}
+            sections={SECTIONS}
             onNavigate={closeMenu}
             badges={badges}
             collapsed={collapsed}
@@ -416,7 +390,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </span>
           <span className="app-user-name">
             <strong>{user.displayName}</strong>
-            <span className="small muted">{user.email}</span>
           </span>
           <button
             type="button"
@@ -434,6 +407,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <div className="app-body">
+        {/* Small screens only: it holds the button of the menu. */}
         <header className="app-topbar">
           <button
             type="button"
@@ -445,17 +419,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             <Icon name="menu" />
           </button>
-          <Suspense
-            fallback={<SectionTitle sections={sections} origin={null} />}
-          >
-            <SectionTitleWithOrigin sections={sections} />
-          </Suspense>
-          <ThemeToggle />
         </header>
         <main className="app-main">
           {children}
         </main>
       </div>
+      <AskBox />
     </div>
   );
 }

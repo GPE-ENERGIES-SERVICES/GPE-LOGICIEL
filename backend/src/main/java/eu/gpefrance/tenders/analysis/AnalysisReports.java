@@ -46,8 +46,11 @@ public class AnalysisReports {
 
 	private final AnalysisGate gate;
 
+	private final AiSettings settings;
+
 	public AnalysisReports(AnalysisRepository analyses, ExtractedFieldRepository fields, DossierRepository dossiers,
-			TenderRepository tenders, AnalysisProperties properties, AnalysisGate gate) {
+			TenderRepository tenders, AnalysisProperties properties, AnalysisGate gate, AiSettings settings) {
+		this.settings = settings;
 		this.analyses = analyses;
 		this.fields = fields;
 		this.dossiers = dossiers;
@@ -83,6 +86,7 @@ public class AnalysisReports {
 	@Transactional(readOnly = true)
 	public Configuration configuration() {
 		AnalysisGate.Status status = gate.status();
+		AiSettings.Current settings = this.settings.current();
 		TokenTotals month = gate.monthToDate();
 		Map<AnalysisStatus, Long> queue = new EnumMap<>(AnalysisStatus.class);
 		for (AnalysisStatus analysisStatus : AnalysisStatus.values()) {
@@ -90,10 +94,11 @@ public class AnalysisReports {
 		}
 		return new Configuration(status.state(), status.message(), properties.enabled(), properties.provider(),
 				status.client() == null ? null : status.client().model(), properties.externalTransmissionAllowed(),
-				gate.availableProviders(), status.problems(),
+				gate.availableProviders(), status.problems(), settings.paused(), settings.updatedAt(),
+				settings.updatedBy(),
 				new Limits(properties.maxCharacters(), properties.maxDocumentsPerTender(), properties.maxOutputTokens(),
 						properties.maxConcurrentRequests(), properties.maxAttempts(),
-						properties.requestTimeout().toSeconds(), properties.monthlyBudget(), properties.pricesSet()),
+						properties.requestTimeout().toSeconds(), settings.monthlyBudget(), properties.pricesSet()),
 				queue, new Consumption(month.getInput(), month.getOutput(),
 						properties.pricesSet() ? gate.monthCost() : null,
 						gate.monthToDateByKind()

@@ -19,6 +19,7 @@ import {
   formatValue,
   NOT_IN_DOCUMENTS,
 } from "@/lib/analysis";
+import { formatCost } from "@/lib/aiServices";
 import { formatDateTime } from "@/lib/format";
 import { readingProgress } from "@/lib/progress";
 import { useFinishing } from "@/lib/useFinishing";
@@ -38,12 +39,6 @@ import type {
   SummarySection,
   TenderAnalysis,
 } from "@/types/analysis";
-
-const costFormat = new Intl.NumberFormat("fr-FR", {
-  style: "currency",
-  currency: "EUR",
-  maximumFractionDigits: 4,
-});
 
 /** A value long enough to need the whole width of the grid. */
 const LONG_VALUE = 60;
@@ -568,7 +563,7 @@ export function AnalysisSection({ tenderId, decision }: { tenderId: number; deci
           Dossier version {analysis.dossierVersion}, analyse du{" "}
           {formatDateTime(analysis.createdAt)}
           {analysis.cost !== null && (
-            <> — coût {costFormat.format(analysis.cost)}</>
+            <> — coût {formatCost(analysis.cost)}</>
           )}
           {data.history.length > 1 && (
             <span className="muted">

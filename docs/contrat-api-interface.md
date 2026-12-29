@@ -150,7 +150,7 @@ il suffit qu'une valeur corresponde.
 | `buyer` | oui | texte contenu dans le nom de l'acheteur, sans tenir compte de la casse ni des accents |
 | `publishedWithinDays` | oui | publié depuis N jours au plus |
 | `publishedFrom`, `publishedTo` | non | dates `yyyy-MM-dd` incluses |
-| `deadlineFrom`, `deadlineTo` | non | dates `yyyy-MM-dd` incluses, en heure de Paris |
+| `deadlineFrom`, `deadlineTo` | oui | dates `yyyy-MM-dd` incluses, en heure de Paris |
 | `minDaysLeft` | oui | date limite au moins N jours après maintenant |
 | `maxDaysLeft` | oui | date limite non dépassée et au plus N jours après maintenant |
 | `minAmount` | oui | un montant inconnu ne masque pas l'appel d'offres |

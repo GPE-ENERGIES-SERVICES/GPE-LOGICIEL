@@ -31,17 +31,19 @@ public final class AnalysisReport {
 	 * @param externalTransmissionAllowed {@code analysis.external-transmission-allowed}
 	 * @param availableProviders the providers present in the application
 	 * @param problems why the configuration is inconsistent
+	 * @param paused stopped by an administrator, whatever else is wrong
 	 * @param limits limits of size, concurrency, attempts and cost
 	 * @param queue analyses by status
 	 * @param monthToDate tokens and estimated cost of the current month
 	 */
 	public record Configuration(AnalysisGate.State state, String message, boolean enabled, String provider,
 			String model, boolean externalTransmissionAllowed, List<String> availableProviders, List<String> problems,
+			boolean paused, Instant settingsUpdatedAt, String settingsUpdatedBy,
 			Limits limits, Map<AnalysisStatus, Long> queue, Consumption monthToDate) {
 	}
 
 	/**
-	 * @param monthlyBudget ceiling of the month in euros, null for none
+	 * @param monthlyBudget ceiling of the month in US dollars, null for none
 	 */
 	public record Limits(int maxCharacters, int maxDocumentsPerTender, int maxOutputTokens, int maxConcurrentRequests,
 			int maxAttempts, long requestTimeoutSeconds, BigDecimal monthlyBudget, boolean pricesSet) {

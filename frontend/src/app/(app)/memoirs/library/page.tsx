@@ -135,6 +135,7 @@ export default function MemoirLibraryPage() {
             type="button"
             className="primary"
             disabled={running || !outdated}
+            aria-busy={running}
             onClick={async () => {
               setError(null);
               try {

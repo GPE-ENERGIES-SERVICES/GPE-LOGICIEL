@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 
-import { useAuth } from "@/components/AuthProvider";
 import { GuideNote } from "@/components/GuideNote";
 import { Pager, pageOf } from "@/components/Pager";
 import { formatDate, normalizeText } from "@/lib/format";
@@ -42,15 +41,13 @@ function CategorySelect({
   );
 }
 
-/** A line of the library; an administrator corrects what was guessed from the file name. */
+/** A line of the library: anyone corrects what was guessed from the file name. */
 function SheetRow({
   sheet,
-  admin,
   onChanged,
   onError,
 }: {
   sheet: EquipmentSheet;
-  admin: boolean;
   onChanged: () => void;
   onError: (message: string) => void;
 }) {
@@ -122,63 +119,61 @@ function SheetRow({
         </div>
       </td>
       <td className="nowrap">{formatDate(sheet.uploadedAt)}</td>
-      {admin && (
-        <td className="row-actions">
-          {editing ? (
-            <>
-              <button
-                type="button"
-                className="primary"
-                disabled={!reference.trim()}
-                onClick={save}
-              >
-                Enregistrer
-              </button>
-              <button
-                type="button"
-                className="link-button"
-                onClick={() => setEditing(false)}
-              >
-                Annuler
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setEditing(true)}
-              >
-                Corriger
-              </button>
-              <button
-                type="button"
-                className="secondary danger"
-                onClick={async () => {
-                  if (
-                    window.confirm(
-                      `Retirer « ${sheet.reference} » ? Elle sera aussi retirée des appels d'offres qui l'utilisent.`,
-                    )
-                  ) {
-                    try {
-                      await deleteEquipmentSheet(sheet.id);
-                      onChanged();
-                    } catch (err) {
-                      onError(
-                        err instanceof Error
-                          ? err.message
-                          : "Suppression impossible.",
-                      );
-                    }
+      <td className="row-actions">
+        {editing ? (
+          <>
+            <button
+              type="button"
+              className="primary"
+              disabled={!reference.trim()}
+              onClick={save}
+            >
+              Enregistrer
+            </button>
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => setEditing(false)}
+            >
+              Annuler
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setEditing(true)}
+            >
+              Corriger
+            </button>
+            <button
+              type="button"
+              className="secondary danger"
+              onClick={async () => {
+                if (
+                  window.confirm(
+                    `Retirer « ${sheet.reference} » ? Elle sera aussi retirée des appels d'offres qui l'utilisent.`,
+                  )
+                ) {
+                  try {
+                    await deleteEquipmentSheet(sheet.id);
+                    onChanged();
+                  } catch (err) {
+                    onError(
+                      err instanceof Error
+                        ? err.message
+                        : "Suppression impossible.",
+                    );
                   }
-                }}
-              >
-                Retirer
-              </button>
-            </>
-          )}
-        </td>
-      )}
+                }
+              }}
+            >
+              Retirer
+            </button>
+          </>
+        )}
+      </td>
     </tr>
   );
 }
@@ -186,11 +181,9 @@ function SheetRow({
 /**
  * The technical sheets of the equipment GPE installs: chosen for a tender,
  * they go with its offer and make its equipment table. Laid out as the other
- * libraries; read by every user, filled by an administrator.
+ * libraries; read and filled by every user.
  */
 export default function EquipmentSheetsPage() {
-  const { user } = useAuth();
-  const admin = user.role === "ADMIN";
   const sheets = useLoader(() => getEquipmentSheets(), "equipment-sheets");
   const [category, setCategory] = useState("");
   const [filter, setFilter] = useState("");
@@ -255,7 +248,6 @@ export default function EquipmentSheetsPage() {
           code="EQUIPMENT"
           label="Habitudes de GPE"
           rows={16}
-          readOnly={!admin}
         />
       </section>
 
@@ -291,19 +283,17 @@ export default function EquipmentSheetsPage() {
             <span className="muted">
               {listed.length} fiche{listed.length > 1 ? "s" : ""}
             </span>
-            {admin && (
-              <button
-                type="button"
-                className={adding ? "" : "primary"}
-                aria-expanded={adding}
-                onClick={() => setAdding(!adding)}
-              >
-                {adding ? "Fermer" : "Ajouter des fiches"}
-              </button>
-            )}
+            <button
+              type="button"
+              className={adding ? "" : "primary"}
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
+            >
+              {adding ? "Fermer" : "Ajouter des fiches"}
+            </button>
           </div>
         )}
-        {(adding || (admin && sheets.data?.length === 0)) && (
+        {(adding || sheets.data?.length === 0) && (
           <form className="inline-form" onSubmit={add}>
             <label>
               Fiches techniques (PDF)
@@ -334,7 +324,7 @@ export default function EquipmentSheetsPage() {
                 <th>Marque</th>
                 <th>Référence</th>
                 <th>Ajoutée</th>
-                {admin && <th />}
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -342,7 +332,6 @@ export default function EquipmentSheetsPage() {
                 <SheetRow
                   key={sheet.id}
                   sheet={sheet}
-                  admin={admin}
                   onChanged={sheets.reload}
                   onError={setError}
                 />

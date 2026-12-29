@@ -6,6 +6,7 @@ import { Suspense, useState, type FormEvent } from "react";
 
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { BRAND, PRODUCT_NAME } from "@/lib/brand";
+import { readStartPage } from "@/lib/startPage";
 import { login } from "@/services/authApi";
 import { ApiError } from "@/services/http";
 
@@ -25,7 +26,7 @@ function LoginForm() {
       await login(email, password);
       const next = searchParams.get("next");
       // Only local paths: never redirect to another site.
-      router.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
+      router.replace(next && next.startsWith("/") && !next.startsWith("//") && next !== "/" ? next : readStartPage());
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 401

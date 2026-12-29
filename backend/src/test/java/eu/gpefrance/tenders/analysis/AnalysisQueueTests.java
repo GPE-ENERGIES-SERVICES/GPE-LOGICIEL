@@ -149,8 +149,8 @@ class AnalysisQueueTests {
 
 		assertThat(failed.getAttempts()).isEqualTo(1);
 		assertThat(failed.getErrorKind()).isEqualTo(FailureKind.AUTHENTICATION);
-		assertThat(failed.getErrorMessage()).contains("Clé du fournisseur d'IA refusée", SecretRedactor.MASK)
-			.doesNotContain(SECRET);
+		assertThat(failed.getErrorMessage()).contains("La clé de l'IA n'est plus acceptée")
+			.doesNotContain(SECRET, "HTTP", "401");
 		verify(client, times(1)).complete(any(ExtractionRequest.class));
 		assertThat(mvc.get().uri("/api/tenders/{id}/analysis", tender.getId()).with(TestUsers.user())).hasStatusOk()
 			.bodyText()

@@ -1,6 +1,5 @@
 "use client";
 
-import { useAuth } from "@/components/AuthProvider";
 import { PricingPanel } from "@/components/settings/PricingPanel";
 
 /**
@@ -9,8 +8,6 @@ import { PricingPanel } from "@/components/settings/PricingPanel";
  * and keeps the values it took.
  */
 export default function EstimateSettingsPage() {
-  const { user } = useAuth();
-
   return (
     <div>
       <h1>Paramètres du chiffrage</h1>
@@ -22,11 +19,7 @@ export default function EstimateSettingsPage() {
           coût horaire ici (l&apos;IA aussi, quand elle chiffre). Un chiffrage
           garde les valeurs qu&apos;il a reprises.
         </p>
-        {user.role === "ADMIN" ? (
-          <PricingPanel />
-        ) : (
-          <p className="muted">Modifiables par un administrateur.</p>
-        )}
+        <PricingPanel />
       </section>
     </div>
   );

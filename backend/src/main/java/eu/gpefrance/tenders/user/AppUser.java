@@ -26,6 +26,10 @@ public class AppUser {
 	@Column(name = "display_name", nullable = false)
 	private String displayName;
 
+	/** The name before the last renaming: sessions and work already queued still carry it. */
+	@Column(name = "former_name")
+	private String formerName;
+
 	@Column(name = "password_hash", nullable = false)
 	private String passwordHash;
 
@@ -38,6 +42,17 @@ public class AppUser {
 
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
+
+	/** Raised to end the sessions already open. */
+	@Column(name = "session_version", nullable = false)
+	private int sessionVersion;
+
+	/** When its owner chose the password, null while it is the one given by an administrator. */
+	@Column(name = "password_changed_at")
+	private Instant passwordChangedAt;
+
+	@Column(name = "last_login_at")
+	private Instant lastLoginAt;
 
 	protected AppUser() {
 	}
@@ -55,13 +70,38 @@ public class AppUser {
 	}
 
 	public void update(String displayName, Role role, boolean enabled) {
+		if (!this.displayName.equals(displayName.strip())) {
+			this.formerName = this.displayName;
+		}
+		if (this.role != role || this.enabled != enabled) {
+			endSessions();
+		}
 		this.displayName = displayName.strip();
 		this.role = role;
 		this.enabled = enabled;
 	}
 
-	public void changePassword(String passwordHash) {
+	/** @param at when its owner chose it, null when an administrator gives it */
+	public void changePassword(String passwordHash, Instant at) {
 		this.passwordHash = passwordHash;
+		this.passwordChangedAt = at;
+		endSessions();
+	}
+
+	public void endSessions() {
+		sessionVersion++;
+	}
+
+	public int getSessionVersion() {
+		return sessionVersion;
+	}
+
+	public Instant getPasswordChangedAt() {
+		return passwordChangedAt;
+	}
+
+	public Instant getLastLoginAt() {
+		return lastLoginAt;
 	}
 
 	public Long getId() {

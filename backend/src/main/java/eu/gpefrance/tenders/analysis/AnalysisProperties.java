@@ -33,12 +33,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param lease time after which an analysis left in progress (stop, hang) is
  * released
  * @param pollInterval wait between two looks at the queue
- * @param monthlyBudget ceiling in euros of the analyses started in a calendar
+ * @param monthlyBudget ceiling in US dollars of the analyses started in a calendar
  * month (Paris), estimated locally from the tokens and the prices below; empty
  * for none. It is not a ceiling of the invoice of the provider: set one there
  * too.
- * @param inputPricePerMillion price of one million input tokens, in euros
- * @param outputPricePerMillion price of one million output tokens, in euros
+ * @param inputPricePerMillion price of one million input tokens, in US dollars
+ * @param outputPricePerMillion price of one million output tokens, in US dollars
  */
 @ConfigurationProperties("analysis")
 public record AnalysisProperties(@DefaultValue("false") boolean enabled, @DefaultValue("none") String provider,
@@ -83,7 +83,7 @@ public record AnalysisProperties(@DefaultValue("false") boolean enabled, @Defaul
 	}
 
 	/**
-	 * @return the cost in euros, or null when the prices are not set
+	 * @return the cost in US dollars, or null when the prices are not set
 	 */
 	BigDecimal cost(long inputTokens, long outputTokens) {
 		if (!pricesSet()) {

@@ -27,6 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.util.FileSystemUtils;
 
 import eu.gpefrance.tenders.TestUsers;
 import eu.gpefrance.tenders.TestcontainersConfiguration;
@@ -89,6 +90,8 @@ class FormServiceTests {
 
 	@BeforeEach
 	void prepare() throws Exception {
+		// The numbers restart with each test: the files of an earlier run would be taken for theirs.
+		FileSystemUtils.deleteRecursively(storage.resolve("responses"));
 		jdbc.execute("TRUNCATE response_form_field, response_form, response_piece, extracted_field, analysis_document, "
 				+ "analysis, document_page, document, dossier, ai_call, tender_notice, lot, tender RESTART IDENTITY CASCADE");
 		jdbc.update("UPDATE company_profile SET legal_name = 'GPE', siret = ?, iban = ?, email = NULL", SIRET, IBAN);

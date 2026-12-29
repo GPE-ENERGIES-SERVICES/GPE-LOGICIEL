@@ -46,6 +46,9 @@ export type FilterCriteria = {
   updatedBy?: string | null;
 };
 
+/** What other criteria would change among the open tenders. */
+export type CriteriaPreview = { kept: number; after: number; added: number; removed: number };
+
 /** AUTOMATED and AUTHENTICATED sources are collected; the others are never requested. */
 export type SourceAccess = "AUTOMATED" | "AUTHENTICATED" | "MANUAL" | "NOT_AUTOMATABLE";
 
@@ -67,4 +70,6 @@ export type CollectSource = {
   overdue: boolean;
   /** A catch-up of missed collections is running. */
   catchingUp: boolean;
+  /** An administrator may switch it off and on. */
+  switchable: boolean;
 };

@@ -102,7 +102,7 @@ public class PriceLibraryService {
 			kept = storage.store(content, storage.resolve("price-library"), name);
 		}
 		catch (IOException ex) {
-			throw problem("Cadre de prix non enregistré : " + ex.getMessage());
+			throw problem("Cadre de prix non enregistré : le serveur n'a pas pu garder le fichier.");
 		}
 		// Not imported after all: the file kept goes too.
 		org.springframework.transaction.support.TransactionSynchronizationManager
@@ -319,7 +319,7 @@ public class PriceLibraryService {
 			return extractor.read(copy, extension);
 		}
 		catch (IOException ex) {
-			throw problem("Cadre de prix illisible : " + ex.getMessage());
+			throw problem("Cadre de prix illisible : " + SpreadsheetExtractor.reason(ex));
 		}
 		finally {
 			if (copy != null) {

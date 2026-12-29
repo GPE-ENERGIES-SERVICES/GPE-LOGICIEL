@@ -2,6 +2,7 @@ package eu.gpefrance.tenders.filter;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,6 +27,12 @@ public class FilterCriteriaController {
 	@GetMapping
 	public FilterCriteriaResponse current() {
 		return FilterCriteriaResponse.from(criteria.getCurrent());
+	}
+
+	/** What these criteria would keep among the open tenders, before saving them. */
+	@PostMapping("/preview")
+	public FilterService.Preview preview(@Valid @RequestBody FilterCriteriaRequest request) {
+		return filterService.preview(request);
 	}
 
 	/**

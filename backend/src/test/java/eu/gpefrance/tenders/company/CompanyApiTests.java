@@ -64,13 +64,13 @@ class CompanyApiTests {
 	}
 
 	@Test
-	void theIdentityIsChangedByAnAdministratorAndReadByEveryone() {
+	void theIdentityIsChangedAndReadByEveryone() {
 		String identity = """
 				{"legalName": "GPE Énergies & Services", "siren": "123456789", "siret": "12345678900012",
 				 "vatNumber": "FR12123456789", "apeCode": "43.21A", "city": "Marseille",
 				 "interventionDepartments": ["13", "83", "2A"]}""";
 
-		assertThat(put("/api/company/profile", identity, TestUsers.user())).hasStatus(HttpStatus.FORBIDDEN);
+		assertThat(put("/api/company/profile", identity, TestUsers.user())).hasStatusOk();
 		assertThat(put("/api/company/profile", identity, TestUsers.admin())).hasStatusOk()
 			.bodyJson()
 			.isLenientlyEqualTo("""
@@ -130,12 +130,9 @@ class CompanyApiTests {
 
 	@Test
 	void keepsTheOfficialDocumentsWithTheirFilesAndHistory() throws Exception {
-		assertThat(post("/api/company/documents", """
-				{"category": "VIGILANCE", "name": "Attestation de vigilance URSSAF", "issuedOn": "2026-08-01",
-				 "expiresOn": "2026-11-30"}""", TestUsers.user())).hasStatus(HttpStatus.FORBIDDEN);
 		post("/api/company/documents", """
 				{"category": "VIGILANCE", "name": "Attestation de vigilance URSSAF", "issuedOn": "2026-08-01",
-				 "expiresOn": "2026-11-30"}""", TestUsers.admin()).exchange();
+				 "expiresOn": "2026-11-30"}""", TestUsers.user()).exchange();
 
 		assertThat(upload("/api/company/documents/1/files", "vigilance.pdf", TestFiles.pdf("Attestation 1")))
 			.hasStatus(HttpStatus.CREATED)

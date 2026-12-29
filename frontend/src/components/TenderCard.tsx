@@ -8,7 +8,7 @@ import {
   followUpClass,
   followUpChoices,
   formatAmount,
-  formatDate,
+  formatDate, formatPlace,
   formatDateTime,
   FOLLOW_UP_LABELS,
   MARKET_TYPE_LABELS,
@@ -45,7 +45,8 @@ function departmentsOf(departments: string[]): string | null {
 export function placeOf(tender: Pick<TenderSummary, "location" | "postalCode" | "departments">): string | null {
   const area = tender.postalCode ?? departmentsOf(tender.departments);
   if (!tender.location) return area;
-  return area ? `${tender.location} (${area})` : tender.location;
+  const place = formatPlace(tender.location);
+  return area ? `${place} (${area})` : place;
 }
 
 /** The domains of a tender as small labels. */
@@ -135,7 +136,10 @@ export function tenderKicker(tender: TenderSummary): ReactNode {
 export function TenderBadges({ tender }: { tender: TenderSummary }) {
   return (
     <>
-      <span className={`badge ${followUpClass(tender.followUpStatus)}`}>{FOLLOW_UP_LABELS[tender.followUpStatus]}</span>
+      {/* « Nouveau » on a past tender only means that nobody handled it: nothing new about it. */}
+      {(tender.status === "ACTIVE" || tender.followUpStatus !== "NEW") && (
+        <span className={`badge ${followUpClass(tender.followUpStatus)}`}>{FOLLOW_UP_LABELS[tender.followUpStatus]}</span>
+      )}
       {tender.status !== "ACTIVE" && <span className="badge muted-badge">{STATUS_LABELS[tender.status]}</span>}
       {tender.retained === false && tender.procedureType !== "PURCHASE_PROJECT" && (
         <span className="badge warning" title={tender.filterReason ?? undefined}>
@@ -230,7 +234,9 @@ export function TenderItem({ tender, href, onFollowUp, onFollowChanged, busy = f
       </div>
       <div className="tender-card-foot">
         <span className="tender-card-published">
-          {tender.procedureType === "PURCHASE_PROJECT" ? "Annoncé sur APProch le" : "Publié le"} {formatDate(tender.publishedAt)}
+          {tender.publishedAt
+            ? `${tender.procedureType === "PURCHASE_PROJECT" ? "Annoncé sur APProch le" : "Publié le"} ${formatDate(tender.publishedAt)}`
+            : "Date de publication non indiquée"}
         </span>
         {onFollowUp && (
           <select

@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -84,6 +85,10 @@ public class AnalysisWorker {
 
 	private final AiLedger ledger;
 
+	private final UserAiBudget people;
+
+	private final AiSettings settings;
+
 	/** Threads of the calls to the provider only. */
 	private final ThreadPoolTaskExecutor executor;
 
@@ -94,7 +99,10 @@ public class AnalysisWorker {
 	public AnalysisWorker(AnalysisRepository analyses, DossierRepository dossiers, DocumentPageRepository pages,
 			TenderRepository tenders, FilterCriteriaRepository criteria, PriceSchedules priceSchedules,
 			AnalysisGate gate, AnalysisProperties properties, JdbcTemplate jdbc, TransactionTemplate transaction,
-			Clock clock, ApplicationEventPublisher events, CompanyDirectory company, AiLedger ledger) {
+			Clock clock, ApplicationEventPublisher events, CompanyDirectory company, AiLedger ledger,
+			UserAiBudget people, AiSettings settings) {
+		this.settings = settings;
+		this.people = people;
 		this.ledger = ledger;
 		this.company = company;
 		this.events = events;
@@ -135,7 +143,7 @@ public class AnalysisWorker {
 		int released = releaseInProgress(null);
 		Status status = gate.status();
 		int closed = 0;
-		if (!status.ready()) {
+		if (!status.ready() && status.state() != AnalysisGate.State.PAUSED) {
 			closed = closeWaiting(status);
 		}
 		if (released > 0 || closed > 0) {
@@ -158,7 +166,8 @@ public class AnalysisWorker {
 
 	@Scheduled(fixedDelayString = "${analysis.poll-interval:30s}", initialDelayString = "${analysis.poll-interval:30s}")
 	public synchronized void poll() {
-		if (!properties.enabled()) {
+		// Paused: what waits in the queue waits, it does not fail.
+		if (!properties.enabled() || settings.current().paused()) {
 			return;
 		}
 		releaseInProgress(clock.instant().minus(properties.lease()));
@@ -230,6 +239,12 @@ public class AnalysisWorker {
 					"Le plafond mensuel de dépense ne permet pas cette analyse : aucun appel n'a été fait.", null);
 			return;
 		}
+		Optional<String> refusal = people.refusal(people.accountOfAnalysis(analysisId), prepared.characters(),
+				properties.maxOutputTokens());
+		if (refusal.isPresent()) {
+			fail(analysisId, FailureKind.BUDGET_REACHED, refusal.get(), null);
+			return;
+		}
 		ExtractionClient client = status.client();
 		ModelAnswer answer = null;
 		// One line of the ledger per attempt: a retried analysis has paid each of them.
@@ -294,12 +309,12 @@ public class AnalysisWorker {
 		}
 		catch (UnreadableAnswerException ex) {
 			ledger.failed(call, FailureKind.INVALID_RESPONSE.name(), null);
-			fail(analysisId, FailureKind.INVALID_RESPONSE, ex.getMessage(), answer);
+			log.warn("Analysis {}: {}", analysisId, ex.getMessage());
+			fail(analysisId, FailureKind.INVALID_RESPONSE, FailureKind.INVALID_RESPONSE.label(), answer);
 		}
 		catch (RuntimeException ex) {
 			log.error("Analysis {} failed unexpectedly: {}", analysisId, ex.getClass().getName());
-			fail(analysisId, FailureKind.UNEXPECTED,
-					"Erreur inattendue (" + ex.getClass().getSimpleName() + ") : voir le journal technique.", answer);
+			fail(analysisId, FailureKind.UNEXPECTED, FailureKind.UNEXPECTED.label(), answer);
 		}
 	}
 
@@ -381,7 +396,8 @@ public class AnalysisWorker {
 	 * attempts; any other one is final.
 	 */
 	private void failed(Long analysisId, FailureKind kind, String detail, ModelAnswer usage) {
-		String message = kind.label() + (detail == null || detail.isBlank() ? "" : " : " + detail);
+		// The detail of the provider is for the journal; people read the reason.
+		String message = kind.label();
 		transaction.executeWithoutResult(tx -> {
 			Analysis analysis = analyses.findById(analysisId).orElseThrow();
 			if (usage != null) {
@@ -390,14 +406,14 @@ public class AnalysisWorker {
 			Instant now = clock.instant();
 			if (kind.retryable() && analysis.getAttempts() < properties.maxAttempts()) {
 				Instant next = now.plus(delayAfter(analysis.getAttempts(), ThreadLocalRandom.current().nextDouble()));
-				analysis.retryAt(kind, message + ". Nouvelle tentative après " + next, next);
+				analysis.retryAt(kind, message + ". Nouvel essai automatique dans quelques minutes.", next);
 			}
 			else {
 				analysis.fail(kind, kind.retryable()
 						? message + " (après " + analysis.getAttempts() + " tentatives)" : message, now);
 			}
 		});
-		log.warn("Analysis {} failed: {} ({})", analysisId, kind, message);
+		log.warn("Analysis {} failed: {} ({})", analysisId, kind, detail);
 	}
 
 	private void fail(Long analysisId, FailureKind kind, String message, ModelAnswer usage) {

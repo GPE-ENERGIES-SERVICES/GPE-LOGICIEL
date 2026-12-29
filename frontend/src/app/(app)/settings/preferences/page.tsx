@@ -5,6 +5,8 @@ import { useSyncExternalStore } from "react";
 import { chooseNavCollapsed, readNavCollapsed, subscribeNavCollapsed } from "@/components/AppShell";
 import { Icon, type IconName } from "@/components/Icon";
 import { PageHead, SettingsCard } from "@/components/PageNav";
+import { chooseAskBox, readAskBox, subscribeAskBox } from "@/lib/askBox";
+import { chooseStartPage, readStartPage, START_PAGES, subscribeStartPage } from "@/lib/startPage";
 import { chooseTheme, readTheme, subscribeTheme, type Theme } from "@/components/ThemeToggle";
 
 const THEMES: { value: Theme; label: string; hint: string; icon: IconName }[] = [
@@ -17,6 +19,9 @@ const THEMES: { value: Theme; label: string; hint: string; icon: IconName }[] = 
 export default function PreferencesPage() {
   const theme = useSyncExternalStore(subscribeTheme, readTheme, () => "system" as Theme);
   const collapsed = useSyncExternalStore(subscribeNavCollapsed, readNavCollapsed, () => false);
+
+  const askBox = useSyncExternalStore(subscribeAskBox, readAskBox, () => true);
+  const startPage = useSyncExternalStore(subscribeStartPage, readStartPage, () => "/");
 
   return (
     <>
@@ -50,6 +55,28 @@ export default function PreferencesPage() {
           <input type="checkbox" checked={collapsed} onChange={(event) => chooseNavCollapsed(event.target.checked)} />
           <span>Réduire le menu à ses icônes</span>
         </label>
+      </SettingsCard>
+
+      <SettingsCard title="Boîte de questions" lead="Le bouton en bas à droite : il répond par mots-clés, sans IA et sans rien dépenser.">
+        <label className="switch-row">
+          <input type="checkbox" checked={askBox} onChange={(event) => chooseAskBox(event.target.checked)} />
+          <span>Afficher « Poser une question »</span>
+        </label>
+      </SettingsCard>
+
+      <SettingsCard title="Ouverture" lead="La page affichée juste après la connexion.">
+        <div className="settings-fields">
+          <label>
+            Ouvrir le logiciel sur
+            <select value={startPage} onChange={(event) => chooseStartPage(event.target.value)}>
+              {START_PAGES.map((page) => (
+                <option key={page.href} value={page.href}>
+                  {page.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </SettingsCard>
     </>
   );

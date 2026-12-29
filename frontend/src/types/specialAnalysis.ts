@@ -30,9 +30,11 @@ export type EquipmentLine = {
   requirement: string | null;
   quantity: string | null;
   source: ReadSource | null;
+  /** Where the quantity was read, when it is another place than the equipment. */
+  quantitySource?: ReadSource | null;
 };
 
-export type PowerLine = { item: string; power: string; note: string | null; source: ReadSource | null };
+export type PowerLine = { item: string; power: string; document: string | null; source: ReadSource | null };
 
 /** The CCTP read for the costing, in the order a costing reader works. */
 export type CctpAnalysis = {

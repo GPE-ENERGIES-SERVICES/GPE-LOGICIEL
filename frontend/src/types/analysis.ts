@@ -189,6 +189,7 @@ export type AnalysisState =
   | "MISCONFIGURED"
   | "NOT_CONFIGURED"
   | "TRANSMISSION_NOT_ALLOWED"
+  | "PAUSED"
   | "BUDGET_REACHED"
   | "READY";
 
@@ -202,6 +203,9 @@ export type AnalysisConfiguration = {
   externalTransmissionAllowed: boolean;
   availableProviders: string[];
   problems: string[];
+  paused: boolean;
+  settingsUpdatedAt: string | null;
+  settingsUpdatedBy: string | null;
   limits: {
     maxCharacters: number;
     maxDocumentsPerTender: number;

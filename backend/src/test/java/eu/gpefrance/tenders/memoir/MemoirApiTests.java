@@ -285,7 +285,6 @@ class MemoirApiTests {
 			.isLenientlyEqualTo("{\"text\": \"Citer la charte chantier propre\"}");
 
 		assertThat(put("/api/guide-notes/INCONNU", "{\"text\": \"x\"}")).hasStatus(HttpStatus.BAD_REQUEST);
-		assertThat(put("/api/guide-notes/EQUIPMENT", "{\"text\": \"x\"}")).hasStatus(HttpStatus.FORBIDDEN);
 		assertThat(guides.note("EQUIPMENT").text()).contains("Kogysun");
 		jdbc.update("DELETE FROM memoir_guide");
 	}

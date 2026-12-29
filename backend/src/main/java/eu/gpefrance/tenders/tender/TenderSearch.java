@@ -10,6 +10,7 @@ import java.util.Locale;
 
 import org.hibernate.query.criteria.HibernateCriteriaBuilder;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.format.annotation.DateTimeFormat;
 
 import eu.gpefrance.tenders.ClockConfiguration;
 import eu.gpefrance.tenders.alert.Alert;
@@ -44,13 +45,17 @@ import jakarta.validation.constraints.PositiveOrZero;
  * @param activity domains of GPE (ELECTRICITY, PHOTOVOLTAIC), as classified
  * @param outsideCriteria {@code true} to list in ALL and UPCOMING the tenders
  * excluded by the criteria of the company too
+ * @param deadlineFrom deadline on this day or later, in Paris
+ * @param deadlineTo deadline not passed and on this day at the latest, in Paris
  */
 public record TenderSearch(String q, List<String> department, String region, String city,
 		List<MarketType> marketType, List<ProcedureType> procedure, List<FollowUpStatus> status,
 		@PositiveOrZero Integer minDaysLeft, @PositiveOrZero Integer maxDaysLeft,
 		@PositiveOrZero Integer publishedWithinDays, @PositiveOrZero BigDecimal minAmount,
 		@PositiveOrZero BigDecimal maxAmount, Boolean hasLots, String buyer, @Positive Integer year,
-		List<Result> result, @Positive Long alert, List<String> activity, Boolean outsideCriteria) {
+		List<Result> result, @Positive Long alert, List<String> activity, Boolean outsideCriteria,
+		@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineFrom,
+		@DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate deadlineTo) {
 
 	/**
 	 * Outcome of a consultation, read as in the detail: AWARDED once an award
@@ -66,13 +71,13 @@ public record TenderSearch(String q, List<String> department, String region, Str
 
 	static TenderSearch none() {
 		return new TenderSearch(null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-				null, null, null, null, null);
+				null, null, null, null, null, null, null);
 	}
 
 	TenderSearch withStatus(List<FollowUpStatus> statuses) {
 		return new TenderSearch(q, department, region, city, marketType, procedure, statuses, minDaysLeft,
 				maxDaysLeft, publishedWithinDays, minAmount, maxAmount, hasLots, buyer, year, result, alert, activity,
-				outsideCriteria);
+				outsideCriteria, deadlineFrom, deadlineTo);
 	}
 
 	/**
@@ -131,6 +136,15 @@ public record TenderSearch(String q, List<String> department, String region, Str
 			}
 			if (maxDaysLeft != null) {
 				predicates.add(cb.between(root.get("deadline"), now, now.plus(Duration.ofDays(maxDaysLeft))));
+			}
+			if (deadlineFrom != null) {
+				predicates.add(cb.greaterThanOrEqualTo(root.get("deadline"),
+						deadlineFrom.atStartOfDay(ClockConfiguration.ZONE).toInstant()));
+			}
+			if (deadlineTo != null) {
+				Instant end = deadlineTo.plusDays(1).atStartOfDay(ClockConfiguration.ZONE).toInstant();
+				predicates.add(cb.and(cb.greaterThanOrEqualTo(root.get("deadline"), now),
+						cb.lessThan(root.get("deadline"), end)));
 			}
 			if (publishedWithinDays != null) {
 				LocalDate since = LocalDate.ofInstant(now, ClockConfiguration.ZONE).minusDays(publishedWithinDays);

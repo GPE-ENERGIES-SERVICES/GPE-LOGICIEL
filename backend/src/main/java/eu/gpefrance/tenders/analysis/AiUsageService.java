@@ -39,7 +39,11 @@ public class AiUsageService {
 
 	private final Clock clock;
 
-	public AiUsageService(JdbcTemplate jdbc, AnalysisGate gate, AnalysisProperties properties, Clock clock) {
+	private final AiSettings settings;
+
+	public AiUsageService(JdbcTemplate jdbc, AnalysisGate gate, AnalysisProperties properties, Clock clock,
+			AiSettings settings) {
+		this.settings = settings;
 		this.jdbc = jdbc;
 		this.gate = gate;
 		this.properties = properties;
@@ -94,7 +98,19 @@ public class AiUsageService {
 			List<ServiceUse> services) {
 	}
 
-	/** One call to the AI, as the ledger holds it. */
+	/**
+	 * What one account spent on the AI.
+	 * @param id null for the calls of no account
+	 * @param budget its monthly ceiling in US dollars, null without one
+	 */
+	public record PersonUse(Long id, String name, boolean enabled, BigDecimal budget, long monthCalls,
+			BigDecimal monthCost, long calls, BigDecimal cost) {
+	}
+
+	/**
+	 * One call to the AI, as the ledger holds it.
+	 * @param errorKind why it failed, in plain words; null when it did not
+	 */
 	public record Call(Long id, String kind, String status, String errorKind, String model, Long tenderId,
 			String tenderTitle, Long analysisId, Instant createdAt, Integer durationMs, int inputTokens,
 			int outputTokens, BigDecimal cost, boolean costConfirmed, String createdBy) {
@@ -122,7 +138,7 @@ public class AiUsageService {
 			.map(use -> new ServiceUse(use.kind(), use.calls(), use.failed(), use.cost(), use.averageCost(),
 					share(use.cost(), cost)))
 			.toList();
-		return new Overview(new Month(gate.monthCost(), properties.monthlyBudget(), properties.pricesSet()), since,
+		return new Overview(new Month(gate.monthCost(), settings.current().monthlyBudget(), properties.pricesSet()), since,
 				shared, calls, cost, perTender(now), health(now));
 	}
 
@@ -147,6 +163,24 @@ public class AiUsageService {
 					services("c.tender_id = ?", row.tenderId())))
 			.toList();
 		return PageOf.of(detailed, page, size, total);
+	}
+
+	/** Every account, even without a call, then the calls of no account when there are: the lines add up to the total. */
+	@Transactional(readOnly = true)
+	public List<PersonUse> people() {
+		Timestamp month = Timestamp.from(gate.monthStart());
+		return jdbc.query("""
+				SELECT u.id, u.display_name, u.enabled, u.ai_monthly_budget,
+				       count(c.id) FILTER (WHERE c.created_at >= ?) AS month_calls,
+				       sum(c.cost) FILTER (WHERE c.created_at >= ?) AS month_cost,
+				       count(c.id) AS calls, sum(c.cost) AS cost
+				FROM app_user u FULL JOIN (SELECT * FROM ai_call WHERE status <> 'RUNNING') c ON c.user_id = u.id
+				GROUP BY u.id
+				ORDER BY u.id IS NULL, month_cost DESC NULLS LAST, u.display_name""",
+				(row, n) -> new PersonUse((Long) row.getObject("id"), row.getString("display_name"),
+						row.getBoolean("enabled"), row.getBigDecimal("ai_monthly_budget"), row.getLong("month_calls"),
+						row.getBigDecimal("month_cost"), row.getLong("calls"), row.getBigDecimal("cost")),
+				month, month);
 	}
 
 	/**
@@ -192,7 +226,7 @@ public class AiUsageService {
 	private Call call(ResultSet row, int n) throws SQLException {
 		Integer duration = row.getObject("duration_ms") == null ? null : row.getInt("duration_ms");
 		return new Call(row.getLong("id"), row.getString("kind"), row.getString("status"),
-				row.getString("error_kind"), row.getString("model"), (Long) row.getObject("tender_id"),
+				FailureKind.labelOf(row.getString("error_kind")), row.getString("model"), (Long) row.getObject("tender_id"),
 				row.getString("title"), (Long) row.getObject("analysis_id"),
 				row.getTimestamp("created_at").toInstant(), duration, row.getInt("input_tokens"),
 				row.getInt("output_tokens"), row.getBigDecimal("cost"), row.getBoolean("cost_confirmed"),

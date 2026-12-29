@@ -97,8 +97,8 @@ Toutes les valeurs sont lues dans `.env`, jamais commité.
 | `APP_PORT` | Port de l'interface |
 | `ANALYSIS_ENABLED`, `ANALYSIS_PROVIDER`, `ANALYSIS_EXTERNAL_TRANSMISSION` | Analyse par IA : `false`, `none`, `false` par défaut, rien n'est envoyé (voir « Analyse par IA ») |
 | `ANALYSIS_API_KEY` | Clé du fournisseur d'IA, lue par son seul client ; vide (aucun fournisseur intégré) |
-| `ANALYSIS_MONTHLY_BUDGET` | Plafond mensuel estimé en euros (vide = aucun) |
-| `ANALYSIS_INPUT_PRICE`, `ANALYSIS_OUTPUT_PRICE` | Prix du modèle en euros par million de tokens, pour afficher le coût des analyses (0 = non affiché) |
+| `ANALYSIS_MONTHLY_BUDGET` | Plafond mensuel en dollars (vide = aucun) |
+| `ANALYSIS_INPUT_PRICE`, `ANALYSIS_OUTPUT_PRICE` | Prix public du modèle en dollars par million de tokens, pour afficher le coût des analyses (0 = non affiché) |
 | `BACKUP_DIR`, `BACKUP_TIME`, `BACKUP_KEEP_DAYS` | Sauvegarde quotidienne |
 
 Autres réglages dans `backend/src/main/resources/application.properties` : horaires de
@@ -223,7 +223,7 @@ consultations ne partagent jamais une analyse, même pour des fichiers identique
 | `analysis.enabled` (`ANALYSIS_ENABLED`) | `false` | Interrupteur général |
 | `analysis.provider` (`ANALYSIS_PROVIDER`) | `none` | Identifiant du fournisseur (`ExtractionClient.provider()`) |
 | `analysis.external-transmission-allowed` (`ANALYSIS_EXTERNAL_TRANSMISSION`) | `false` | Autorise l'envoi des documents à un fournisseur externe |
-| `analysis.monthly-budget` (`ANALYSIS_MONTHLY_BUDGET`) | vide | Plafond en euros des analyses créées dans le mois civil (Paris) |
+| `analysis.monthly-budget` (`ANALYSIS_MONTHLY_BUDGET`) | vide | Plafond en dollars des analyses créées dans le mois civil (Paris) |
 | `analysis.input-price-per-million`, `analysis.output-price-per-million` (`ANALYSIS_INPUT_PRICE`, `ANALYSIS_OUTPUT_PRICE`) | `0` | Prix du modèle, pour le coût et le plafond |
 | `analysis.max-characters` | 400 000 | Texte envoyé au plus par analyse |
 | `analysis.max-documents-per-tender` | 10 | Pièces envoyées au plus par analyse |
@@ -1338,3 +1338,10 @@ Analyse par IA, sans clé ni appel réel (fournisseur simulé par Mockito) :
 | `AnswerReaderTests`, `AnswerCheckerTests`, `CitationVerifierTests`, `ExtractionGridTests` | Réponse mal formée, champs inconnus, absence sans invention, contradictions, preuves et pages, schéma JSON |
 | `ProviderIsolationTests`, `SecretRedactorTests` | Aucun SDK ni fournisseur réel, contrat confiné au package, masquage des clés |
 | `TextFileExtractorTests`, `DocumentApiTests` | TXT, HTML sans chargement distant, PDF illisible, format inconnu, PDF scanné (OCR) |
+
+## La boîte de questions
+
+`lib/ask.ts` comprend la phrase par règles, sans IA : chaque règle retire du texte ce qu'elle
+reconnaît (dates, montants, domaines, lieux) et ce qui reste est cherché mot à mot.
+`services/askApi.ts` interroge ensuite les API des listes existantes. Une phrase mal comprise se
+corrige en ajoutant son cas à `lib/ask.test.ts` (`npm test`), puis la règle.

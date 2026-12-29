@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
+import static org.mockito.BDDMockito.willThrow;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -17,10 +21,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import eu.gpefrance.tenders.ClockConfiguration;
@@ -78,6 +84,7 @@ class AiUsageTests {
 	@BeforeEach
 	void prepare() {
 		jdbc.execute("TRUNCATE ai_call, analysis, tender RESTART IDENTITY CASCADE");
+		jdbc.update("DELETE FROM app_user WHERE email = 'marie@budget.test'");
 		finished = jdbc.queryForObject("""
 				INSERT INTO tender (source, external_id, title, status, created_at, updated_at)
 				VALUES ('BOAMP', '26-1', 'Clos', 'CLOSED', now(), now()) RETURNING id""", Long.class);
@@ -155,6 +162,112 @@ class AiUsageTests {
 		assertThat(first.finished()).isTrue();
 		assertThat(first.cost()).isEqualByComparingTo("6");
 		assertThat(first.services()).hasSize(2);
+	}
+
+	private Long marie(String budget) {
+		return jdbc.queryForObject("""
+				INSERT INTO app_user (email, display_name, password_hash, role, enabled, created_at, ai_monthly_budget)
+				VALUES ('marie@budget.test', 'Marie', 'x', 'USER', true, now(), ?::numeric) RETURNING id""", Long.class,
+				budget);
+	}
+
+	@Test
+	void stopsAPersonAtHisOwnCeilingEvenAfterARenaming() {
+		Long marie = marie("5");
+		given(client.complete(any())).willReturn(new ModelAnswer("{}", 1_000_000, 0));
+		ai.ask("MEMOIR_SECTION", "v1", "i", "c", "{}", 100, "Marie", ongoing);
+		ai.ask("MEMOIR_SECTION", "v1", "i", "c", "{}", 100, "Marie", ongoing);
+		// 6 € of 5 €: her session still has the former name.
+		jdbc.update("UPDATE app_user SET display_name = 'Marie D.', former_name = 'Marie' WHERE id = ?", marie);
+
+		assertThatThrownBy(() -> ai.ask("MEMOIR_SECTION", "v1", "i", "c", "{}", 100, "Marie", ongoing))
+			.hasMessageContaining("Plafond IA du mois de Marie D. : 6,00 $ dépensés sur 5,00 $");
+		assertThat(ai.availability("Marie D.").available()).isFalse();
+		assertThat(ai.availability("Alice").available()).isTrue();
+		ai.ask("MEMOIR_SECTION", "v1", "i", "c", "{}", 100, "Alice", ongoing);
+
+		assertThat(usage.people()).filteredOn(person -> marie.equals(person.id())).singleElement()
+			.satisfies(person -> assertThat(person.monthCost()).isEqualByComparingTo("6"));
+		assertThat(usage.people().getLast().id()).isNull();
+		assertThat(usage.people().getLast().cost()).isEqualByComparingTo("3");
+	}
+
+	@Test
+	void countsAnAutomaticAnalysisForWhoUploadedTheFile() {
+		Long marie = marie(null);
+		Long dossier = jdbc.queryForObject("""
+				INSERT INTO dossier (tender_id, version, status, uploaded_by, uploaded_at)
+				VALUES (?, 1, 'DONE', 'Marie', now()) RETURNING id""", Long.class, ongoing);
+		Long analysis = jdbc.queryForObject("""
+				INSERT INTO analysis (kind, tender_id, dossier_id, status, provider, model, prompt_version, input_fingerprint,
+				                      attempts, created_at)
+				VALUES ('DCE_SUMMARY', ?, ?, 'PROCESSING', 'test', 'm', 'v', 'f', 1, now()) RETURNING id""", Long.class,
+				ongoing, dossier);
+
+		ledger.startAnalysis(analysis, "test-model");
+
+		assertThat(jdbc.queryForObject("SELECT user_id FROM ai_call", Long.class)).isEqualTo(marie);
+	}
+
+	@Test
+	void letsOnlyAnAdministratorSetACeiling() {
+		Long marie = marie(null);
+		String uri = "/api/ai-usage/users/" + marie + "/budget";
+
+		assertThat(mvc.get().uri("/api/ai-usage/users").with(TestUsers.user()).exchange()).hasStatus(HttpStatus.FORBIDDEN);
+		assertThat(budget(uri, "20", false)).hasStatus(HttpStatus.FORBIDDEN);
+		assertThat(budget(uri, "-1", true)).hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(budget(uri, "20", true)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(jdbc.queryForObject("SELECT ai_monthly_budget FROM app_user WHERE id = ?", BigDecimal.class, marie))
+			.isEqualByComparingTo("20");
+		assertThat(budget(uri, "null", true)).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(jdbc.queryForObject("SELECT ai_monthly_budget FROM app_user WHERE id = ?", BigDecimal.class, marie))
+			.isNull();
+	}
+
+	@Test
+	void anAdministratorPausesTheAiAndSetsItsCeiling() {
+		String uri = "/api/ai-usage/settings";
+		try {
+			assertThat(settings(uri, "true, \"monthlyBudget\": 5", false)).hasStatus(HttpStatus.FORBIDDEN);
+			assertThat(settings(uri, "false, \"monthlyBudget\": null", true)).hasStatus(HttpStatus.BAD_REQUEST);
+			assertThat(settings(uri, "true, \"monthlyBudget\": 5", true)).hasStatus(HttpStatus.NO_CONTENT);
+			assertThatThrownBy(() -> ai.ask("MEMOIR_SECTION", "v1", "i", "c", "{}", 100, "Alice", ongoing))
+				.hasMessageContaining("en pause");
+			assertThat(usage.overview(null).month().budget()).isEqualByComparingTo("5");
+
+			assertThat(settings(uri, "false, \"monthlyBudget\": 5", true)).hasStatus(HttpStatus.NO_CONTENT);
+			given(client.complete(any())).willReturn(new ModelAnswer("{}", 2_000_000, 0));
+			ai.ask("MEMOIR_SECTION", "v1", "i", "c", "{}", 100, "Alice", ongoing);
+			assertThatThrownBy(() -> ai.ask("MEMOIR_SECTION", "v1", "i", "c", "{}", 100, "Alice", ongoing))
+				.hasMessageContaining("plafond mensuel");
+		}
+		finally {
+			jdbc.update("UPDATE ai_setting SET paused = false, monthly_budget = NULL");
+		}
+	}
+
+	@Test
+	void testsTheKeyWithoutAPaidCall() {
+		willThrow(new ProviderException(FailureKind.AUTHENTICATION, "HTTP 401")).willDoNothing().given(client).check();
+
+		assertThat(connection()).bodyText().contains("\"ok\":false", "n'est plus acceptée").doesNotContain("401");
+		assertThat(connection()).bodyJson().extractingPath("$.ok").isEqualTo(true);
+		verify(client, never()).complete(any());
+	}
+
+	private MvcTestResult connection() {
+		return mvc.post().uri("/api/ai-usage/connection-test").with(TestUsers.admin()).with(csrf()).exchange();
+	}
+
+	private MvcTestResult settings(String uri, String values, boolean admin) {
+		return mvc.put().uri(uri).with(admin ? TestUsers.admin() : TestUsers.user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"paused\": " + values + "}").exchange();
+	}
+
+	private MvcTestResult budget(String uri, String monthly, boolean admin) {
+		return mvc.put().uri(uri).with(admin ? TestUsers.admin() : TestUsers.user()).with(csrf())
+			.contentType(MediaType.APPLICATION_JSON).content("{\"monthly\":" + monthly + "}").exchange();
 	}
 
 	@Test

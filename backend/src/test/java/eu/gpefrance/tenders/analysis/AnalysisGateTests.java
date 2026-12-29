@@ -44,13 +44,13 @@ class AnalysisGateTests {
 	void refusesAnInconsistentConfiguration() {
 		assertThat(gate(properties(true, "none", true, null, 0), List.of(client), 0).status())
 			.satisfies(status -> assertThat(status.state()).isEqualTo(State.MISCONFIGURED))
-			.satisfies(status -> assertThat(status.problems()).containsExactly("analysis.provider n'est pas choisi"));
+			.satisfies(status -> assertThat(status.problems()).containsExactly("Aucun fournisseur d'IA n'est choisi sur le serveur"));
 		assertThat(gate(properties(true, "mistral", true, null, 0), List.of(client), 0).status().problems())
-			.containsExactly("aucun fournisseur « mistral » dans l'application");
+			.containsExactly("Le logiciel ne connaît pas le fournisseur d'IA « mistral »");
 		assertThat(gate(properties(true, "test", true, BigDecimal.TEN, 0), List.of(client), 0).status().problems())
 			.singleElement()
 			.asString()
-			.contains("analysis.monthly-budget exige les prix");
+			.contains("les prix du modèle manquent");
 		assertThat(gate(properties(true, "test", true, null, 0), List.of(client, client("test", "other")), 0)
 			.status()
 			.state()).isEqualTo(State.MISCONFIGURED);
@@ -113,7 +113,7 @@ class AnalysisGateTests {
 	@Test
 	void waitsLongerAfterEachTemporaryErrorWithJitter() {
 		AnalysisWorker worker = new AnalysisWorker(null, null, null, null, null, null, null,
-				properties(true, "test", true, null, 0), null, null, CLOCK, null, null, null);
+				properties(true, "test", true, null, 0), null, null, CLOCK, null, null, null, null, null);
 		try {
 			assertThat(worker.delayAfter(1, 0)).isEqualTo(Duration.ofSeconds(90));
 			assertThat(worker.delayAfter(1, 1)).isEqualTo(Duration.ofSeconds(150));
@@ -152,7 +152,10 @@ class AnalysisGateTests {
 			}
 
 		});
-		return new AnalysisGate(provider, properties, analyses, CLOCK);
+		AiSettings settings = mock(AiSettings.class);
+		given(settings.current())
+			.willReturn(new AiSettings.Current(false, properties.monthlyBudget(), null, null));
+		return new AnalysisGate(provider, properties, analyses, CLOCK, settings);
 	}
 
 	private static ExtractionClient client(String provider, String model) {

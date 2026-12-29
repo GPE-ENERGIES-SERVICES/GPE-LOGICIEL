@@ -238,6 +238,11 @@ h1 {
   margin: 0 0 0.35rem;
 }
 
+/* The title of a page never touches the block below it. */
+h1 + :not(.muted) {
+  margin-top: 0.9rem;
+}
+
 h2 {
   font-size: 1.02rem;
   font-weight: 620;
@@ -272,7 +277,7 @@ p {
   flex-shrink: 0;
 }
 
-/* Layout: navigation on the left, top bar and content on the right */
+/* Layout: navigation on the left, content on the right; a top bar on small screens only */
 
 .app-shell {
   display: grid;
@@ -286,11 +291,10 @@ p {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  height: 100vh;
+  height: 100dvh;
   padding: 1rem 0.75rem;
   background: var(--sidebar-sheen), var(--surface-sidebar);
   border-right: 1px solid var(--border);
-  overflow-y: auto;
 }
 
 .app-brand {
@@ -319,9 +323,15 @@ p {
   flex-direction: column;
   gap: 0.15rem;
   flex: 1;
+  /* Only the entries scroll: the logo and the account stay in place. */
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.35) transparent;
 }
 
 .app-nav a {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 0.7rem;
@@ -348,8 +358,8 @@ p {
 .app-user {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.75rem 0.5rem 0.25rem;
+  gap: 0.5rem;
+  padding: 0.75rem 0 0.25rem 0.25rem;
   border-top: 1px solid var(--border);
 }
 
@@ -379,11 +389,9 @@ p {
   font-weight: 600;
 }
 
-.app-user-name > span,
+/* A long name goes on two lines rather than being cut. */
 .app-user-name strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .app-body {
@@ -403,17 +411,6 @@ p {
   padding: 0 2rem;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
-}
-
-.app-context {
-  flex: 1;
-  margin: 0;
-  font-size: 0.88rem;
-  font-weight: 600;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .app-main {
@@ -458,6 +455,14 @@ p {
 
 /* Large screens: the menu can be reduced to its icons (the drawer of small screens stays whole). */
 @media (min-width: 961px) {
+  :root {
+    --topbar-height: 0rem;
+  }
+
+  .app-topbar {
+    display: none;
+  }
+
   .app-shell {
     transition: grid-template-columns 180ms ease;
   }
@@ -1213,7 +1218,7 @@ td.number {
 .tabs {
   display: flex;
   gap: 0.25rem;
-  overflow-x: auto;
+  overflow: auto hidden;
   border-bottom: 1px solid var(--border);
   margin-bottom: 1rem;
 }
@@ -1833,7 +1838,6 @@ td.number {
 tfoot td {
   font-weight: 600;
   border-bottom: none;
-  background: var(--table-header);
 }
 
 .criteria-table {
@@ -1891,8 +1895,8 @@ td {
   vertical-align: top;
 }
 
+/* No band behind the headings: small capitals and a line are enough. The costing sheet keeps its own. */
 thead th {
-  background: var(--table-header);
   color: var(--muted);
   font-size: 0.8rem;
   font-weight: 600;
@@ -1912,12 +1916,13 @@ tfoot tr:first-child td {
   border-top: 1px solid var(--border);
 }
 
-.card > table:not(.tender-table) thead th:first-child {
-  border-top-left-radius: var(--radius-sm);
+/* The row pointed at is tinted with rounded ends. */
+table:not(.estimate-grid) > tbody > tr > td:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 
-.card > table:not(.tender-table) thead th:last-child {
-  border-top-right-radius: var(--radius-sm);
+table:not(.estimate-grid) > tbody > tr > td:last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 }
 
 .row-error td {
@@ -2074,17 +2079,6 @@ details summary {
 /* Summary sheet */
 
 .analysis-meta .badge {
-  margin-left: 0;
-}
-
-.analysis-configuration {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-
-.analysis-configuration .badge {
   margin-left: 0;
 }
 
@@ -3978,6 +3972,7 @@ h4.memoir-heading, h5.memoir-heading { font-size: 1.02rem; }
 
 /* The way of a tender: what is done, what is under way, what remains. */
 .tabs.journey {
+  flex-wrap: wrap;
   gap: 0;
   padding-bottom: 0.1rem;
 }
@@ -3985,17 +3980,16 @@ h4.memoir-heading, h5.memoir-heading { font-size: 1.02rem; }
 .tabs.journey .tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.65rem 0.35rem 0.65rem 0;
-  font-size: 0.88rem;
+  gap: 0.35rem;
+  padding: 0.65rem 0.25rem 0.65rem 0;
+  font-size: 0.84rem;
 }
 
 .tabs.journey .tab:has(.journey-mark):not(:has(.journey-todo))::after,
 .tabs.journey .tab:has(.journey-todo)::after {
   content: "";
-  width: 0.6rem;
+  width: 0.35rem;
   height: 1px;
-  margin-left: 0.15rem;
   background: var(--border-strong);
 }
 
@@ -5836,6 +5830,7 @@ th.number {
 
 .tender-banner .badge.muted-badge {
   background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
 }
 
 .tender-banner-main {
@@ -7380,8 +7375,7 @@ details.hero-more > summary {
   color: #ffffff;
 }
 
-.app-nav-group,
-.app-sidebar .app-user-name .muted {
+.app-nav-group {
   color: rgba(255, 255, 255, 0.6);
 }
 
@@ -8205,4 +8199,309 @@ details.hero-more > summary {
     flex-wrap: wrap;
     margin-bottom: 0.6rem;
   }
+}
+
+/* The scrollbar keeps its place: nothing moves sideways between a short tab and a long one. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* A button at work keeps its colour and turns a ring: it is waiting, not switched off. */
+button[data-working],
+button[aria-busy="true"] {
+  cursor: progress;
+}
+
+button[data-working]:disabled,
+button[aria-busy="true"]:disabled {
+  opacity: 1;
+}
+
+button[data-working]::before,
+button[aria-busy="true"]::before {
+  content: "";
+  flex: none;
+  display: inline-block;
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 0.15rem;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  vertical-align: -0.12em;
+  animation: memoir-spin 0.7s linear infinite;
+}
+
+/* An icon alone gives its place to the ring. */
+button[data-working]:has(> svg:only-child) > svg {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button[data-working]::before,
+  button[aria-busy="true"]::before {
+    animation-duration: 3s;
+  }
+}
+
+/* Settings: one line per setting, its state on the left and its button on the right; windows to change them. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.setting-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.setting-lines > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.8rem 0;
+}
+
+.setting-lines > li + li {
+  border-top: 1px solid var(--border);
+}
+
+.setting-lines > li > div {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: 0.15rem;
+}
+
+.settings-dialog {
+  width: min(32rem, calc(100vw - 2rem));
+}
+
+.settings-dialog > form {
+  display: contents;
+}
+
+.settings-dialog-body {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.1rem 1.25rem;
+  overflow-y: auto;
+}
+
+.settings-dialog-body p,
+.settings-dialog-body ul {
+  margin: 0;
+}
+
+.settings-dialog-body > label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.settings-dialog-body > label .hint {
+  margin: 0;
+  font-weight: 400;
+}
+
+.password-field,
+.password-given {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.password-field input {
+  flex: 1;
+  min-width: 0;
+}
+
+.password-given {
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.password-given code {
+  font-size: 1.05rem;
+  user-select: all;
+}
+
+.password-rules {
+  padding: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+  list-style: none;
+}
+
+.password-rules li::before {
+  content: "○ ";
+}
+
+.password-rules li.met {
+  color: var(--success);
+}
+
+.password-rules li.met::before {
+  content: "✓ ";
+}
+
+.role-choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.role-choice legend {
+  padding: 0;
+  margin-bottom: 0.3rem;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.settings-add {
+  justify-content: flex-end;
+  margin: 0 0 0.75rem;
+}
+
+/* A badge alone in its cell starts under its heading. */
+.settings-table td > .badge:first-child {
+  margin-left: 0;
+}
+
+/* The question box: a button at the bottom of the screen, opening a panel over the page. */
+.ask-launcher,
+.ask-box {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.25rem;
+  z-index: 25;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+.ask-launcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+}
+
+/* The end of a page stays readable under the button. */
+.app-shell:has(.ask-launcher) .app-main {
+  padding-bottom: 5rem;
+}
+
+.app-shell:has(.ask-launcher) .estimate-status {
+  bottom: 5rem;
+}
+
+.ask-box {
+  display: flex;
+  flex-direction: column;
+  width: min(27rem, calc(100vw - 2rem));
+  height: min(38rem, calc(100dvh - 2.5rem));
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.ask-box > header,
+.ask-box > form {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+}
+
+.ask-box > header {
+  border-bottom: 1px solid var(--border);
+}
+
+.ask-box > header strong {
+  flex: 1;
+}
+
+.ask-box > form {
+  border-top: 1px solid var(--border);
+}
+
+.ask-box > form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ask-exchanges {
+  flex: 1;
+  padding: 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 0.9rem;
+}
+
+.ask-exchanges p {
+  margin: 0;
+}
+
+.ask-exchanges ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-exchanges ul > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.ask-examples {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+}
+
+.ask-examples .filter-chip {
+  white-space: normal;
+  text-align: left;
+}
+
+.ask-question {
+  justify-self: end;
+  max-width: 85%;
+  padding: 0.45rem 0.8rem;
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+}
+
+.ask-understood {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.ask-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  gap: 0.5rem;
+}
+
+.ask-part ul {
+  gap: 0.6rem;
+}
+
+.ask-part ul > li {
+  gap: 0.1rem;
 }

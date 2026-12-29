@@ -50,7 +50,7 @@ export function DocumentSearch({ tenderId }: { tenderId: number }) {
     <div className="document-search">
       <form className="filters" role="search" onSubmit={search}>
         <input name="q" type="search" aria-label="Rechercher dans les documents" placeholder="Rechercher dans les documents, ex. visite obligatoire" />
-        <button type="submit" disabled={searching}>
+        <button type="submit" aria-busy={searching} disabled={searching}>
           {searching ? "Recherche…" : "Rechercher"}
         </button>
       </form>

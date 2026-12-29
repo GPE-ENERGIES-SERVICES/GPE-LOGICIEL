@@ -305,6 +305,7 @@ export function DocumentEditor({
               type="button"
               className="secondary"
               disabled={job.cancelRequested}
+              aria-busy={job.cancelRequested}
               onClick={() => run(() => cancelJob(memoir.id))}
             >
               {job.cancelRequested

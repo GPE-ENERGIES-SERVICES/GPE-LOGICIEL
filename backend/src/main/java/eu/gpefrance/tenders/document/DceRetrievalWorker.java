@@ -344,15 +344,16 @@ public class DceRetrievalWorker {
 		transaction.executeWithoutResult(status -> {
 			DceLink link = links.findById(linkId).orElseThrow();
 			Instant now = clock.instant();
-			String reason = ex.getClass().getSimpleName() + (ex.getMessage() == null ? "" : " : " + ex.getMessage());
+			String reason = ex instanceof UncheckedIOException ? "la plateforme n'a pas répondu ou le transfert a été coupé"
+					: "le logiciel n'a pas réussi à récupérer les fichiers";
 			if (link.getAttempts() >= properties.maxAttempts()) {
 				queue.change(link, DceLinkStatus.PERMANENT_ERROR,
 						"Échec après " + link.getAttempts() + " tentatives : " + reason, now);
 			}
 			else {
 				Instant next = now.plus(delayAfter(link.getAttempts()));
-				queue.change(link, DceLinkStatus.TEMPORARY_ERROR, "Erreur temporaire (" + reason + "), nouvelle tentative après "
-						+ next, now);
+				queue.change(link, DceLinkStatus.TEMPORARY_ERROR, "Pas encore récupéré : " + reason
+						+ ". Nouvel essai automatique plus tard.", now);
 				link.retryAt(next);
 			}
 			link.unlock();

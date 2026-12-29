@@ -17,6 +17,8 @@ public class UserService {
 
 	private static final Logger log = LoggerFactory.getLogger(UserService.class);
 
+	private static final String NAME_TAKEN = "Un autre compte porte déjà ce nom : ajoutez par exemple une initiale";
+
 	private final AppUserRepository users;
 
 	private final PasswordEncoder passwordEncoder;
@@ -63,6 +65,10 @@ public class UserService {
 		if (users.existsByEmail(email)) {
 			throw new UserRuleException("Un compte existe déjà pour " + email);
 		}
+		// The work done is signed with the name, and the AI it used is counted by it.
+		if (users.existsByDisplayNameIgnoreCase(request.displayName().strip())) {
+			throw new UserRuleException(NAME_TAKEN);
+		}
 		AppUser user = users.save(new AppUser(email, request.displayName(), passwordEncoder.encode(request.password()),
 				request.role(), clock.instant()));
 		return UserResponse.from(user);
@@ -71,6 +77,9 @@ public class UserService {
 	@Transactional
 	public UserResponse update(Long id, UpdateUserRequest request) {
 		AppUser user = users.findById(id).orElseThrow(() -> new UserNotFoundException(id));
+		if (users.existsByDisplayNameIgnoreCaseAndIdNot(request.displayName().strip(), id)) {
+			throw new UserRuleException(NAME_TAKEN);
+		}
 		boolean losesAdmin = user.getRole() == Role.ADMIN && user.isEnabled()
 				&& (request.role() != Role.ADMIN || !request.enabled());
 		if (losesAdmin && users.countByRoleAndEnabledTrue(Role.ADMIN) <= 1) {
@@ -83,23 +92,60 @@ public class UserService {
 			events.publishEvent(new UserStatusChangedEvent(id, user.isEnabled()));
 		}
 		if (!isBlank(request.password())) {
-			user.changePassword(passwordEncoder.encode(request.password()));
+			user.changePassword(passwordEncoder.encode(request.password()), null);
 		}
 		return UserResponse.from(user);
 	}
 
-	/**
-	 * The password a user changes himself: the current one is asked again, so that an
-	 * open session left on a computer is not enough to take the account.
-	 */
+	@Transactional(readOnly = true)
+	public UserResponse account(Long id) {
+		return UserResponse.from(find(id));
+	}
+
+	/** @return the version of the account the new session is tied to */
 	@Transactional
-	public void changeOwnPassword(Long id, String currentPassword, String newPassword) {
-		AppUser user = users.findById(id).orElseThrow(() -> new UserNotFoundException(id));
-		if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
+	public int signedIn(Long id) {
+		users.recordLogin(id, clock.instant());
+		return find(id).getSessionVersion();
+	}
+
+	/** Asked before a new password is typed: the first step of changing it. */
+	@Transactional(readOnly = true)
+	public void checkPassword(Long id, String password) {
+		if (!passwordEncoder.matches(password, find(id).getPasswordHash())) {
 			throw new UserRuleException("Le mot de passe actuel est incorrect");
 		}
-		user.changePassword(passwordEncoder.encode(newPassword));
+	}
+
+	/**
+	 * The password a user changes himself: the current one is asked again, so that an
+	 * open session left on a computer is not enough to take the account. Every session
+	 * already open ends.
+	 * @return the version of the account the current session is tied to again
+	 */
+	@Transactional
+	public int changeOwnPassword(Long id, String currentPassword, String newPassword) {
+		checkPassword(id, currentPassword);
+		if (currentPassword.equals(newPassword)) {
+			throw new UserRuleException("Le nouveau mot de passe est identique à l'actuel");
+		}
+		AppUser user = find(id);
+		user.changePassword(passwordEncoder.encode(newPassword), clock.instant());
 		log.info("Account {} changed its password", id);
+		return user.getSessionVersion();
+	}
+
+	/** Ends the sessions of the account, on every computer. */
+	@Transactional
+	public int endSessions(Long id) {
+		AppUser user = find(id);
+		user.endSessions();
+		log.info("Sessions of account {} ended", id);
+		return user.getSessionVersion();
+	}
+
+	private AppUser find(Long id) {
+		return users.findById(id).orElseThrow(() -> new UserNotFoundException(id));
 	}
 
 	private static boolean isBlank(String value) {

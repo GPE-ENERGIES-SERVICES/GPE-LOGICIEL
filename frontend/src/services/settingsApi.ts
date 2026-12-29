@@ -1,4 +1,4 @@
-import type { CollectJournal, CollectSource, FilterCriteria } from "@/types/settings";
+import type { CollectJournal, CollectSource, CriteriaPreview, FilterCriteria } from "@/types/settings";
 import type { Role, User } from "@/types/user";
 
 import { api } from "./http";
@@ -10,6 +10,11 @@ export function getFilterCriteria(): Promise<FilterCriteria> {
 /** Saves the company's criteria; every tender is filtered again. */
 export function saveFilterCriteria(criteria: FilterCriteria): Promise<FilterCriteria> {
   return api("/api/filter-criteria", { method: "PUT", body: criteria });
+}
+
+/** What these criteria would keep; nothing is saved. */
+export function previewFilterCriteria(criteria: FilterCriteria): Promise<CriteriaPreview> {
+  return api("/api/filter-criteria/preview", { method: "POST", body: criteria });
 }
 
 /** The last collections, the latest first, and whether one is running. */
@@ -24,6 +29,10 @@ export function startCollect(): Promise<void> {
 /** Every source, with its last run and its last successful one. */
 export function getCollectSources(): Promise<CollectSource[]> {
   return api("/api/collect-runs/sources");
+}
+
+export function switchCollectSource(source: string, active: boolean): Promise<void> {
+  return api(`/api/collect-runs/sources/${encodeURIComponent(source)}`, { method: "PUT", body: { active } });
 }
 
 export function getUsers(): Promise<User[]> {

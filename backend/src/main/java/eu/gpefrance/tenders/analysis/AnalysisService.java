@@ -82,6 +82,8 @@ public class AnalysisService {
 
 	private final AnalysisWorker worker;
 
+	private final UserAiBudget people;
+
 	private final AnalysisProperties properties;
 
 	/** Wait before an analysis started by itself is sent: a user may still cancel it. */
@@ -93,9 +95,10 @@ public class AnalysisService {
 
 	public AnalysisService(AnalysisRepository analyses, DossierRepository dossiers, DocumentPageRepository pages,
 			TenderRepository tenders, AnalysisGate gate, AnalysisWorker worker, AnalysisProperties properties,
-			TransactionTemplate transaction, Clock clock,
+			TransactionTemplate transaction, Clock clock, UserAiBudget people,
 			@Value("${analysis.auto-start-delay:2m}") Duration autoStartDelay) {
 		this.autoStartDelay = autoStartDelay;
+		this.people = people;
 		this.analyses = analyses;
 		this.dossiers = dossiers;
 		this.pages = pages;
@@ -187,6 +190,11 @@ public class AnalysisService {
 			throw new AnalysisRejectedException("Le plafond mensuel de dépense ne permet pas cette analyse "
 					+ "(estimation locale) : elle n'est pas lancée.");
 		}
+		people.refusal(people.account(requestedBy != null ? requestedBy : dossier.getUploadedBy()),
+				selection.characters(), properties.maxOutputTokens())
+			.ifPresent(message -> {
+				throw new AnalysisRejectedException(message);
+			});
 		Analysis created = new Analysis(kind, dossier.getTenderId(), dossierId, client.provider(), client.model(),
 				version, selection.documents().stream().map(Document::getId).toList(), fingerprint, requestedBy,
 				clock.instant());
