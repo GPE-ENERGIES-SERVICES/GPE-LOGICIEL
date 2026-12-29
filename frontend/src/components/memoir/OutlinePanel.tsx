@@ -27,6 +27,7 @@ import type {
 import { AiProgress } from "@/components/AiProgress";
 import { useFinishing } from "@/lib/useFinishing";
 import { Icon } from "@/components/Icon";
+import { sourceHref } from "@/lib/source";
 
 type Props = {
   workspace: MemoirWorkspace;
@@ -494,7 +495,7 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
                     <SourceMark
                       name={documentName(requirement.documentId) ?? `Document ${requirement.documentId}`}
                       page={requirement.page}
-                      href={`/api/documents/${requirement.documentId}/pdf#page=${requirement.page}`}
+                      href={sourceHref(requirement.documentId, requirement.page, requirement.quote)}
                     />
                     {requirement.verified ? " · citation retrouvée" : ""}
                   </p>

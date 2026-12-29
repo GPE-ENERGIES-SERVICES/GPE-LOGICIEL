@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Size;
 /** A qualification, habilitation (B2V, BR, H0...), certificate or training of an employee, with its end. */
 @Entity
 @Table(name = "employee_credential")
-public class EmployeeCredential extends CompanyRecord<EmployeeCredential.Request> {
+public class EmployeeCredential extends DatedRecord<EmployeeCredential.Request> {
 
 	public enum Kind {
 
@@ -43,9 +43,6 @@ public class EmployeeCredential extends CompanyRecord<EmployeeCredential.Request
 	@Column(name = "obtained_on")
 	private LocalDate obtainedOn;
 
-	@Column(name = "expires_on")
-	private LocalDate expiresOn;
-
 	@Override
 	void apply(Request request) {
 		CompanyRuleException.checkOrder(request.obtainedOn(), request.expiresOn(), request.label());
@@ -54,13 +51,17 @@ public class EmployeeCredential extends CompanyRecord<EmployeeCredential.Request
 		label = request.label().strip();
 		number = Texts.clean(request.number());
 		issuer = Texts.clean(request.issuer());
-		obtainedOn = request.obtainedOn();
-		expiresOn = request.expiresOn();
+		typed(request.obtainedOn(), request.expiresOn());
 	}
 
 	@Override
-	LocalDate endsOn() {
-		return expiresOn;
+	LocalDate startsOn() {
+		return obtainedOn;
+	}
+
+	@Override
+	void startOn(LocalDate day) {
+		obtainedOn = day;
 	}
 
 	@Override

@@ -1,6 +1,6 @@
 "use client";
 
-import { dateCell, RecordTable } from "@/components/company/RecordTable";
+import { dateCell, expiryCell, RecordTable } from "@/components/company/RecordTable";
 import { CREDENTIAL_KIND_LABELS } from "@/lib/company";
 
 /** The staff of GPE; each employee opens on their qualifications and habilitations, with their end. */
@@ -43,7 +43,7 @@ export default function CompanyStaffPage() {
                 { key: "kind", label: "Nature", render: (row) => CREDENTIAL_KIND_LABELS[String(row.kind)] },
                 { key: "label", label: "Intitulé" },
                 { key: "issuer", label: "Organisme" },
-                { key: "expiresOn", label: "Fin de validité", render: dateCell("expiresOn") },
+                { key: "expiresOn", label: "Fin de validité", render: expiryCell },
               ]}
               fields={[
                 { name: "kind", label: "Nature", type: "select", options: CREDENTIAL_KIND_LABELS, required: true },

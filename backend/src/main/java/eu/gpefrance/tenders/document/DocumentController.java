@@ -1,8 +1,12 @@
 package eu.gpefrance.tenders.document;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -30,6 +34,8 @@ import jakarta.validation.constraints.NotNull;
 @RestController
 public class DocumentController {
 
+	private static final Logger log = LoggerFactory.getLogger(DocumentController.class);
+
 	private final DossierService dossierService;
 
 	private final DocumentService documentService;
@@ -40,13 +46,17 @@ public class DocumentController {
 
 	private final DossierDeletion deletion;
 
+	private final PdfHighlighter highlighter;
+
 	public DocumentController(DossierService dossierService, DocumentService documentService,
-			DocumentProcessor processor, DceStatusService dceStatus, DossierDeletion deletion) {
+			DocumentProcessor processor, DceStatusService dceStatus, DossierDeletion deletion,
+			PdfHighlighter highlighter) {
 		this.dossierService = dossierService;
 		this.documentService = documentService;
 		this.processor = processor;
 		this.dceStatus = dceStatus;
 		this.deletion = deletion;
+		this.highlighter = highlighter;
 	}
 
 	/**
@@ -147,9 +157,11 @@ public class DocumentController {
 
 	/**
 	 * The readable PDF, displayed in the browser so it opens at a given page.
+	 * With a page and a quote, the quote is marked in yellow when it is found.
 	 */
 	@GetMapping("/api/documents/{documentId}/pdf")
-	public ResponseEntity<Resource> pdf(@PathVariable Long documentId) {
+	public ResponseEntity<Resource> pdf(@PathVariable Long documentId, @RequestParam(required = false) Integer page,
+			@RequestParam(required = false) String quote) {
 		StoredDocument document = documentService.readablePdf(documentId);
 		return ResponseEntity.ok()
 			.contentType(MediaType.APPLICATION_PDF)
@@ -157,7 +169,23 @@ public class DocumentController {
 				.filename(baseName(fileName(document)) + ".pdf", StandardCharsets.UTF_8)
 				.build()
 				.toString())
-			.body(new FileSystemResource(document.path()));
+			.body(marked(document, page, quote));
+	}
+
+	/** The file as stored when there is nothing to mark, or when it cannot be marked. */
+	private Resource marked(StoredDocument document, Integer page, String quote) {
+		if (page != null && quote != null) {
+			try {
+				Resource marked = highlighter.highlight(document.path(), page, quote).map(ByteArrayResource::new).orElse(null);
+				if (marked != null) {
+					return marked;
+				}
+			}
+			catch (IOException | RuntimeException ex) {
+				log.warn("The quote could not be marked in {}", document.path(), ex);
+			}
+		}
+		return new FileSystemResource(document.path());
 	}
 
 	@GetMapping("/api/documents/{documentId}/pages/{pageNumber}")

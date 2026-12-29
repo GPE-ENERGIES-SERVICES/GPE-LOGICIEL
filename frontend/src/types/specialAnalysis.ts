@@ -1,7 +1,13 @@
-import type { ExtractedField, GridField, TenderAnalysis } from "@/types/analysis";
+import type { Analysis, ExtractedField, GridField, TenderAnalysis } from "@/types/analysis";
 
 /** The field of the fiche IA a value comes from: its ✓ opens the same source and actions. */
-export type ReadSource = { field: ExtractedField; grid: GridField | undefined; readable: boolean; tenderId: number };
+export type ReadSource = {
+  field: ExtractedField;
+  analysis: Analysis;
+  grid: GridField | undefined;
+  readable: boolean;
+  tenderId: number;
+};
 
 /** A point read in a piece of the DCE, with where it was found ("CCAP art. 10.2", "RC p. 4"). */
 export type ReadPoint = {
@@ -34,7 +40,7 @@ export type EquipmentLine = {
   quantitySource?: ReadSource | null;
 };
 
-export type PowerLine = { item: string; power: string; document: string | null; source: ReadSource | null };
+export type PowerLine = { item: string; power: string; source: ReadSource | null };
 
 /** The CCTP read for the costing, in the order a costing reader works. */
 export type CctpAnalysis = {

@@ -3,17 +3,19 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { DeadlineBadge } from "@/components/DeadlineBadge";
 import { FORM_STATUS_CLASSES, FORM_STATUS_LABELS } from "@/components/FormPanel";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import { getAdministrativeForms } from "@/services/responseApi";
 import type { FormStatus } from "@/types/response";
 
-/** The forms to fill of every answer begun: each one is filled and validated on the page of its tender. */
+/** The forms to fill of every answer begun, tender by tender: each one is filled and validated on the page of its tender. */
 export default function AdministrativePage() {
   const forms = useLoader(() => getAdministrativeForms(), "administrative");
   const [status, setStatus] = useState<FormStatus | "">("");
   const list = (forms.data ?? []).filter((form) => !status || form.status === status);
+  const tenders = Map.groupBy(list, (form) => form.tenderId);
   const count = (wanted: FormStatus) => (forms.data ?? []).filter((form) => form.status === wanted).length;
 
   return (
@@ -42,41 +44,51 @@ export default function AdministrativePage() {
             {status ? "Aucun formulaire dans cet état." : "Aucun formulaire : ils apparaissent quand un dossier de réponse est préparé."}
           </p>
         )}
-        {list.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>Appel d&apos;offres</th>
-                <th>Date limite</th>
-                <th>Formulaire</th>
-                <th>État</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((form) => (
-                <tr key={form.pieceId}>
-                  <td>
-                    <Link href={`/tenders/${form.tenderId}?from=/administrative#administratif`}>{form.tenderTitle}</Link>
-                    {form.buyer && <span className="muted"> · {form.buyer}</span>}
-                  </td>
-                  <td>{form.deadline ? formatDateTime(form.deadline) : <span className="muted">Non indiquée</span>}</td>
-                  <td>{form.label}</td>
-                  <td>
-                    <span className={FORM_STATUS_CLASSES[form.status]}>{FORM_STATUS_LABELS[form.status]}</span>
-                    {form.status !== "TODO" && form.status !== "VALIDATED" && (form.missing > 0 || form.toCheck > 0) && (
-                      <span className="muted">
-                        {" "}
-                        {form.missing} manquant{form.missing > 1 ? "s" : ""} · {form.toCheck} à vérifier
-                      </span>
-                    )}
-                    {form.status === "VALIDATED" && form.reviewedBy && <span className="muted"> par {form.reviewedBy}</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
       </section>
+      {[...tenders.values()].map((own) => {
+        const { tenderId, tenderTitle, buyer, deadline } = own[0];
+        const all = (forms.data ?? []).filter((form) => form.tenderId === tenderId);
+        const done = all.filter((form) => form.status === "VALIDATED").length;
+        return (
+          <section key={tenderId} className="card">
+            <h2>
+              <Link href={`/tenders/${tenderId}?from=/administrative#administratif`}>{tenderTitle}</Link>
+            </h2>
+            <p className="badges">
+              {buyer && <span className="muted">{buyer}</span>}
+              <span className={done === all.length ? "badge verified" : "badge"}>
+                {done}/{all.length} validé{done > 1 ? "s" : ""}
+              </span>
+              {deadline && (
+                <>
+                  <DeadlineBadge deadline={deadline} />
+                  <span className="muted">Limite : {formatDateTime(deadline)}</span>
+                </>
+              )}
+            </p>
+            <table>
+              <tbody>
+                {own.map((form) => (
+                  <tr key={form.pieceId} className="row-link">
+                    <td>
+                      <Link href={`/tenders/${tenderId}?from=/administrative&form=${form.pieceId}#administratif`}>{form.label}</Link>
+                    </td>
+                    <td className="number">
+                      {form.status !== "TODO" && form.status !== "VALIDATED" && (form.missing > 0 || form.toCheck > 0) && (
+                        <span className="muted">
+                          {form.missing} manquant{form.missing > 1 ? "s" : ""} · {form.toCheck} à vérifier{" "}
+                        </span>
+                      )}
+                      {form.status === "VALIDATED" && form.reviewedBy && <span className="muted">par {form.reviewedBy} </span>}
+                      <span className={FORM_STATUS_CLASSES[form.status]}>{FORM_STATUS_LABELS[form.status]}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        );
+      })}
     </div>
   );
 }

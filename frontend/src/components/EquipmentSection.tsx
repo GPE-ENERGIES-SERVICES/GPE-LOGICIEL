@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 
+import { Fold } from "@/components/Fold";
 import { normalizeText } from "@/lib/format";
 import { refreshData, useLoader } from "@/lib/useLoader";
 import {
+  addEquipmentSheet,
   chooseTenderEquipment,
   EQUIPMENT_CATEGORY_LABELS,
   equipmentSheetUrl,
@@ -14,6 +16,93 @@ import {
   getTenderEquipment,
   type EquipmentSheet,
 } from "@/services/equipmentApi";
+
+/**
+ * Whether a text names the model of a sheet: a code of its reference (« SUN2000-100KTL »), without
+ * its last parts when they are not written (« WebdynSun-Gateway-datasheet » for « WebdynSun »).
+ */
+function isCited(sheet: EquipmentSheet, text: string): boolean {
+  return normalizeText(sheet.reference)
+    .split(/[\s_()]+/)
+    .filter((word) => /[\d-]/.test(word))
+    .some((word) => {
+      for (let code = word; code.length >= 8; code = code.slice(0, code.lastIndexOf("-"))) {
+        if (text.includes(code)) {
+          return true;
+        }
+        if (!code.includes("-")) {
+          return false;
+        }
+      }
+      return false;
+    });
+}
+
+/** Another equipment than those of the library: its technical sheet, which goes with the offer, joins it. */
+function NewSheet({ onAdded }: { onAdded: (sheet: EquipmentSheet) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const add = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const target = event.currentTarget;
+    const form = new FormData(target);
+    const text = (name: string) => String(form.get(name) ?? "").trim() || undefined;
+    setBusy(true);
+    setError(null);
+    try {
+      const sheet = await addEquipmentSheet(form.get("file") as File, {
+        category: text("category"),
+        brand: text("brand"),
+        reference: text("reference"),
+      });
+      target.reset();
+      refreshData("equipment-sheets");
+      onAdded(sheet);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ajout impossible.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Fold title="Le matériel voulu n'est pas dans la liste ?">
+      <p className="hint">
+        Ajoutez sa fiche technique : il est coché tout de suite et reste dans votre bibliothèque.
+      </p>
+      <form className="inline-form" onSubmit={add}>
+        <label>
+          Fiche technique (PDF)
+          <input name="file" type="file" accept=".pdf" required />
+        </label>
+        <label>
+          Type
+          <select name="category" defaultValue="">
+            <option value="">Reconnu tout seul</option>
+            {Object.entries(EQUIPMENT_CATEGORY_LABELS).map(([code, label]) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Marque
+          <input name="brand" maxLength={100} placeholder="Reconnue toute seule" />
+        </label>
+        <label>
+          Référence
+          <input name="reference" maxLength={200} placeholder="Nom du fichier" />
+        </label>
+        <button type="submit" disabled={busy}>
+          {busy ? "Ajout…" : "Ajouter"}
+        </button>
+      </form>
+      {error && <p className="error">{error}</p>}
+    </Fold>
+  );
+}
 
 /** The sheets of the library to tick, by category in the order of the equipment table. */
 function Chooser({
@@ -39,15 +128,6 @@ function Chooser({
       ).includes(word),
     ),
   );
-
-  if (library.data && library.data.length === 0) {
-    return (
-      <p className="muted">
-        Aucune fiche dans la bibliothèque : ajoutez-les d&apos;abord dans{" "}
-        <Link href="/equipment-sheets">Fiches techniques</Link>.
-      </p>
-    );
-  }
 
   const toggle = (id: number) => {
     const next = new Set(ticked);
@@ -110,6 +190,12 @@ function Chooser({
           </fieldset>
         );
       })}
+      {library.data && shown.length === 0 && (
+        <p className="muted">
+          {words.length > 0 ? "Aucun matériel ne contient ces mots." : "La bibliothèque est vide."}
+        </p>
+      )}
+      <NewSheet onAdded={(sheet) => setTicked((current) => new Set(current).add(sheet.id))} />
     </div>
   );
 }
@@ -121,9 +207,12 @@ function Chooser({
  */
 export function EquipmentSection({
   tenderId,
+  cited,
   details,
 }: {
   tenderId: number;
+  /** What the consultation file says of the equipment: the sheets it names are offered first. */
+  cited: string;
   /** The quantity and power of each line, to show and change beside it (technical choices). */
   details?: { of: (sheetId: number) => ReactNode };
 }) {
@@ -131,9 +220,14 @@ export function EquipmentSection({
     () => getTenderEquipment(tenderId),
     `equipment-${tenderId}`,
   );
+  const library = useLoader(() => getEquipmentSheets(), "equipment-sheets");
   const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const chosen = equipment.data ?? [];
+  const text = normalizeText(cited);
+  const offered = (library.data ?? []).filter(
+    (sheet) => isCited(sheet, text) && !chosen.some((other) => other.id === sheet.id),
+  );
 
   const save = async (ids: number[]) => {
     setError(null);
@@ -154,15 +248,30 @@ export function EquipmentSection({
 
   return (
     <div>
-      <h3>Matériel retenu</h3>
-      <p className="muted">
-        Ses fiches techniques partent avec l&apos;offre (06-Fiches techniques) ;
-        il fait le tableau matériel, et l&apos;IA rédige le mémoire avec lui, à
-        partir du mémoire type de son système de fixation.
+      <p className="hint">
+        Il sert au mémoire, au tableau matériel et au chiffrage ; ses{" "}
+        <Link href="/equipment-sheets">fiches techniques</Link> partent avec
+        l&apos;offre.
       </p>
       {error && <p className="banner error">{error}</p>}
       {equipment.data && chosen.length === 0 && !choosing && (
         <p className="muted">Aucun matériel retenu pour l&apos;instant.</p>
+      )}
+      {equipment.data && offered.length > 0 && !choosing && (
+        <div className="tech-picks">
+          <span className="muted">Cité dans le DCE et dans votre bibliothèque :</span>
+          {offered.map((sheet) => (
+            <button
+              key={sheet.id}
+              type="button"
+              className="filter-chip"
+              title="Retenir ce matériel"
+              onClick={() => save([...chosen.map((other) => other.id), sheet.id])}
+            >
+              + {sheet.reference}
+            </button>
+          ))}
+        </div>
       )}
       {chosen.length > 0 && !choosing && (
         <table>

@@ -154,13 +154,21 @@ export type MemoirGuideStatus = {
     toRead: number;
     builtAt: string | null;
     upToDate: boolean;
-    guide: {
-      ton: string;
-      plan_habituel: string[];
-      themes: { theme: string; a_dire: string[]; formulations: string[]; structure: string }[];
-    } | null;
+    guide: WritingGuide | null;
+    /** When GPE last corrected it; null when it is as the AI wrote it. */
+    correctedAt: string | null;
+    correctedBy: string | null;
   }[];
 };
+
+/** The names are those of the answer of the AI. */
+export type WritingGuide = {
+  ton: string;
+  plan_habituel: string[];
+  themes: GuideTheme[];
+};
+
+export type GuideTheme = { theme: string; a_dire: string[]; formulations: string[]; structure: string };
 
 /** What GPE wrote itself for a guide. */
 export type GuideNote = { text: string; updatedAt: string | null; updatedBy: string | null };

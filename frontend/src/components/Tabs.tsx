@@ -3,8 +3,17 @@
 import { releaseScroll, smoothly } from "@/lib/smoothly";
 import { useEffect, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
-/** @param step where this part of the way of a tender stands; without it, a plain tab */
-export type Tab = { id: string; label: string; content: ReactNode; step?: "done" | "current" | "todo" };
+/**
+ * @param step where this part of the way of a tender stands; without it, a plain tab
+ * @param processing what runs in the background for this tab, seen from the others, or failed
+ */
+export type Tab = {
+  id: string;
+  label: string;
+  content: ReactNode;
+  step?: "done" | "current" | "todo";
+  processing?: "running" | "failed" | null;
+};
 
 function subscribe(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
@@ -57,11 +66,14 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
             onClick={() => open(tab.id)}
           >
             {tab.step && (
-              <span className={`journey-mark journey-${tab.step}`} aria-hidden="true">
-                {tab.step === "done" ? "✓" : tabs.indexOf(tab) + 1}
+              <span className={`journey-mark journey-${tab.processing ?? tab.step}`} aria-hidden="true">
+                {tab.processing === "running" ? null : tab.processing === "failed" ? "!" : tab.step === "done" ? "✓" : tabs.indexOf(tab) + 1}
               </span>
             )}
             {tab.label}
+            {tab.processing && (
+              <span className="visually-hidden">{tab.processing === "running" ? " : en cours" : " : à reprendre"}</span>
+            )}
           </button>
         ))}
       </div>

@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
-import { dateCell, RecordTable } from "@/components/company/RecordTable";
+import { dateCell, expiryCell, RecordTable } from "@/components/company/RecordTable";
 import { DOCUMENT_CATEGORY_LABELS } from "@/lib/company";
 import { normalizeText } from "@/lib/format";
 import { companyFileUrl } from "@/services/companyApi";
@@ -23,7 +24,8 @@ export default function CompanyDocumentsPage() {
       <p className="muted">
         Le dossier de réponse propose ces documents quand un appel d&apos;offres les demande : Kbis, assurances, attestations,
         charte de sécurité, moyens humains et matériels, réalisations… Pour en ajouter un autre, choisissez « Autre justificatif ».
-        Pour remplacer un document arrivé à échéance, ouvrez ses fichiers, déposez le nouveau puis mettez à jour ses dates.
+        Pour remplacer un document arrivé à échéance, ouvrez ses fichiers et déposez le nouveau : ses dates sont lues dedans. Un{" "}
+        <Link href="/settings/notifications">rappel par mail</Link> peut vous prévenir avant l&apos;échéance.
       </p>
       <div className="inline-form">
         <label>
@@ -58,7 +60,7 @@ export default function CompanyDocumentsPage() {
           { key: "category", label: "Catégorie", render: (row) => DOCUMENT_CATEGORY_LABELS[String(row.category)] },
           { key: "name", label: "Nom" },
           { key: "issuedOn", label: "Émis le", render: dateCell("issuedOn") },
-          { key: "expiresOn", label: "Expire le", render: dateCell("expiresOn") },
+          { key: "expiresOn", label: "Expire le", render: expiryCell },
           {
             key: "file",
             label: "Fichier",

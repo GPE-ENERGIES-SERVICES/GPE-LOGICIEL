@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 
-import { GuideNote } from "@/components/GuideNote";
 import { Pager, pageOf } from "@/components/Pager";
 import { formatDate, normalizeText } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -236,20 +235,6 @@ export default function EquipmentSheetsPage() {
       {(error || sheets.error) && (
         <p className="banner error">{error ?? sheets.error}</p>
       )}
-
-      <section className="card">
-        <h2>Guide matériel</h2>
-        <p className="muted">
-          Ce que GPE pose d&apos;habitude selon la toiture et la puissance. L&apos;IA
-          s&apos;en sert pour proposer les solutions d&apos;un chiffrage quand le DCE
-          n&apos;impose rien, toujours à confirmer.
-        </p>
-        <GuideNote
-          code="EQUIPMENT"
-          label="Habitudes de GPE"
-          rows={16}
-        />
-      </section>
 
       <section className="card">
         <h2>Fiches de la bibliothèque</h2>

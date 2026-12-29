@@ -35,6 +35,7 @@ function Source({ source }: { source: ReadSource | null }) {
   return source ? (
     <FieldCheck
       field={source.field}
+      analysis={source.analysis}
       grid={source.grid}
       readable={source.readable}
       onChanged={() => refreshData(String(source.tenderId))}
@@ -46,16 +47,30 @@ function Points({ points }: { points: ReadPoint[] }) {
   if (points.length === 0) {
     return <Empty />;
   }
+  // A label is written once, then the list of what was read under it.
+  const groups = [...Map.groupBy(points, (point) => `${point.level ?? ""}#${point.label}`).values()];
   return (
     <dl className="read-points">
-      {points.map((point, index) => (
-        <div key={index}>
+      {groups.map(([first, ...others]) => (
+        <div key={`${first.level}#${first.label}`}>
           <dt>
-            {point.level && <span className={LEVELS[point.level].className}>{LEVELS[point.level].label}</span>}
-            {point.label}
+            {first.level && <span className={LEVELS[first.level].className}>{LEVELS[first.level].label}</span>}
+            {first.label}
           </dt>
           <dd>
-            <KeyValues text={point.text} /> <Source source={point.source} />
+            {others.length === 0 ? (
+              <>
+                <KeyValues text={first.text} /> <Source source={first.source} />
+              </>
+            ) : (
+              <ul>
+                {[first, ...others].map((point, index) => (
+                  <li key={index}>
+                    <KeyValues text={point.text} /> <Source source={point.source} />
+                  </li>
+                ))}
+              </ul>
+            )}
           </dd>
         </div>
       ))}
@@ -204,7 +219,7 @@ export function CctpSection({ tenderId, choices }: { tenderId: number; choices?:
                     {data.equipment.map((line, index) => (
                       <tr key={index}>
                         <td>
-                          <strong>{line.designation}</strong>
+                          {line.designation !== data.equipment[index - 1]?.designation && <strong>{line.designation}</strong>}
                         </td>
                         <td>{line.requirement ?? <span className="muted">Libre</span>}</td>
                         <td className="nowrap">
@@ -245,18 +260,16 @@ export function CctpSection({ tenderId, choices }: { tenderId: number; choices?:
                     <tr>
                       <th>Poste</th>
                       <th>Puissance</th>
-                      <th>Document</th>
                       <th>Source</th>
                     </tr>
                   </thead>
                   <tbody>
                     {data.power.map((line, index) => (
                       <tr key={index}>
-                        <td>{line.item}</td>
+                        <td>{line.item !== data.power[index - 1]?.item && line.item}</td>
                         <td className="nowrap">
                           <strong>{line.power}</strong>
                         </td>
-                        <td>{line.document ?? "—"}</td>
                         <td>
                           <Source source={line.source} />
                         </td>

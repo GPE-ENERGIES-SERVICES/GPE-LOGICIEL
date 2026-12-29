@@ -126,6 +126,7 @@ fournisseur simulé.
 | `AnalysisService` | Choix des pièces, empreinte, mise en file, annulation ; aucun appel |
 | `AnalysisWorker` | File persistante : prise d'une analyse, appel, lecture, vérification, enregistrement, reprises |
 | `ExtractionPrompt`, `ExtractionGrid` | Instructions et grille versionnées (`grid-6/prompt-6`), schéma JSON de la réponse (grille et aide à la décision), bloc `<entreprise>` tiré des critères de veille |
+| `PdfHighlighter` (`document`) | Copie du PDF où la citation est surlignée (`/api/documents/{id}/pdf?page=&quote=`) ; le fichier stocké ne change pas |
 | `AnswerReader`, `AnswerChecker`, `CitationVerifier` | Lecture stricte de la réponse et vérification des citations, sans IA |
 | `Decision`, `DecisionReader` | Aide à la décision lue dans la même réponse : verdict, arguments, obstacles, vérifications, limites. Chaque extrait est recherché dans le document ; un extrait non retrouvé est écarté et un obstacle sans extrait retrouvé, ou déduit, n'est jamais « confirmé ». Stockée en JSON (colonne `analysis.decision`, V26) ; nulle pour les analyses antérieures, jamais recalculée à l'affichage |
 | `SpreadsheetExtractor`, `SpreadsheetText` (document) | Lecture des tableurs XLS/XLSX (Apache POI), ODS (StAX, sans DTD ni entité externe) et CSV (séparateur et encodage détectés) : cellule par cellule, avec coordonnées, type, formule et valeur enregistrée (jamais recalculée, « valeur non enregistrée » sinon). Limites : 20 Mo, 200 Mo décompressés, 50 feuilles, 20 000 lignes, 200 colonnes, 300 000 cellules ; au-delà la feuille est coupée et le signale. Pages de méthode `SHEET` : une ligne par rangée (« L12 | B12 "…" | F12 1860 [formule D12*E12] ») |
@@ -486,6 +487,25 @@ fichiers comme historique ; le fichier en vigueur est le dernier déposé.
 valides à une date, échéances). Les coûts horaires et coefficients utilisés par les chiffrages restent
 `pricing_settings` et `pricing_rate` (V32) : ils sont la partie économique de l'entreprise, affichée
 dans Entreprise › Économie, pas une copie. Migration V37.
+
+### Guides corrigés par GPE
+
+`PUT /api/memoir-library/guide/{domaine}` remplace le guide de rédaction d'un domaine par la version corrigée
+(`memoir_guide.corrected_at`, `corrected_by`, migration V75). Quand de nouveaux mémoires sont lus, un guide corrigé est
+joint aux fiches avec la consigne d'en garder le texte ; `MemoirGuides.VERSION` ne change pas, rien n'est relu.
+
+### Dates lues, mails et rappels
+
+- `company/ExpiryReader` : règles sans IA sur les 3 premières pages ; sans texte, OCR de 2 pages. Appelé à chaque dépôt
+  (`RecordController.upload`) et une fois au démarrage pour les fichiers déjà présents (`ExpiryBackfill`,
+  `dates_read`). Les champs communs sont dans `DatedRecord` ; `dates_source` garde la phrase lue. Migration V74.
+- `mail/Mailer` : seul point d'envoi de mail du logiciel, réutilisable par toute fonction
+  (`mailer.send(destinataire, objet, texte)`, liens avec `MailProperties.link`). Lève `MailFailedException`, dont le motif
+  en français peut être affiché. Le mot de passe n'est jamais envoyé sans chiffrement. Variables `MAIL_HOST`,
+  `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_APP_URL` ; sans `MAIL_HOST`, rien ne part.
+- `notification/NotificationService` : rappels de chaque utilisateur (`notification_setting`), toutes les 15 min de 8 h à
+  20 h, un mail par jour au plus et par sujet. `notification_sent` retient ce qui a été annoncé, seulement une fois le
+  mail parti : un échec est retenté au passage suivant.
 
 ## Mémoire technique
 

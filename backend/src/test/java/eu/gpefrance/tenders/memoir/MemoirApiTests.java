@@ -271,6 +271,31 @@ class MemoirApiTests {
 	private MemoirGuides guides;
 
 	@Test
+	void aGuideCorrectedByGpeIsUsedAndKept() {
+		jdbc.update("DELETE FROM memoir_guide");
+		jdbc.update("INSERT INTO memoir_guide VALUES ('ELECTRICITY', '{\"ton\": \"Direct\", \"themes\": []}', '{1}', now(), 'IA')");
+		String corrected = """
+				{"ton": "Posé", "plan_habituel": ["1. Présentation"], "themes": [{"theme": "Hygiène et sécurité",
+				 "a_dire": ["Quart d'heure sécurité"], "formulations": [], "structure": ""}]}""";
+
+		assertThat(put("/api/memoir-library/guide/ELECTRICITY", corrected)).hasStatusOk();
+		tools.jackson.databind.JsonNode part = MemoirGuides.forSection(guides.guideFor(tenderId).orElseThrow(), "Sécurité", null);
+		assertThat(part.path("ton").asString()).isEqualTo("Posé");
+		assertThat(part.path("themes").toString()).contains("Quart d'heure sécurité");
+		assertThat(jdbc.queryForObject("SELECT corrected_by FROM memoir_guide", String.class)).isEqualTo("Marie Durand");
+
+		assertThat(put("/api/memoir-library/guide/PHOTOVOLTAIC", corrected)).hasStatus(HttpStatus.NOT_FOUND);
+		assertThat(put("/api/memoir-library/guide/ELECTRICITY", corrected.replace("Hygiène et sécurité", "Cuisine")))
+			.hasStatus(HttpStatus.BAD_REQUEST);
+		assertThat(put("/api/memoir-library/guide/ELECTRICITY", corrected.replace("Posé", ""))).hasStatus(HttpStatus.BAD_REQUEST);
+		// The next reading of the AI starts from it.
+		assertThat(MemoirGuides.guideContent("ELECTRICITY", java.util.List.of("{}"), corrected)).contains("Quart d'heure sécurité");
+		assertThat(MemoirGuides.guideInstructions(true)).contains("mot pour mot");
+		assertThat(MemoirGuides.guideInstructions(false)).doesNotContain("guide_corrige_par_gpe");
+		jdbc.update("DELETE FROM memoir_guide");
+	}
+
+	@Test
 	void keepsTheAdditionsOfGpeApartFromTheGuide() {
 		jdbc.update("DELETE FROM memoir_guide");
 		jdbc.update("DELETE FROM guide_note WHERE code = 'ELECTRICITY'");

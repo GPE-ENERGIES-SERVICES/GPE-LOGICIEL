@@ -392,10 +392,29 @@ public class TechnicalChoiceService {
 
 	private static final Pattern PLANE_MODULES = Pattern.compile("(\\d+)\\s*modules?", Pattern.CASE_INSENSITIVE);
 
-	private static final Pattern PLANE_ORIENTATION = Pattern.compile("orient\\p{L}*\\s+(?:plein\\s+)?([\\p{L}-]+(?:[ -][\\p{L}]+)?)",
+	/** « orientation sud », « azimut 180° (nord) ». */
+	private static final Pattern PLANE_ORIENTATION = Pattern.compile(
+			"(?:orient\\p{L}*+|azimut)\\s*:?\\s*(?:-?\\d+(?:[.,]\\d+)?\\s*°\\s*)?\\(?(?:plein\\s+)?([\\p{L}-]*\\p{L}(?:[ -][\\p{L}]+)?)",
+			Pattern.CASE_INSENSITIVE);
+
+	/** The degrees of the orientation, never to be taken for those of the slope. */
+	private static final Pattern PLANE_AZIMUTH = Pattern.compile("(?:orient\\p{L}*|azimut)[^\\d,;]*\\d+(?:[.,]\\d+)?\\s*°",
 			Pattern.CASE_INSENSITIVE);
 
 	private static final Pattern PLANE_TILT = Pattern.compile("(\\d+(?:[.,]\\d+)?)\\s*°");
+
+	/** What a plane read by the AI says: « Pan Nord : 114 modules, azimut 180° (nord), inclinaison 16,3° ». */
+	record Plane(Integer modules, String orientation, BigDecimal tilt) {
+
+		static Plane of(String text) {
+			Matcher modules = PLANE_MODULES.matcher(text);
+			Matcher orientation = PLANE_ORIENTATION.matcher(text);
+			Matcher tilt = PLANE_TILT.matcher(PLANE_AZIMUTH.matcher(text).replaceAll(""));
+			return new Plane(modules.find() ? Integer.valueOf(modules.group(1)) : null,
+					orientation.find() ? cut(orientation.group(1), 60) : null, tilt.find() ? decimal(tilt.group(1)) : null);
+		}
+
+	}
 
 	/** A line read by the AI, unless one of the same text is already listed. */
 	private int addRead(Long tenderId, String kind, Read read, String text, BigDecimal value, String unit, Read plane,
@@ -404,17 +423,7 @@ public class TechnicalChoiceService {
 		if (plain.isBlank() || lines.stream().anyMatch((line) -> line.kind().equals(kind) && plain(line.text()).equals(plain))) {
 			return 0;
 		}
-		Integer modules = null;
-		String orientation = null;
-		BigDecimal tilt = null;
-		if (plane != null) {
-			Matcher found = PLANE_MODULES.matcher(plane.value());
-			modules = found.find() ? Integer.valueOf(found.group(1)) : null;
-			found = PLANE_ORIENTATION.matcher(plane.value());
-			orientation = found.find() ? cut(found.group(1), 60) : null;
-			found = PLANE_TILT.matcher(plane.value());
-			tilt = found.find() ? decimal(found.group(1)) : null;
-		}
+		Plane roof = plane == null ? new Plane(null, null, null) : Plane.of(plane.value());
 		Integer position = jdbc.queryForObject(
 				"SELECT coalesce(max(position), 0) + 1 FROM technical_line WHERE tender_id = ? AND kind = ?", Integer.class,
 				tenderId, kind);
@@ -422,8 +431,8 @@ public class TechnicalChoiceService {
 				INSERT INTO technical_line (tender_id, kind, position, text, status, value, unit, module_count, orientation,
 				    tilt, origin, document_id, page, quote, updated_by, updated_at)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'AI', ?, ?, ?, ?, ?)""", tenderId, kind, position, text.strip(),
-				STATUSES.containsKey(kind) ? (kind.equals("QUESTION") ? "TO_ASK" : "TO_CHECK") : null, value, unit, modules,
-				orientation, tilt, read.documentId(), read.page(), read.quote(), user, Timestamp.from(clock.instant()));
+				STATUSES.containsKey(kind) ? (kind.equals("QUESTION") ? "TO_ASK" : "TO_CHECK") : null, value, unit, roof.modules(),
+				roof.orientation(), roof.tilt(), read.documentId(), read.page(), read.quote(), user, Timestamp.from(clock.instant()));
 		lines.add(new Line(null, kind, text, null, null, null, null, null, null, null, "AI", null));
 		return 1;
 	}

@@ -10,14 +10,18 @@ import {
   isReliable,
   NOT_IN_DOCUMENTS,
 } from "@/lib/analysis";
+import { doubt } from "@/lib/doubt";
 import { formatDateTime } from "@/lib/format";
 import { decideField } from "@/services/analysisApi";
-import type { ExtractedField, FieldDecision, GridField, TenderAnalysis } from "@/types/analysis";
+import type { Analysis, ExtractedField, FieldDecision, GridField, TenderAnalysis } from "@/types/analysis";
 import { KeyValues } from "@/components/analysis/PartTitle";
 import { Icon } from "@/components/Icon";
+import { sourceHref } from "@/lib/source";
 
 type Props = {
   field: ExtractedField;
+  /** The analysis it comes from: the other values read say why one is contradictory. */
+  analysis: Analysis;
   grid: GridField | undefined;
   readable: boolean;
   onChanged: (analysis: TenderAnalysis) => void;
@@ -30,13 +34,14 @@ type Props = {
  * and what a user can do with it (validate, correct, reject). The same
  * everywhere a value read in the DCE is shown.
  */
-export function useFieldCheck({ field, grid, readable, onChanged, filling = false }: Props) {
+export function useFieldCheck({ field, analysis, grid, readable, onChanged, filling = false }: Props) {
   const [correcting, setCorrecting] = useState(filling);
   const [correction, setCorrection] = useState(field.correctedValue ?? field.value ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState(filling);
   const value = effectiveValue(field);
+  const reason = open ? doubt(field, analysis) : null;
 
   const decide = async (decision: FieldDecision | null, correctedValue?: string) => {
     setSaving(true);
@@ -83,7 +88,7 @@ export function useFieldCheck({ field, grid, readable, onChanged, filling = fals
             <p className="source">
               Source :{" "}
               {readable ? (
-                <a href={`/api/documents/${field.documentId}/pdf#page=${field.pageNumber}`} target="_blank" rel="noopener noreferrer">
+                <a href={sourceHref(field.documentId, field.pageNumber, field.quote)} target="_blank" rel="noopener noreferrer">
                   {field.documentName?.replace(/^.*\//, "")}, page {field.pageNumber}
                 </a>
               ) : (
@@ -94,6 +99,41 @@ export function useFieldCheck({ field, grid, readable, onChanged, filling = fals
             </p>
           )}
           {field.quote && <blockquote className="quote">« {field.quote} »</blockquote>}
+          {reason && (
+            <div className="field-doubt">
+              <p>
+                {reason.why} {reason.notice && <strong>{formatDateTime(reason.notice)}</strong>}
+              </p>
+              {reason.others.length > 0 && (
+                <ul>
+                  {reason.others.map((other) => (
+                    <li key={other.id}>
+                      <strong>{formatValue(grid?.kind, effectiveValue(other))}</strong>
+                      {other.documentId && other.pageNumber && (
+                        <>
+                          {" "}
+                          dans{" "}
+                          {analysis.documents.some((item) => item.id === other.documentId && item.readable) ? (
+                            <a
+                              href={sourceHref(other.documentId, other.pageNumber, other.quote)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {other.documentName?.replace(/^.*\//, "")}, page {other.pageNumber}
+                            </a>
+                          ) : (
+                            <>
+                              {other.documentName?.replace(/^.*\//, "")}, page {other.pageNumber}
+                            </>
+                          )}
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
 
           {field.decision && (
             <p className="hint">

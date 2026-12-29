@@ -9,6 +9,7 @@ import type {
   MemoirGuideStatus,
   MemoirStatus,
   MemoirWorkspace,
+  WritingGuide,
 } from "@/types/memoir";
 
 import { api, upload } from "./http";
@@ -263,6 +264,11 @@ export function getMemoirGuide(): Promise<MemoirGuideStatus> {
 /** Reads once the former memoirs not read yet and builds the writing guide again, in the background. */
 export function updateMemoirGuide(): Promise<MemoirGuideStatus> {
   return api("/api/memoir-library/guide", { method: "POST" });
+}
+
+/** GPE corrects the writing guide of a domain: the AI uses it at once, for free. */
+export function correctMemoirGuide(code: string, guide: WritingGuide): Promise<MemoirGuideStatus> {
+  return api(`/api/memoir-library/guide/${code}`, { method: "PUT", body: guide });
 }
 
 /** What GPE added itself to the guide of a domain; EQUIPMENT for its equipment guide. */

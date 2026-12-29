@@ -49,6 +49,8 @@ public abstract class RecordController<E extends CompanyRecord<Q>, Q> {
 
 	private final CompanyProperties properties;
 
+	private final ExpiryReader dates;
+
 	private final Clock clock;
 
 	protected RecordController(JpaRepository<E, Long> repository, Supplier<E> factory, Sort order, FileOwner owner,
@@ -59,6 +61,7 @@ public abstract class RecordController<E extends CompanyRecord<Q>, Q> {
 		this.owner = owner;
 		this.files = context.files();
 		this.properties = context.properties();
+		this.dates = context.dates();
 		this.clock = context.clock();
 	}
 
@@ -113,7 +116,8 @@ public abstract class RecordController<E extends CompanyRecord<Q>, Q> {
 
 	/**
 	 * Adds a file to the line; for a document, it becomes its current file
-	 * and the former ones stay as its history.
+	 * and the former ones stay as its history. The dates of a document, a
+	 * certification or a habilitation are read in it.
 	 */
 	@PostMapping("/{id}/files")
 	@ResponseStatus(HttpStatus.CREATED)
@@ -123,8 +127,13 @@ public abstract class RecordController<E extends CompanyRecord<Q>, Q> {
 		if (owner == null) {
 			throw CompanyRuleException.notFound();
 		}
-		found(id);
-		return files.store(owner, id, file, user.displayName());
+		E record = found(id);
+		boolean replaced = !files.of(owner, id).isEmpty();
+		CompanyFiles.FileResponse stored = files.store(owner, id, file, user.displayName());
+		if (record instanceof DatedRecord<?> dated) {
+			dated.read(dates.read(files.find(stored.id()).orElseThrow().path(), dated.usualMonths()), replaced);
+		}
+		return stored;
 	}
 
 	/** Checks needing the database (the employee of a credential exists...). */

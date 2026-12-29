@@ -19,6 +19,8 @@ const BACK_LABELS: Record<string, string> = {
   "/archives": "Retour aux archives",
   "/awards": "Retour aux marchés attribués",
   "/alerts": "Retour à Mes veilles",
+  "/administrative": "Retour à l'administratif",
+  "/responses": "Retour aux dossiers de réponse",
   "/": "Retour au tableau de bord",
 };
 

@@ -1,61 +1,35 @@
 "use client";
 
-import { useState } from "react";
-
 import { formatDate } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import { getGuideNote, saveGuideNote } from "@/services/memoirApi";
 
-/** What GPE writes itself in a guide: used by the AI as soon as it is saved, without reading anything again. */
-export function GuideNote({ code, label, rows, readOnly }: { code: string; label: string; rows: number; readOnly?: boolean }) {
+import { GuidePart, GuideText } from "./GuidePart";
+
+/** A text GPE writes itself for the AI, without anything read again: EQUIPMENT, or the domain of a writing guide. */
+export function GuideNote({ code, rows }: { code: string; rows: number }) {
   const note = useLoader(() => getGuideNote(code), `guide-note-${code}`);
-  const [draft, setDraft] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const save = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await saveGuideNote(code, draft ?? "");
-      note.reload();
-      setDraft(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Enregistrement impossible.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  if (note.error) {
+    return <p className="banner error">{note.error}</p>;
+  }
   return (
-    <div>
-      {(error || note.error) && <p className="banner error">{error ?? note.error}</p>}
-      <div className="form-grid">
-        <label className="span-all">
-          {label}
-          <textarea
-            rows={rows}
-            maxLength={10000}
-            readOnly={readOnly}
-            disabled={!note.data || busy}
-            value={draft ?? note.data?.text ?? ""}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </label>
-      </div>
-      <div className="form-actions">
-        {!readOnly && (
-          <button type="button" className="primary" disabled={busy || draft === null} onClick={save}>
-            {busy ? "Enregistrement…" : "Enregistrer"}
-          </button>
-        )}
-        {note.data?.updatedAt && (
-          <span className="muted">
+    note.data && (
+      <GuidePart
+        fields={[{ name: "text", label: "Texte", value: note.data.text, rows, maxLength: 10000 }]}
+        hint="Une liste : un titre, puis un point par ligne commençant par « - »."
+        onSave={async (values) => {
+          await saveGuideNote(code, values.text);
+          note.reload();
+        }}
+      >
+        {note.data.text ? <GuideText text={note.data.text} /> : <p className="muted">Rien d&apos;écrit.</p>}
+        {note.data.updatedAt && (
+          <p className="small muted">
             Modifié le {formatDate(note.data.updatedAt)}
             {note.data.updatedBy && ` · ${note.data.updatedBy}`}
-          </span>
+          </p>
         )}
-      </div>
-    </div>
+      </GuidePart>
+    )
   );
 }

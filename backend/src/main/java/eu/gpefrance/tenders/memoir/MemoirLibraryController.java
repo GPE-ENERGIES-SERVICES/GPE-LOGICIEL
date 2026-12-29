@@ -109,6 +109,13 @@ public class MemoirLibraryController {
 		return guides.start(user.displayName());
 	}
 
+	/** GPE corrects the writing guide of a domain itself. */
+	@PutMapping("/api/memoir-library/guide/{code}")
+	public MemoirGuides.Status correctGuide(@PathVariable String code, @Valid @RequestBody MemoirGuides.Guide request,
+			@AuthenticationPrincipal AppUserPrincipal user) {
+		return guides.correct(code, request, user.displayName());
+	}
+
 	/** What GPE added itself to the guide of a domain, or its equipment guide (EQUIPMENT). */
 	@GetMapping("/api/guide-notes/{code}")
 	public MemoirGuides.Note note(@PathVariable String code) {

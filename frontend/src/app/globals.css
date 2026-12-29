@@ -2287,6 +2287,25 @@ details summary {
   scroll-margin-top: calc(var(--topbar-height) + 1rem);
 }
 
+/* A line of a table opened by a click anywhere on it: its link covers the line. */
+.row-link {
+  position: relative;
+}
+
+.row-link:hover {
+  background: var(--row-hover);
+}
+
+.row-link a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.admin-forms > li {
+  scroll-margin-top: calc(var(--topbar-height) + 1rem);
+}
+
 /* A part that opens on request: a chevron, its title, then what it holds. */
 .fold > summary {
   display: flex;
@@ -2670,130 +2689,6 @@ details summary {
 
 .tab-panel > .card:first-child {
   margin-top: 0;
-}
-
-/* Processing of the consultation file, step by step. */
-.processing-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.4rem 1rem;
-}
-
-.processing-head h2 {
-  margin: 0;
-}
-
-.processing-summary {
-  flex: 1;
-  color: var(--muted);
-  font-size: 0.92rem;
-}
-
-.processing.working .processing-summary {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.steps {
-  margin: 1rem 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.step {
-  display: grid;
-  grid-template-columns: 1.9rem minmax(0, 1fr);
-  gap: 0.75rem;
-  padding-bottom: 0.9rem;
-  position: relative;
-}
-
-.step:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  left: 0.9rem;
-  top: 1.9rem;
-  bottom: 0;
-  width: 2px;
-  background: var(--border);
-}
-
-.step-marker {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.9rem;
-  height: 1.9rem;
-  border: 2px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.step-running .step-marker {
-  border-color: var(--primary);
-  color: var(--primary);
-  box-shadow: 0 0 0 4px var(--primary-soft);
-}
-
-.step-done .step-marker {
-  border-color: var(--success);
-  background: var(--success-soft);
-  color: var(--success);
-}
-
-.step-error .step-marker {
-  border-color: var(--warning);
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-
-.step-off {
-  opacity: 0.7;
-}
-
-.step-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.6rem;
-  padding-top: 0.25rem;
-}
-
-.step-state {
-  color: var(--muted);
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.step-running .step-state {
-  color: var(--primary);
-  font-weight: 700;
-}
-
-.step-time {
-  margin-left: auto;
-  color: var(--accent);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.step-body .progress-track {
-  margin-top: 0.4rem;
-}
-
-.step-detail {
-  margin: 0.3rem 0 0;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-
-.step-action {
-  margin-top: 0.45rem;
 }
 
 /* Identity card of a tender: what it is, what matters, what to do. */
@@ -4361,7 +4256,6 @@ button.primary,
   font-weight: 600;
 }
 
-.step-marker .icon,
 .journey-mark .icon {
   display: block;
 }
@@ -4875,7 +4769,7 @@ select.status-dismissed {
 }
 
 .tech-items-list button[aria-current="true"] {
-  background: var(--accent-soft, #e8f0fb);
+  background: var(--primary-soft);
 }
 
 .tech-item-name {
@@ -8504,4 +8398,148 @@ button[data-working]:has(> svg:only-child) > svg {
 
 .ask-part ul > li {
   gap: 0.1rem;
+}
+
+/* The technical choices: parts to open one after the other, texts always read in full. */
+.tech-part {
+  border-top: 1px solid var(--border);
+}
+
+.tech-part > summary {
+  padding: 0.85rem 0;
+  cursor: pointer;
+}
+
+.tech-part > summary .fold-title {
+  font-size: 1.02rem;
+}
+
+.tech-part > .fold-body {
+  padding: 0.25rem 0 1.5rem;
+}
+
+.tech-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.ai-mark {
+  padding: 0 0.3rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.tech-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem 1.25rem;
+  align-items: start;
+  margin-bottom: 1.25rem;
+}
+
+.tech-field,
+.tech-solution {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+}
+
+.tech-solution {
+  gap: 0.9rem;
+}
+
+.tech-field-wide {
+  grid-column: 1 / -1;
+}
+
+.tech-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.tech-choices textarea {
+  width: 100%;
+  min-height: 0;
+  field-sizing: content;
+}
+
+.tech-picks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.tech-field .tech-picks {
+  margin: 0;
+}
+
+.tech-lines td {
+  vertical-align: top;
+}
+
+.tech-lines select {
+  width: 9.5rem;
+}
+
+.tech-line-text {
+  min-width: 16rem;
+}
+
+.tech-line-answer {
+  width: 34%;
+}
+
+.tech-line-subject {
+  padding-top: 1rem;
+  text-align: left;
+}
+
+.tech-add > input {
+  flex: 1;
+  max-width: 34rem;
+}
+
+.tech-items-list button {
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  justify-items: start;
+  white-space: normal;
+}
+
+/* What runs in the background, on the mark of its tab: nothing moves in the page. */
+.journey-running {
+  border: 2px solid var(--primary-soft);
+  border-top-color: var(--primary);
+  animation: memoir-spin 0.9s linear infinite;
+}
+
+.journey-failed {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* Several findings under one label: a plain list, the label written once. */
+.read-points dd > ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0 0 0 1.1rem;
+}
+
+/* Why a value is contradictory: the other ones read, each with its document. */
+.field-doubt p,
+.field-doubt ul {
+  margin: 0.3rem 0;
+}
+
+.field-doubt ul {
+  padding-left: 1.1rem;
 }

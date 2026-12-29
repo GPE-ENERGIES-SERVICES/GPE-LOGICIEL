@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
@@ -211,7 +212,8 @@ function AlertList() {
     <>
       <h1>Mes veilles</h1>
       <p className="muted">
-        Recherches enregistrées : les consultations en cours qui correspondent, et les nouvelles depuis votre dernière visite.
+        Recherches enregistrées : les consultations en cours qui correspondent, et les nouvelles depuis votre dernière visite.{" "}
+        <Link href="/settings/notifications">Les recevoir par mail</Link>
       </p>
       {!creating && (
         <p>

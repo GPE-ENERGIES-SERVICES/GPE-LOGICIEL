@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 
 import { AiCostHint } from "@/components/AiProgress";
 import { DceProgress, isAnalysing } from "@/components/analysis/DceProgress";
+import { Arguments, Choice, Conclusion, ToSettle, type FollowUp } from "@/components/analysis/DecisionSection";
 import { FieldItem } from "@/components/analysis/FieldItem";
 import { KeyValues } from "@/components/analysis/PartTitle";
 import { Block } from "@/components/analysis/SpecialAnalyses";
@@ -31,7 +32,7 @@ import {
   startAnalysis,
   validateAnalysis,
 } from "@/services/analysisApi";
-import { getDossiers } from "@/services/documentApi";
+import { allowAutoAnalysis, getDossiers } from "@/services/documentApi";
 import type {
   Analysis,
   ExtractedField,
@@ -137,6 +138,7 @@ function MissingFields({
           <FieldItem
             key={field.id}
             field={field}
+            analysis={analysis}
             grid={chosen}
             readable={false}
             onChanged={onChanged}
@@ -188,6 +190,7 @@ function FieldGroup({
           <FieldItem
             key={field.id}
             field={field}
+            analysis={analysis}
             grid={grid}
             readable={
               field.documentId !== null && readable.has(field.documentId)
@@ -203,20 +206,29 @@ function FieldGroup({
 function SummarySheet({
   data,
   analysis,
-  decision,
+  tenderId,
+  followUp,
   onChanged,
 }: {
+  tenderId: number;
   data: TenderAnalysis;
   analysis: Analysis;
-  decision?: ReactNode;
+  followUp: FollowUp;
   onChanged: (analysis: TenderAnalysis) => void;
 }) {
-  const groups = fieldsByKey(analysis);
+  // A point the arguments already quote is not listed a second time.
+  const quoted = new Set(analysis.decision?.obstacles.map((point) => point.quote).filter(Boolean));
+  const shown: Analysis = {
+    ...analysis,
+    fields: analysis.fields.filter((field) => field.key !== "attention_points" || !quoted.has(field.quote)),
+  };
+  const groups = fieldsByKey(shown);
   const points = attentionPoints(analysis, data.grid);
   const toCheck = data.grid.flatMap((grid) => {
     const items = (groups.get(grid.key) ?? [])
       .map((field) => ({ field, reason: checkReason(field) }))
-      .filter((item) => item.reason !== null);
+      // What the documents do not say is listed at the foot of its own part, never twice.
+      .filter((item) => item.reason !== null && (item.field.state !== "NOT_INDICATED" || grid.section === "TECHNICAL"));
     // Several answers of a list on one line: they are read one by one in their tab.
     if (grid.multiple && items.length > 1) {
       const reasons = [...new Set(items.map((item) => item.reason))].join(", ");
@@ -231,6 +243,8 @@ function SummarySheet({
   const notAnalysed = analysis.documents.filter(
     (document) => !document.analysed,
   );
+  const checks = analysis.decision?.checks.length ?? 0;
+  const nothingLeft = checks === 0 && toCheck.length === 0 && notAnalysed.length === 0;
 
 
   const essential = (name: SummarySection) =>
@@ -251,7 +265,7 @@ function SummarySheet({
               <FieldGroup
                 key={grid.key}
                 grid={grid}
-                analysis={analysis}
+                analysis={shown}
                 onChanged={onChanged}
               />
             ))}
@@ -275,8 +289,8 @@ function SummarySheet({
     ).length;
     return `${answered} sur ${grids.length} renseignée${grids.length > 1 ? "s" : ""}`;
   };
-  const attention =
-    points.length + essential("ATTENTION").reduce((sum, grid) => sum + (isFound(groups.get(grid.key) ?? []) ? groups.get(grid.key)!.length : 0), 0);
+  const risks =
+    points.length + (analysis.decision?.obstacles.length ?? 0) + essential("ATTENTION").reduce((sum, grid) => sum + (isFound(groups.get(grid.key) ?? []) ? groups.get(grid.key)!.length : 0), 0);
   const plural = (count: number, word: string) =>
     `${count} ${word}${count > 1 ? "s" : ""}`;
 
@@ -286,30 +300,37 @@ function SummarySheet({
       <SubSteps
         label="Parties de la fiche IA"
         steps={[
-          ...(decision
-            ? [{ id: "decision", label: "Go / No-Go", tone: "accent" as const, content: decision }]
-            : []),
           {
             id: "glance",
             label: "En un coup d'œil",
             tone: "accent",
             content: (
               <Block icon="eye" tone="accent" title="En un coup d'œil" count={found("AT_A_GLANCE")}>
+                <Conclusion analysis={analysis} />
                 {section("AT_A_GLANCE")}
+                <Choice tenderId={tenderId} followUp={followUp} />
               </Block>
             ),
           },
           {
             id: "attention",
-            label: "Points d'attention",
+            label: "Atouts et risques",
             tone: "danger",
             content: (
               <Block
                 icon="warning"
                 tone="danger"
-                title="Points d'attention"
-                count={attention > 0 ? plural(attention, "point") + " à surveiller" : "rien à signaler"}
+                title="Atouts et risques"
+                count={
+                  [
+                    analysis.decision && plural(analysis.decision.strengths.length, "atout"),
+                    risks > 0 ? plural(risks, "risque") : "aucun risque relevé",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                }
               >
+                <Arguments analysis={analysis} />
                 {points.length > 0 && (
                   <ul className="attention">
                     {points.map((point) => (
@@ -328,18 +349,25 @@ function SummarySheet({
           },
           {
             id: "check",
-            label: "À vérifier",
-            tone: toCheck.length === 0 && notAnalysed.length === 0 ? "muted" : "warning",
+            label: "À régler",
+            tone: nothingLeft ? "muted" : "warning",
             content: (
               <Block
                 icon="warning"
-                tone={toCheck.length === 0 && notAnalysed.length === 0 ? "muted" : "warning"}
-                title="À vérifier"
-                count={toCheck.length === 0 && notAnalysed.length === 0 ? "rien à signaler" : plural(toCheck.length, "point")}
+                tone={nothingLeft ? "muted" : "warning"}
+                title="À régler"
+                count={nothingLeft ? "rien à signaler" : plural(checks + toCheck.length, "point")}
               >
-                {toCheck.length === 0 && notAnalysed.length === 0 ? (
-                  <p className="muted">Rien à signaler.</p>
-                ) : (
+                <ToSettle analysis={analysis} />
+                {checks > 0 && (
+                  <p className="hint">
+                    Les questions à envoyer et leurs réponses se notent dans <a href="#cctp">CCTP et choix techniques</a>.
+                  </p>
+                )}
+                {nothingLeft && <p className="muted">Rien à signaler.</p>}
+                {(toCheck.length > 0 || notAnalysed.length > 0) && (
+                  <div className="read-part">
+                  <h4>À vérifier dans le DCE</h4>
                   <ul className="to-check">
                     {toCheck.map((item) => (
                       <li key={item.id}>
@@ -356,6 +384,7 @@ function SummarySheet({
                       </li>
                     )}
                   </ul>
+                  </div>
                 )}
               </Block>
             ),
@@ -399,7 +428,16 @@ function SummarySheet({
  * Summary sheet of the consultation file: state of the AI analysis, the
  * extracted information with their sources, and the human validation.
  */
-export function AnalysisSection({ tenderId, decision }: { tenderId: number; decision?: ReactNode }) {
+export function AnalysisSection({
+  tenderId,
+  retained,
+  followUp,
+}: {
+  tenderId: number;
+  /** Within the criteria of the company: its file is analysed by itself once read. */
+  retained: boolean;
+  followUp: FollowUp;
+}) {
   const loaded = useLoader(() => getTenderAnalysis(tenderId), String(tenderId));
   const dossiers = useLoader(() => getDossiers(tenderId), String(tenderId));
   // The analysis as returned by the last decision, until the next reload.
@@ -552,6 +590,28 @@ export function AnalysisSection({ tenderId, decision }: { tenderId: number; deci
         </p>
       )}
       {readingNow && <ProgressBar {...readingNow} />}
+      {reading && latestDossier && retained && data.configured && (
+        <p className="hint">
+          {latestDossier.autoAnalysis !== false
+            ? "L'analyse partira toute seule 2 minutes après la lecture ; vous pourrez encore l'annuler. "
+            : "Lancement automatique arrêté : vous lancerez l'analyse ici, une fois la lecture finie. "}
+          <button
+            type="button"
+            className="link-button"
+            onClick={async () => {
+              setStartError(null);
+              try {
+                await allowAutoAnalysis(latestDossier.id, latestDossier.autoAnalysis === false);
+                refreshData(String(tenderId));
+              } catch (err) {
+                setStartError(err instanceof Error ? err.message : "Changement impossible.");
+              }
+            }}
+          >
+            {latestDossier.autoAnalysis !== false ? "Ne pas lancer automatiquement" : "Relancer automatiquement"}
+          </button>
+        </p>
+      )}
 
       {analysis && (
         <p className="analysis-meta">
@@ -630,7 +690,8 @@ export function AnalysisSection({ tenderId, decision }: { tenderId: number; deci
         <SummarySheet
           data={data}
           analysis={analysis}
-          decision={decision}
+          tenderId={tenderId}
+          followUp={followUp}
           onChanged={setSaved}
         />
       )}

@@ -36,17 +36,17 @@ function reader(analysis: TenderAnalysis, tenderId: number): Reader {
         .filter((field) => field.key === key && field.state !== "NOT_INDICATED" && field.decision !== "REJECTED")
         .map((field) => ({
           text: shown(grids.get(key)?.kind, (field.correctedValue ?? field.value ?? "").trim()),
-          source: { field, grid: grids.get(key), readable: field.documentId !== null && readable.has(field.documentId), tenderId },
+          source: {
+            field,
+            analysis: analysis.latest!,
+            grid: grids.get(key),
+            readable: field.documentId !== null && readable.has(field.documentId),
+            tenderId,
+          },
         }))
         .filter((value) => value.text !== ""),
     label: (key) => labels.get(key) ?? key,
   };
-}
-
-/** « Reseaux_indA.pdf, page 1 », without the folders of the DCE. */
-function documentOf(source: ReadSource | null): string | null {
-  const name = source?.field.documentName?.replace(/^.*\//, "");
-  return name ? `${name}, page ${source?.field.pageNumber}` : null;
 }
 
 /** A value as the fiche IA shows it: a date as « 07/08/2026 à 12:00 », an amount in euros. */
@@ -97,10 +97,10 @@ function withQuantities(equipment: EquipmentLine[], quantities: EquipmentLine[])
   return [...lines, ...quantities.filter((line) => !placed.has(line))];
 }
 
-/** One point per answer; the answers of a list after the first keep the label empty, so it reads as a list. */
+/** One point per answer: the tab writes their label once, then the list. */
 function points(read: Reader, key: string, level?: ReadPoint["level"]): ReadPoint[] {
-  return read.values(key).map((value, index) => ({
-    label: index === 0 ? read.label(key) : "",
+  return read.values(key).map((value) => ({
+    label: read.label(key),
     text: value.text,
     source: value.source,
     ...(level ? { level } : {}),
@@ -176,7 +176,6 @@ export async function getCctpAnalysis(tenderId: number): Promise<CctpAnalysis> {
     read.values(key).map((value) => ({
       item,
       power: value.text,
-      document: documentOf(value.source),
       source: value.source,
     }));
   const power = [

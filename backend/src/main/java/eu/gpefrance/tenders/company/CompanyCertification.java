@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Size;
 /** A certification, qualification (Qualifelec, RGE, MASE...) or label of the company, with its proof. */
 @Entity
 @Table(name = "company_certification")
-public class CompanyCertification extends CompanyRecord<CompanyCertification.Request> {
+public class CompanyCertification extends DatedRecord<CompanyCertification.Request> {
 
 	public enum Kind {
 
@@ -43,9 +43,6 @@ public class CompanyCertification extends CompanyRecord<CompanyCertification.Req
 	@Column(name = "obtained_on")
 	private LocalDate obtainedOn;
 
-	@Column(name = "expires_on")
-	private LocalDate expiresOn;
-
 	@Override
 	void apply(Request request) {
 		CompanyRuleException.checkOrder(request.obtainedOn(), request.expiresOn(), request.name());
@@ -54,13 +51,17 @@ public class CompanyCertification extends CompanyRecord<CompanyCertification.Req
 		organism = Texts.clean(request.organism());
 		number = Texts.clean(request.number());
 		scope = Texts.clean(request.scope());
-		obtainedOn = request.obtainedOn();
-		expiresOn = request.expiresOn();
+		typed(request.obtainedOn(), request.expiresOn());
 	}
 
 	@Override
-	LocalDate endsOn() {
-		return expiresOn;
+	LocalDate startsOn() {
+		return obtainedOn;
+	}
+
+	@Override
+	void startOn(LocalDate day) {
+		obtainedOn = day;
 	}
 
 	@Override

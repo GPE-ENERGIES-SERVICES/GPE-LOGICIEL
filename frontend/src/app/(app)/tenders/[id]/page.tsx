@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 
 import { AnalysisSection } from "@/components/analysis/AnalysisSection";
-import { DecisionSection, VerdictBadge } from "@/components/analysis/DecisionSection";
+import { VerdictBadge } from "@/components/analysis/DecisionSection";
 import { FinancialSection } from "@/components/analysis/FinancialSection";
 import { CctpSection, RcCcapSection } from "@/components/analysis/SpecialAnalyses";
 import { DocumentsSection } from "@/components/DocumentsSection";
@@ -13,7 +13,6 @@ import { EstimatesSection } from "@/components/estimate/EstimatesSection";
 import { MemoirsSection } from "@/components/memoir/MemoirsSection";
 import { Fold } from "@/components/Fold";
 import { NoticeHistory } from "@/components/NoticeHistory";
-import { ProcessingPanel } from "@/components/ProcessingPanel";
 import { AdministrativeSection } from "@/components/AdministrativeSection";
 import { TechnicalSection } from "@/components/TechnicalSection";
 import { ResponseSection } from "@/components/ResponseSection";
@@ -39,6 +38,7 @@ import {
 import { consultationUrl } from "@/lib/dceUrl";
 import { backLink } from "@/lib/navigation";
 import { useJourney } from "@/lib/useJourney";
+import { useProcessing } from "@/lib/useProcessing";
 import { useLoader } from "@/lib/useLoader";
 import { effectiveValue, isReliable } from "@/lib/analysis";
 import { getTenderAnalysis } from "@/services/analysisApi";
@@ -200,6 +200,7 @@ function TenderDetails() {
     `${id}/${saved?.followUpStatus ?? ""}`,
   );
   const journey = useJourney(Number(id));
+  const processing = useProcessing(Number(id));
   const analysis = useLoader(() => getTenderAnalysis(Number(id)), id);
   const tender = saved ?? loaded.data;
 
@@ -547,11 +548,6 @@ function TenderDetails() {
         </div>
       </header>
 
-      <ProcessingPanel
-        tenderId={tender.id}
-        retained={tender.retained ?? null}
-      />
-
       <Tabs
         label="Sections de l'appel d'offres"
         tabs={[
@@ -559,6 +555,7 @@ function TenderDetails() {
             id: "dce",
             label: "DCE et documents",
             step: journey.dce,
+            processing: processing.reading,
             content: (
               <section className="card section tone-muted">
                 <h2>Documents (DCE)</h2>
@@ -573,17 +570,14 @@ function TenderDetails() {
             id: "fiche",
             label: "Fiche IA",
             step: journey.summary,
+            processing: processing.summary,
             content: (
               <section className="card section tone-violet">
                 <h2>Analyse du DCE</h2>
                 <AnalysisSection
                   tenderId={tender.id}
-                  decision={
-                    <DecisionSection
-                      tenderId={tender.id}
-                      followUp={{ status: tender.followUpStatus, by: tender.followUpBy, at: tender.followUpAt }}
-                    />
-                  }
+                  retained={tender.retained === true}
+                  followUp={{ status: tender.followUpStatus, by: tender.followUpBy, at: tender.followUpAt }}
                 />
               </section>
             ),
@@ -626,6 +620,7 @@ function TenderDetails() {
             id: "chiffrage",
             label: "Étude du chiffrage",
             step: journey.estimate,
+            processing: processing.financial,
             content: (
               <section className="card section tone-success">
                 <h2>Étude du chiffrage</h2>

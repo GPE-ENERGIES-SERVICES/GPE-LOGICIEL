@@ -1,23 +1,18 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
 
-import { AiCostHint } from "@/components/AiProgress";
 import { DomainFilter } from "@/components/DomainFilter";
-import { GuideNote } from "@/components/GuideNote";
 import { Pager, pageOf } from "@/components/Pager";
-import { ProgressBar } from "@/components/ProgressBar";
 import { ACTIVITY_LABELS, formatDate, normalizeText } from "@/lib/format";
-import { useFinishing } from "@/lib/useFinishing";
 import { useLoader } from "@/lib/useLoader";
 import {
   deleteFormerMemoir,
   formerMemoirUrl,
   getLibrary,
-  getMemoirGuide,
   importFormerMemoir,
   updateFormerMemoir,
-  updateMemoirGuide,
 } from "@/services/memoirApi";
 
 /**
@@ -39,21 +34,6 @@ export default function MemoirLibraryPage() {
       words.every((word) => normalizeText(`${entry.title} ${entry.context ?? ""} ${entry.fileName}`).includes(word)),
   );
   const forAi = listed.filter((entry) => entry.useForAi && entry.textChars > 0).length;
-  const guide = useLoader(() => getMemoirGuide(), "memoir-guide");
-  const running = guide.data?.progress.running ?? false;
-  const finishing = useFinishing(running, !guide.data?.progress.error);
-  const toRead = (guide.data?.domains ?? []).reduce((sum, domain) => sum + domain.toRead, 0);
-  const outdated = (guide.data?.domains ?? []).some((domain) => !domain.upToDate);
-
-  // The update runs in the background: its progress is read again until it ends.
-  useEffect(() => {
-    if (!running) {
-      return;
-    }
-    const timer = window.setTimeout(guide.reload, 3000);
-    return () => window.clearTimeout(timer);
-  }, [running, guide.data, guide.reload]);
-
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const element = event.currentTarget;
@@ -88,111 +68,11 @@ export default function MemoirLibraryPage() {
       {(error || library.error) && <p className="banner error">{error ?? library.error}</p>}
 
       <section className="card">
-        <h2>Guide de rédaction</h2>
-        <p className="muted">
-          L&apos;IA lit chaque mémoire de la bibliothèque une seule fois et en tire un guide par domaine : le ton, le plan
-          habituel et ce que GPE dit sur chaque thème. Pour rédiger une section, elle ne reçoit que la partie du guide qui la
-          concerne. Un mémoire modèle choisi dans un mémoire reste suivi de plus près.
-        </p>
-        {guide.data && guide.data.domains.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>Domaine</th>
-                <th>Mémoires</th>
-                <th>Guide</th>
-              </tr>
-            </thead>
-            <tbody>
-              {guide.data.domains.map((domain) => (
-                <tr key={domain.activityCode}>
-                  <td>{ACTIVITY_LABELS[domain.activityCode] ?? "Sans domaine"}</td>
-                  <td>
-                    {domain.memoirs}
-                    {domain.toRead > 0 && <span className="muted"> · {domain.toRead} à lire</span>}
-                  </td>
-                  <td>
-                    {domain.upToDate ? (
-                      `À jour du ${formatDate(domain.builtAt)}`
-                    ) : (
-                      <span className="badge urgent">{domain.builtAt ? "À mettre à jour" : "Pas encore construit"}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {guide.data?.progress.error && !running && <p className="banner error">{guide.data.progress.error}</p>}
-        {guide.data && (running || finishing) && (
-          <ProgressBar
-            value={finishing ? 1 : guide.data.progress.done / Math.max(1, guide.data.progress.total)}
-            label={finishing ? "Guide à jour" : `L'IA lit les mémoires et construit le guide : étape ${guide.data.progress.done} / ${guide.data.progress.total}`}
-          />
-        )}
-        <div className="form-actions">
-          <button
-            type="button"
-            className="primary"
-            disabled={running || !outdated}
-            aria-busy={running}
-            onClick={async () => {
-              setError(null);
-              try {
-                await updateMemoirGuide();
-                guide.reload();
-              } catch (err) {
-                setError(err instanceof Error ? err.message : "Mise à jour impossible.");
-              }
-            }}
-          >
-            {running
-              ? "Mise à jour en cours…"
-              : outdated
-                ? `Mettre à jour le guide${toRead > 0 ? ` (${toRead} mémoire${toRead > 1 ? "s" : ""} à lire)` : ""}`
-                : "Guide à jour"}
-          </button>
-          <AiCostHint kinds={["MEMOIR_DIGEST", "MEMOIR_GUIDE"]} />
-        </div>
-        {(guide.data?.domains ?? []).map(
-          (domain) =>
-            domain.guide && (
-              <details key={domain.activityCode}>
-                <summary>Lire et compléter : {ACTIVITY_LABELS[domain.activityCode] ?? "Sans domaine"}</summary>
-                <GuideNote
-                  code={domain.activityCode}
-                  label="Ajouts de GPE (l'IA les suit en priorité ; ils restent quand le guide est mis à jour)"
-                  rows={5}
-                />
-                <h3>Ton</h3>
-                <p>{domain.guide.ton}</p>
-                <h3>Plan habituel</h3>
-                <p className="description">{domain.guide.plan_habituel.join("\n")}</p>
-                {domain.guide.themes.map((theme) => (
-                  <div key={theme.theme}>
-                    <h3>{theme.theme}</h3>
-                    <ul>
-                      {theme.a_dire.map((line) => (
-                        <li key={line}>{line}</li>
-                      ))}
-                    </ul>
-                    {theme.formulations.map((line) => (
-                      <p key={line} className="muted">
-                        « {line} »
-                      </p>
-                    ))}
-                  </div>
-                ))}
-              </details>
-            ),
-        )}
-      </section>
-
-      <section className="card">
         <h2>Mémoires de la bibliothèque</h2>
         <p className="muted">
           L&apos;IA s&apos;en inspire pour le style, le vocabulaire et la façon de présenter GPE ; elle ne reprend jamais un ancien
-          chantier ou une ancienne information sans qu&apos;ils figurent dans les données actuelles de l&apos;entreprise.
+          chantier ou une ancienne information sans qu&apos;ils figurent dans les données actuelles de l&apos;entreprise. Après un
+          ajout, mettez à jour le <Link href="/settings/guides">guide de rédaction</Link>.
         </p>
         {library.data && library.data.length > 0 && (
           <div className="inline-form">

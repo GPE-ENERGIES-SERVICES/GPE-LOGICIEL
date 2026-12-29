@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import eu.gpefrance.tenders.analysis.FinancialResult.Point;
+import eu.gpefrance.tenders.document.QuoteText;
 import eu.gpefrance.tenders.document.SpreadsheetText;
 import tools.jackson.databind.JsonNode;
 
@@ -99,9 +100,9 @@ final class FinancialReader {
 			return false;
 		}
 		Optional<String> line = SpreadsheetText.rowLine(page, row);
-		String compactQuote = CitationVerifier.compact(quote);
+		String compactQuote = QuoteText.compact(quote);
 		return line.isPresent() && compactQuote.length() >= 3
-				&& CitationVerifier.compact(line.get()).contains(compactQuote);
+				&& QuoteText.compact(line.get()).contains(compactQuote);
 	}
 
 	private static String text(JsonNode node) {

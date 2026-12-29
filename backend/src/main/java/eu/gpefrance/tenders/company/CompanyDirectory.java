@@ -133,8 +133,22 @@ public class CompanyDirectory {
 
 	@Transactional(readOnly = true)
 	public Overview overview() {
-		LocalDate today = LocalDate.now(clock);
 		int days = properties.expiryWarningDays();
+		Map<Long, List<CompanyFiles.FileResponse>> documentFiles = files.byOwner(FileOwner.DOCUMENT);
+		long withoutFile = documents.findAll()
+			.stream()
+			.filter(document -> !documentFiles.containsKey(document.getId()))
+			.count();
+		Map<String, Long> counts = Map.of("activities", activities.count(), "employees", employees.count(),
+				"equipment", equipment.count(), "certifications", certifications.count(), "references",
+				references.count(), "documents", documents.count());
+		return new Overview(counts, expiries(days), days, withoutFile);
+	}
+
+	/** What has expired or expires within these days, the soonest first. */
+	@Transactional(readOnly = true)
+	public List<Expiry> expiries(int days) {
+		LocalDate today = LocalDate.now(clock);
 		Map<Long, String> names = employees.findAll()
 			.stream()
 			.collect(Collectors.toMap(Employee::getId, Employee::title));
@@ -145,15 +159,7 @@ public class CompanyDirectory {
 				days);
 		add(expiries, "EQUIPMENT", equipment.findAll(), item -> null, today, days);
 		expiries.sort(Comparator.comparing(Expiry::endsOn));
-		Map<Long, List<CompanyFiles.FileResponse>> documentFiles = files.byOwner(FileOwner.DOCUMENT);
-		long withoutFile = documents.findAll()
-			.stream()
-			.filter(document -> !documentFiles.containsKey(document.getId()))
-			.count();
-		Map<String, Long> counts = Map.of("activities", activities.count(), "employees", employees.count(),
-				"equipment", equipment.count(), "certifications", certifications.count(), "references",
-				references.count(), "documents", documents.count());
-		return new Overview(counts, List.copyOf(expiries), days, withoutFile);
+		return List.copyOf(expiries);
 	}
 
 	/** The company as a bid presents it, on a day: what is valid then, read from its sources. */

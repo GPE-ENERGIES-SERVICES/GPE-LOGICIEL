@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Fold } from "@/components/Fold";
 import { formatDateTime } from "@/lib/format";
@@ -16,19 +16,9 @@ import type {
 } from "@/types/analysis";
 import type { FollowUpStatus } from "@/types/tender";
 import { KeyValues, PartTitle, type Tone } from "@/components/analysis/PartTitle";
-import { Block } from "@/components/analysis/SpecialAnalyses";
 import { Icon } from "@/components/Icon";
 import { SourceMark } from "@/components/SourceMark";
-
-const VERDICT_LABELS: Record<Verdict, string> = {
-  GO: "GO : ça vaut le coup",
-  GO_CONDITIONS: "GO sous conditions",
-  NO_GO: "NO-GO : à laisser passer",
-  INSUFFICIENT: "Informations insuffisantes",
-  PRIORITY: "À étudier en priorité",
-  EXAMINE: "À examiner",
-  POOR_FIT: "Peu adapté a priori",
-};
+import { sourceHref } from "@/lib/source";
 
 /** The colour of a verdict; the former verdicts keep theirs. */
 const BLOCK_TONES: Record<Verdict, Tone> = {
@@ -45,7 +35,7 @@ const SHORT_VERDICTS: Record<Verdict, string> = {
   GO: "GO",
   GO_CONDITIONS: "GO sous conditions",
   NO_GO: "NO-GO",
-  INSUFFICIENT: "Go / No-Go : infos insuffisantes",
+  INSUFFICIENT: "Infos insuffisantes",
   PRIORITY: "À étudier en priorité",
   EXAMINE: "À examiner",
   POOR_FIT: "Peu adapté",
@@ -102,7 +92,7 @@ function PointSource({
             <span className="source">
               {document.readable ? (
                 <a
-                  href={`/api/documents/${document.id}/pdf#page=${point.page}`}
+                  href={sourceHref(document.id, point.page, point.quote)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -199,41 +189,26 @@ function More({ count, children }: { count: number; children: ReactNode }) {
   return count > 0 ? <Fold title={`Voir ${count} de plus`}>{children}</Fold> : null;
 }
 
-function DecisionSheet({ analysis }: { analysis: Analysis }) {
-  const decision = analysis.decision!;
-  const documentName = (id: number | null) =>
-    shortName(analysis.documents.find((document) => document.id === id)?.fileName);
-  const readable = (id: number | null) =>
-    analysis.documents.some((document) => document.id === id && document.readable);
-  const checks = (items: DecisionCheck[]) => (
-    <ul className="decision-checks">
-      {items.map((check, index) => (
-        <li key={index}>
-          {check.action}
-          {(check.reason || documentName(check.documentId)) && (
-            <span className="decision-check-why">
-              {check.reason}{" "}
-              {documentName(check.documentId) && (
-                <SourceMark
-                  name={documentName(check.documentId)!}
-                  href={readable(check.documentId) ? `/api/documents/${check.documentId}/pdf` : null}
-                />
-              )}
-            </span>
-          )}
-        </li>
-      ))}
-    </ul>
-  );
+/** The opinion of the AI in one sentence; its verdict is on the head of the tender. */
+export function Conclusion({ analysis }: { analysis: Analysis }) {
+  const conclusion = analysis.decision?.conclusion;
+  return conclusion ? (
+    <div className="decision">
+      <p className="decision-conclusion">
+        <Lead text={conclusion} max={160} />
+      </p>
+    </div>
+  ) : null;
+}
 
+/** Why go, and what may make GPE give up. */
+export function Arguments({ analysis }: { analysis: Analysis }) {
+  const decision = analysis.decision;
+  if (!decision) {
+    return null;
+  }
   return (
     <div className="decision">
-      {decision.conclusion && (
-        <p className="decision-conclusion">
-          <Lead text={decision.conclusion} max={160} />
-        </p>
-      )}
-
       <div className="read-grid decision-columns">
         <div className="read-part tone-success">
           <h4>
@@ -255,37 +230,54 @@ function DecisionSheet({ analysis }: { analysis: Analysis }) {
           </More>
         </div>
       </div>
-
-      {decision.checks.length > 0 && (
-        <div className="read-part tone-warning decision-to-lift">
-          <h4>
-            <PartTitle icon="clipboard" tone="warning">
-              À trancher avant de décider
-            </PartTitle>
-          </h4>
-          {checks(decision.checks.slice(0, SHOWN))}
-          <More count={decision.checks.length - SHOWN}>{checks(decision.checks.slice(SHOWN))}</More>
-        </div>
-      )}
-      <p className="hint">Avis de l&apos;IA, à confirmer. ✓ : extrait retrouvé dans le document.</p>
     </div>
   );
 }
 
-/**
- * Decision help read with the analysis of the consultation file: verdict,
- * arguments, obstacles, checks and limits. It only shows what was stored:
- * displaying it never starts an analysis.
- */
+/** What GPE must settle before it decides. */
+export function ToSettle({ analysis }: { analysis: Analysis }) {
+  const checks = analysis.decision?.checks ?? [];
+  const list = (items: DecisionCheck[]) => (
+    <ul className="decision-checks">
+      {items.map((check, index) => {
+        const document = analysis.documents.find((item) => item.id === check.documentId);
+        return (
+          <li key={index}>
+            {check.action}
+            {(check.reason || document) && (
+              <span className="decision-check-why">
+                {check.reason}{" "}
+                {document && (
+                  <SourceMark
+                    name={shortName(document.fileName)!}
+                    href={document.readable ? `/api/documents/${document.id}/pdf` : null}
+                  />
+                )}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  return checks.length > 0 ? (
+    <div className="decision read-part">
+      <h4>À trancher avant de décider</h4>
+      {list(checks.slice(0, SHOWN))}
+      <More count={checks.length - SHOWN}>{list(checks.slice(SHOWN))}</More>
+    </div>
+  ) : null;
+}
+
 /** Where the tender stands for GPE, as its follow-up says. */
-type FollowUp = {
+export type FollowUp = {
   status: FollowUpStatus;
   by: string | null;
   at: string | null;
 };
 
 /** The decision of GPE, recorded in the follow-up of the tender: the AI only advises. */
-function Choice({
+export function Choice({
   tenderId,
   followUp,
 }: {
@@ -358,59 +350,14 @@ function Choice({
   );
 }
 
-export function DecisionSection({
-  tenderId,
-  followUp,
-}: {
-  tenderId: number;
-  followUp?: FollowUp;
-}) {
-  const loaded = useLoader(() => getTenderAnalysis(tenderId), String(tenderId));
-  const analysis = loaded.data?.latest ?? null;
-  const running =
-    analysis?.status === "PENDING" ||
-    analysis?.status === "PROCESSING" ||
-    analysis?.status === "RETRY_WAITING";
-  const { reload } = loaded;
-
-  // An analysis in progress: refresh until it is over.
-  useEffect(() => {
-    if (!running) {
-      return;
-    }
-    const timer = window.setInterval(reload, 5000);
-    return () => window.clearInterval(timer);
-  }, [running, reload]);
-
-  if (running || !analysis || analysis.status !== "DONE") {
-    // The summary sheet below says where the analysis stands.
-    return null;
-  }
-  if (!analysis.decision) {
-    return (
-      <p className="hint">
-        Cette analyse a été faite avant l&apos;aide à la décision : relancez-la pour obtenir un Go / No-Go
-        (nouvel appel à l&apos;IA, payant).
-      </p>
-    );
-  }
-  const verdict = analysis.decision.verdict;
-  return (
-    <Block icon="award" tone={BLOCK_TONES[verdict]} title="Go / No-Go" count={VERDICT_LABELS[verdict]}>
-      <DecisionSheet analysis={analysis} />
-      {followUp && <Choice tenderId={tenderId} followUp={followUp} />}
-    </Block>
-  );
-}
-
-/** The verdict of the AI on the head of a tender, leading to the summary sheet where it is detailed. */
+/** The verdict of the AI on the head of a tender, leading to the summary sheet that explains it. */
 export function VerdictBadge({ tenderId }: { tenderId: number }) {
   const { data } = useLoader(() => getTenderAnalysis(tenderId), String(tenderId));
   const decision = data?.latest?.status === "DONE" ? data.latest.decision : null;
   return (
-    <a href="#fiche" className="badge-link" title="Voir le Go / No-Go dans la fiche IA">
+    <a href="#fiche" className="badge-link" title="Avis de l'IA : voir la fiche IA">
       <span className={`badge verdict-badge tone-${decision ? BLOCK_TONES[decision.verdict] : "muted"}`}>
-        {decision ? SHORT_VERDICTS[decision.verdict] : "Go / No-Go : pas encore analysé"}
+        {decision ? SHORT_VERDICTS[decision.verdict] : "Pas encore analysé"}
       </span>
     </a>
   );

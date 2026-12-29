@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 import { useLoader } from "@/lib/useLoader";
-import Link from "next/link";
 
 import { addPiece, changePiece, getAdministrativeForms, getResponse, prepareResponse } from "@/services/responseApi";
 import type { AdministrativeForm, PieceCategory } from "@/types/response";
@@ -27,11 +28,20 @@ function FormItem({
   lots: { number: string; title: string | null }[];
   onChange: () => void;
 }) {
-  const [open, setOpen] = useState(form.status === "TO_VALIDATE" || form.status === "REJECTED");
+  // Chosen in the menu « Administratif »: opened and brought into view.
+  const chosen = useSearchParams().get("form") === String(form.pieceId);
+  const item = useRef<HTMLLIElement>(null);
+  const [open, setOpen] = useState(chosen || form.status === "TO_VALIDATE" || form.status === "REJECTED");
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (chosen) {
+      item.current?.scrollIntoView({ block: "start" });
+    }
+  }, [chosen]);
+
   return (
-    <li>
+    <li ref={item}>
       <div className="inline-form">
         <strong>{form.label}</strong>
         <span className={FORM_STATUS_CLASSES[form.status]}>{FORM_STATUS_LABELS[form.status]}</span>

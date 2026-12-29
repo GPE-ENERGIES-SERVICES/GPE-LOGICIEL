@@ -14,7 +14,7 @@ import {
 import { BRAND, PRODUCT_NAME } from "@/lib/brand";
 import { useLoader } from "@/lib/useLoader";
 import { getAlerts } from "@/services/alertApi";
-import { companyFileUrl, getProfile } from "@/services/companyApi";
+import { companyFileUrl, getOverview, getProfile } from "@/services/companyApi";
 import { getAdministrativeForms } from "@/services/responseApi";
 import { available } from "@/services/http";
 
@@ -306,7 +306,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
   // shortcut: read when the application opens, not again after each change; a reload updates it.
   const forms = useLoader(() => getAdministrativeForms(), "nav-administrative");
+  // shortcut: read when the application opens, not again after each change; a reload updates it.
+  const company = useLoader(() => getOverview(), "nav-company");
   const badges = {
+    "/company": company.data?.expiries.length ?? 0,
     "/administrative": (forms.data ?? []).filter(
       (form) => form.status === "TO_VALIDATE",
     ).length,

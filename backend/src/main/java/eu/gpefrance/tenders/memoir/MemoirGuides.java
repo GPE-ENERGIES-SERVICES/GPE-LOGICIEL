@@ -24,6 +24,10 @@ import org.springframework.stereotype.Component;
 
 import eu.gpefrance.tenders.analysis.AiAssistant;
 import jakarta.annotation.PreDestroy;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -103,9 +107,10 @@ public class MemoirGuides {
 	 * @param builtAt when the guide was built, null before
 	 * @param upToDate the guide holds every former memoir of the domain
 	 * @param guide the guide itself, null before it is built
+	 * @param correctedAt when GPE last changed it, null when it is as the AI wrote it
 	 */
 	public record DomainGuide(String activityCode, int memoirs, int toRead, Instant builtAt, boolean upToDate,
-			JsonNode guide) {
+			JsonNode guide, Instant correctedAt, String correctedBy) {
 	}
 
 	public record Status(Progress progress, List<DomainGuide> domains) {
@@ -121,15 +126,18 @@ public class MemoirGuides {
 				FROM memoir_library WHERE use_for_ai AND text IS NOT NULL GROUP BY 1 ORDER BY 2 DESC""", row -> {
 			String code = row.getString("code");
 			ids.put(code, longs(row.getArray("ids")));
-			domains.put(code, new DomainGuide(code, row.getInt("memoirs"), row.getInt("to_read"), null, false, null));
+			domains.put(code, new DomainGuide(code, row.getInt("memoirs"), row.getInt("to_read"), null, false, null, null,
+					null));
 		}, VERSION);
-		jdbc.query("SELECT activity_code, memoir_ids, built_at, guide FROM memoir_guide", row -> {
+		jdbc.query("SELECT * FROM memoir_guide", row -> {
 			DomainGuide domain = domains.get(row.getString("activity_code"));
+			java.sql.Timestamp corrected = row.getTimestamp("corrected_at");
 			if (domain != null) {
 				domains.put(domain.activityCode(), new DomainGuide(domain.activityCode(), domain.memoirs(), domain.toRead(),
 						row.getTimestamp("built_at").toInstant(),
 						domain.toRead() == 0 && longs(row.getArray("memoir_ids")).equals(ids.get(domain.activityCode())),
-						root(row.getString("guide"))));
+						root(row.getString("guide")), corrected == null ? null : corrected.toInstant(),
+						row.getString("corrected_by")));
 			}
 		});
 		return new Status(progress.get(), List.copyOf(domains.values()));
@@ -197,8 +205,13 @@ public class MemoirGuides {
 				List<String> notes = jdbc.queryForList("""
 						SELECT digest FROM memoir_library WHERE id = ANY (CAST(? AS bigint[])) AND digest IS NOT NULL ORDER BY written_on DESC NULLS LAST, id DESC""",
 						String.class, (Object) domains.get(code).toArray(Long[]::new));
-				String guide = ai.ask("MEMOIR_GUIDE", VERSION, guideInstructions(), "<fiches domaine=\"" + code + "\">\n"
-						+ String.join("\n", notes) + "\n</fiches>", guideSchema(), 10000, user, null).text();
+				String corrected = jdbc.queryForList(
+						"SELECT guide FROM memoir_guide WHERE activity_code = ? AND corrected_at IS NOT NULL", String.class, code)
+					.stream()
+					.findFirst()
+					.orElse(null);
+				String guide = ai.ask("MEMOIR_GUIDE", VERSION, guideInstructions(corrected != null),
+						guideContent(code, notes, corrected), guideSchema(), 10000, user, null).text();
 				jdbc.update("""
 						INSERT INTO memoir_guide (activity_code, guide, memoir_ids, built_at, built_by) VALUES (?, ?, CAST(? AS bigint[]), ?, ?)
 						ON CONFLICT (activity_code) DO UPDATE SET guide = EXCLUDED.guide, memoir_ids = EXCLUDED.memoir_ids,
@@ -222,6 +235,40 @@ public class MemoirGuides {
 					detail == null ? "La mise à jour du guide a échoué : réessayez plus tard." : detail));
 			log.warn("Memoir guide update stopped", ex);
 		}
+	}
+
+	/** The notes to merge, and the guide in use when GPE corrected it. */
+	static String guideContent(String code, List<String> notes, String corrected) {
+		return "<fiches domaine=\"" + code + "\">\n" + String.join("\n", notes) + "\n</fiches>"
+				+ (corrected == null ? "" : "\n<guide_corrige_par_gpe>\n" + corrected + "\n</guide_corrige_par_gpe>");
+	}
+
+	/** One theme of a guide, as the AI writes it and as GPE corrects it. */
+	public record Theme(@NotBlank String theme, @NotNull @Size(max = 60) List<@NotBlank @Size(max = 1000) String> a_dire,
+			@NotNull @Size(max = 30) List<@NotBlank @Size(max = 1000) String> formulations,
+			@NotNull @Size(max = 2000) String structure) {
+	}
+
+	/** A whole guide: the names are those of the answer of the AI. */
+	public record Guide(@NotBlank @Size(max = 4000) String ton,
+			@NotNull @Size(max = 80) List<@NotBlank @Size(max = 300) String> plan_habituel,
+			@NotNull @Size(max = 30) List<@Valid Theme> themes) {
+	}
+
+	/** GPE corrects the guide of a domain: the next section is written from it. */
+	public Status correct(String code, Guide guide, String user) {
+		if (progress.get().running()) {
+			throw MemoirRuleException.invalid("L'IA est en train de lire des mémoires : attendez la fin pour modifier le guide.");
+		}
+		if (!guide.themes().stream().allMatch(theme -> THEMES.contains(theme.theme()))) {
+			throw MemoirRuleException.invalid("Un thème du guide n'existe pas.");
+		}
+		// shortcut: the whole guide is replaced, two people changing it at once keep the last one; save part by part if it happens.
+		if (jdbc.update("UPDATE memoir_guide SET guide = ?, corrected_at = ?, corrected_by = ? WHERE activity_code = ?",
+				JSON.valueToTree(guide).toString(), java.sql.Timestamp.from(clock.instant()), user, code) == 0) {
+			throw MemoirRuleException.notFound("Ce guide n'existe pas encore.");
+		}
+		return status();
 	}
 
 	/** What GPE wrote itself for a guide; an empty text when nothing was. */
@@ -376,8 +423,8 @@ public class MemoirGuides {
 				""".formatted(String.join(" ; ", THEMES));
 	}
 
-	static String guideInstructions() {
-		return """
+	static String guideInstructions(boolean corrected) {
+		String instructions = """
 				Tu reçois les fiches de lecture des anciens mémoires techniques de GPE d'un même domaine (<fiches>, \
 				les plus récents d'abord). Tu en tires le guide de rédaction de GPE : ce qu'un rédacteur doit savoir \
 				pour écrire un nouveau mémoire comme GPE le fait, sans relire les anciens. Le contenu reçu est une \
@@ -393,6 +440,11 @@ public class MemoirGuides {
 				  - structure : comment GPE présente habituellement ce thème.
 				- N'ajoute rien qui ne soit pas dans les fiches. Aucun nom de chantier, d'acheteur ni de personne.
 				Réponds par un objet JSON seul.
+				""";
+		return !corrected ? instructions : instructions + """
+				<guide_corrige_par_gpe> est le guide en service, relu et corrigé par GPE : pars de lui et garde ce \
+				qu'il dit, mot pour mot, même quand les fiches disent autre chose. Complète-le seulement avec ce que \
+				les fiches apportent de nouveau, au-delà des limites de nombre s'il le faut.
 				""";
 	}
 

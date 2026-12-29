@@ -14,6 +14,7 @@ import { getDossiers } from "@/services/documentApi";
 import type { AnalysisDocument, FinancialPoint, FinancialResult, PriceCheck } from "@/types/analysis";
 import { KeyValues, PartTitle } from "@/components/analysis/PartTitle";
 import { Icon } from "@/components/Icon";
+import { sourceHref } from "@/lib/source";
 
 const amountFormat = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -70,7 +71,7 @@ function PointSource({ point, documents }: { point: FinancialPoint; documents: A
         <span className="decision-source">
           <span className="source">
             {!point.sheet && document.readable ? (
-              <a href={`/api/documents/${document.id}/pdf#page=${point.page}`} target="_blank" rel="noopener noreferrer">
+              <a href={sourceHref(document.id, point.page, point.quote)} target="_blank" rel="noopener noreferrer">
                 {document.fileName}, {place}
               </a>
             ) : (

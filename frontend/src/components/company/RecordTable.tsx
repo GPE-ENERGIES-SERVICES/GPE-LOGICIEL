@@ -78,6 +78,25 @@ export function dateCell(field: string) {
   return (row: CompanyRow) => (row[field] ? formatDate(String(row[field])) : "");
 }
 
+/** The end of a line, with the words of its file it was read from. */
+export function expiryCell(row: CompanyRow) {
+  const source = row.expiresOn ? row.datesSource : null;
+  return (
+    <>
+      {dateCell("expiresOn")(row)}
+      {source ? (
+        <div className="small muted" title={String(source)}>
+          {String(source).startsWith("Durée habituelle") ? "durée habituelle, à vérifier" : "lu dans le fichier"}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** The lists whose dates are read in the file. */
+const DATED: CompanyList[] = ["documents", "certifications", "credentials"];
+const ACCEPT = ".pdf,.png,.jpg,.jpeg,.tif,.tiff,.doc,.docx,.xls,.xlsx,.odt,.ods";
+
 function text(value: unknown): string {
   if (value === null || value === undefined) {
     return "";
@@ -140,7 +159,24 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
     for (const field of fields) {
       body[field.name] = read(form, field);
     }
-    if (await run(() => (row ? updateRow(list, row.id, body) : createRow(list, body)))) {
+    const file = form.get("file");
+    const saved = await run(async () => {
+      if (row) {
+        await updateRow(list, row.id, body);
+        return;
+      }
+      const created = await createRow(list, body);
+      if (file instanceof File && file.size > 0) {
+        try {
+          await uploadRowFile(list, created.id, file);
+        } catch (err) {
+          rows.reload();
+          setEditing(null);
+          throw err;
+        }
+      }
+    });
+    if (saved) {
       setEditing(null);
     }
   };
@@ -151,6 +187,13 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
         {fields.map((field) => (
           <FieldInput key={field.name} field={field} value={row?.[field.name]} />
         ))}
+        {!row && DATED.includes(list) && (
+          <label className="wide">
+            Fichier
+            <input type="file" name="file" accept={ACCEPT} />
+            <span className="hint">Laissez les dates vides : elles sont lues dans le fichier, même scanné.</span>
+          </label>
+        )}
       </div>
       <div className="form-actions">
         <button type="submit" className="primary" disabled={busy}>
@@ -349,7 +392,7 @@ function Files({
         {list === "documents" && files.length > 0 ? "Remplacer par un nouveau fichier : " : "Ajouter un fichier : "}
         <input
           type="file"
-          accept=".pdf,.png,.jpg,.jpeg,.tif,.tiff,.doc,.docx,.xls,.xlsx,.odt,.ods"
+          accept={ACCEPT}
           disabled={busy}
           onChange={(event) => {
             const file = event.target.files?.[0];
@@ -360,8 +403,11 @@ function Files({
           }}
         />
       </label>
-      {list === "documents" && (
-        <p className="hint">Pensez à mettre à jour les dates du document (bouton Modifier) après l&apos;avoir remplacé.</p>
+      {DATED.includes(list) && (
+        <p className="hint">
+          Les dates sont lues dans le fichier déposé. Si rien n&apos;est trouvé ou si c&apos;est faux, corrigez-les avec
+          « Modifier ».
+        </p>
       )}
     </div>
   );

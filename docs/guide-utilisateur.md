@@ -21,6 +21,17 @@ dans les 60 jours (documents, certifications, habilitations, contrôles du maté
 remplace en déposant le nouveau fichier puis en mettant à jour ses dates ; l'ancien reste en
 historique.
 
+Les dates des documents, certifications et habilitations se remplissent seules : déposez le fichier, le logiciel y lit
+la date et la fin de validité (un scan ou une photo passe par la reconnaissance de texte, sans IA). « lu dans le
+fichier » montre au survol la phrase d'origine. Quand le document ne dit pas quand il finit, le Kbis compte 3 mois et
+l'attestation de vigilance URSSAF 6 mois : « durée habituelle, à vérifier ». Une fin saisie à la main sur un premier
+fichier est gardée ; un fichier de remplacement met les dates à jour. Le chiffre à côté d'**Entreprise** dans le menu
+compte ce qui a expiré ou expire bientôt.
+
+**Paramètres › Rappels par mail** : chacun choisit d'être prévenu avant l'échéance (15, 30, 60 ou 90 jours avant, puis
+7 jours avant, puis à l'expiration) et de recevoir les nouveaux appels d'offres de ses veilles chaque jour ou chaque
+semaine. Rien ne part quand il n'y a rien de nouveau. « Envoyer un mail d'essai » vérifie que tout marche.
+
 1. **Tableau de bord** : l'état de la dernière collecte, puis « Aujourd'hui » : les nouvelles
    opportunités publiées depuis hier (dont celles qui correspondent aux critères de l'entreprise),
    les consultations à analyser, les échéances des 7 prochains jours, vos suivis et les avis hors
@@ -179,7 +190,7 @@ en Candidature et Offre, avec un avertissement si des pièces ne sont pas prête
 contient vos coûts, n'en fait jamais partie : reportez vos prix sur le bordereau de l'acheteur et déposez-le.
 Les formulaires du DCE (DC1, DC2, acte d'engagement, déclarations, attestation de visite, cadre de réponse, fiche
 de liaison…) se remplissent dans l'onglet **Administratif** de l'appel d'offres, si le DCE les donne en Word ; le
-menu « Administratif » liste ceux de tous les appels d'offres, avec leur état (à faire, en cours, à valider, validé,
+menu « Administratif » les range par appel d'offres, avec leur état (à faire, en cours, à valider, validé,
 refusé) et, dans le menu, le nombre à valider. Pour chacun, lisant le formulaire Word du DCE : « Remplir à la main », ou
 « Déléguer à l'IA ». Avec l'IA, chaque valeur affiche sa source : Entreprise ou Chiffrage (recopiée telle quelle par le
 logiciel), « IA : à vérifier », ou « Manquant » avec ce qu'il faut fournir ; le formulaire attend alors votre décision.
@@ -192,24 +203,16 @@ entre crochets ; relisez-le, puis déposez sa version finale. La signature et le
 
 ## L'aide à la décision
 
-Sur la page d'un appel d'offres, après les lots et avant les documents (DCE), le bloc « Analyse IA —
-Aide à la décision » est produit par la même analyse que la fiche de synthèse, sans appel
-supplémentaire. Il ne décrit pas le marché (le résumé de l'avis, au-dessus, le fait) : il donne
+La même analyse que la fiche IA donne un avis (GO, GO sous conditions, NO-GO ou infos insuffisantes),
+affiché en haut de l'appel d'offres. Ce qui l'explique est rangé dans la fiche IA :
 
-- un **verdict** : À étudier en priorité, À examiner, Peu adapté a priori ou Informations
-  insuffisantes, avec une phrase d'explication ; aucun score ni pourcentage ;
-- au plus trois raisons d'y aller ;
-- au plus trois raisons de renoncer, marquées « Confirmé » (exigence écrite, extrait retrouvé dans le
-  document), « À vérifier » ou « Information manquante » ; « (déduction) » signale ce que l'IA
-  déduit sans que ce soit écrit tel quel ;
-- au plus trois **points à trancher avant de décider** : des questions dont la réponse peut changer
-  la décision, jamais une étape normale de la réponse.
+- **En un coup d'œil** : l'avis en une phrase et vos boutons « On y va (GO) » / « On passe (NO-GO) » ;
+- **Atouts et risques** : au plus trois raisons d'y aller et trois de renoncer, marquées « Confirmé »,
+  « À vérifier » ou « Information manquante » ; « (déduction) » signale ce que l'IA déduit ;
+- **À régler** : au plus trois points à trancher, dont la réponse peut changer la décision.
 
-Les analyses faites avant le 28/12/2026 peuvent en contenir plus : « Voir … de plus » les déplie.
-
-Le ✓ indique une source vérifiée : cliquer dessus affiche le document, la page et l'extrait. Une analyse faite
-avant l'ajout de ce bloc n'a pas de recommandation : elle s'obtient en relançant l'analyse
-(nouvel appel payant), jamais automatiquement.
+Les analyses faites avant le 28/12/2026 peuvent en contenir plus : « Voir … de plus » les déplie. Les
+plus anciennes n'ont pas d'avis : il s'obtient en relançant l'analyse (payant), jamais automatiquement.
 
 ## L'analyse financière (DPGF, BPU, DQE)
 
@@ -353,11 +356,14 @@ l'inventer.
 Ceux marqués « Référence pour l'IA » l'aident pour le style et la présentation ; elle n'en reprend
 aucun chantier ni aucune information qui ne figure pas dans les données actuelles de l'Entreprise.
 
-Le **guide de rédaction** de chaque domaine s'ouvre avec « Lire et compléter ». Deux façons de l'enrichir :
-écrire dans **Ajouts de GPE** (gratuit, suivi par l'IA dès l'enregistrement et conservé ensuite), ou
-importer un nouveau mémoire puis « Mettre à jour le guide » : seul ce mémoire est lu. Le **guide
-matériel** (page « Fiches techniques ») se modifie de la même façon : l'IA s'en
-sert pour proposer les solutions d'un chiffrage quand le DCE n'impose rien, à confirmer.
+**Paramètres › Guides de l'IA** réunit ce que GPE apprend à l'IA, un onglet par guide. Tout le monde peut les lire et tout y
+modifier : « Modifier », puis « Mettre à jour ». L'IA suit la nouvelle version aussitôt, sans frais.
+
+- **Matériel** : ce que GPE pose d'habitude. L'IA s'en sert pour proposer les solutions d'un chiffrage quand le DCE
+  n'impose rien, à confirmer.
+- **Mémoires**, un par domaine : consignes générales (suivies en priorité), ton, plan habituel et thèmes. Après l'import
+  d'un nouveau mémoire dans la bibliothèque, « Lire les nouveaux mémoires » complète le guide : l'IA ne lit que ceux-là
+  (payant) et part de votre version, en gardant vos corrections.
 
 ## Ce qui est envoyé à l'IA
 
@@ -369,25 +375,35 @@ rapport, étude, PGC…). Si le logiciel se trompe, « Forcer l'envoi » ou « E
 décision, et « Revenir au choix automatique » l'annule. Ce choix vaut pour la prochaine analyse : il
 n'en lance aucune.
 
+Pendant la lecture et l'analyse, un petit rond tourne sur l'onglet concerné ; un « ! » signale un échec.
+
 ## La fiche de synthèse
 
 Chaque partie se déplie au clic ; son titre indique ce qu'elle contient (par exemple « 5 sur 11
-renseignées », « 1 analysé sur 116 »). « En un coup d'œil » et « Points d'attention » sont ouverts
-d'emblée. ✓ signifie que l'extrait a été retrouvé dans le document ; une étiquette orange signale ce
+renseignées », « 1 analysé sur 116 »). ✓ signifie que l'extrait a été retrouvé dans le document ; une étiquette orange signale ce
 qui demande votre attention. Ce que les documents ne disent pas est regroupé sur une ligne à la fin de
 chaque partie : cliquer sur un nom permet de le renseigner.
 
 La fiche ne garde que l'essentiel : le détail (pièces à fournir, garanties, pénalités, prix, normes…) se
 lit et se corrige dans « Analyse RC / CCAP » et « CCTP et choix techniques ».
 
-1. **En un coup d'œil** : date limite, visite, lots, montant, durée.
-2. **Points d'attention** : délai court, date
-   limite différente entre l'avis et le dossier, exigences particulières relevées.
-3. **Ce qui est demandé** : objet, prestations, acheteur, lieu.
-4. **Pour répondre** : critères d'attribution, qualifications.
-5. **À vérifier** : tout ce qui n'est pas sûr, et les documents non analysés.
-6. **Documents** : le nombre de pièces analysées et la liste de celles qui ne l'ont pas été, avec
-   la raison.
+Pour vérifier ce que dit l'IA, cliquez sur le ✓ puis sur le document : il s'ouvre à la page citée, le
+passage surligné en jaune. Sur une page scannée sans texte, il s'ouvre à la bonne page sans surlignage.
+
+## Nos choix techniques
+
+Dans « CCTP et choix techniques », six parties à remplir dans l'ordre ; le titre de chacune dit ce qui reste :
+installation et quantités, matériel retenu, prestations du DPGF, exigences du DCE, chantier, questions à
+l'acheteur. Tout s'enregistre en quittant un champ. « IA » marque ce qui a été lu dans le DCE et reste à vérifier.
+
+« Étudier les prestations avec l'IA » dit **quoi poser** pour chaque ligne du DPGF, d'après le DCE, le
+matériel retenu et vos choix. **Combien ça coûte** (articles, heures) se fait dans « Étude du chiffrage ».
+
+1. **En un coup d'œil** : l'avis, la date limite, la visite, les lots, le montant, la durée, votre décision.
+2. **Atouts et risques** : raisons d'y aller ou de renoncer, délai court, exigences particulières.
+3. **À régler** : questions à trancher, ce qui n'est pas sûr, documents non analysés.
+4. **Ce qui est demandé** : objet, prestations, acheteur, lieu.
+5. **Pour répondre** : critères d'attribution, qualifications.
 
 ## Signification des états
 

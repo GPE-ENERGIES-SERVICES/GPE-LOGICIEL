@@ -1,13 +1,14 @@
 package eu.gpefrance.tenders.analysis;
 
+import static eu.gpefrance.tenders.document.QuoteText.compact;
+import static eu.gpefrance.tenders.document.QuoteText.parts;
+import static eu.gpefrance.tenders.document.QuoteText.stripAccents;
+
 import java.math.BigDecimal;
-import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -23,8 +24,6 @@ final class CitationVerifier {
 
 	/** Shorter quotes would be found almost anywhere. */
 	private static final int MIN_QUOTE_LENGTH = 5;
-
-	private static final Pattern ELLIPSIS = Pattern.compile("\\s*[\\[(]?(?:\\.{3,}|…)[\\])]?\\s*");
 
 	private static final Pattern AMOUNT = Pattern
 		.compile("\\d{1,3}(?:[ .\\u00A0\\u202F]\\d{3})+(?:,\\d{1,2})?|\\d+(?:,\\d{1,2})?");
@@ -133,24 +132,6 @@ final class CitationVerifier {
 	}
 
 	/**
-	 * A quote may skip words with an ellipsis: each part must be found, in
-	 * order.
-	 */
-	private static List<String> parts(String quote) {
-		List<String> parts = new ArrayList<>();
-		if (quote == null) {
-			return parts;
-		}
-		for (String part : ELLIPSIS.split(quote)) {
-			String compact = compact(part);
-			if (!compact.isEmpty()) {
-				parts.add(compact);
-			}
-		}
-		return parts;
-	}
-
-	/**
 	 * @return where the first part starts, or -1 when a part is missing
 	 */
 	private static int indexInOrder(String text, List<String> parts) {
@@ -169,21 +150,9 @@ final class CitationVerifier {
 		return start;
 	}
 
-	/** Letters and digits only, lower case, without accents. */
-	static String compact(String text) {
-		return stripAccents(text).replaceAll("[^a-z0-9]", "");
-	}
-
 	/** Words and numbers separated by single spaces, lower case, without accents. */
 	static String words(String text) {
 		return stripAccents(text).replaceAll("[^a-z0-9]+", " ").trim();
-	}
-
-	private static String stripAccents(String text) {
-		return Normalizer.normalize(text, Normalizer.Form.NFKD)
-			.replaceAll("\\p{M}", "")
-			.replace("­", "")
-			.toLowerCase(Locale.ROOT);
 	}
 
 }

@@ -18,7 +18,7 @@ import jakarta.validation.constraints.Size;
  */
 @Entity
 @Table(name = "company_document")
-public class CompanyDocument extends CompanyRecord<CompanyDocument.Request> {
+public class CompanyDocument extends DatedRecord<CompanyDocument.Request> {
 
 	public enum Category {
 
@@ -63,9 +63,6 @@ public class CompanyDocument extends CompanyRecord<CompanyDocument.Request> {
 	@Column(name = "issued_on")
 	private LocalDate issuedOn;
 
-	@Column(name = "expires_on")
-	private LocalDate expiresOn;
-
 	private String notes;
 
 	@Override
@@ -73,14 +70,28 @@ public class CompanyDocument extends CompanyRecord<CompanyDocument.Request> {
 		CompanyRuleException.checkOrder(request.issuedOn(), request.expiresOn(), request.name());
 		category = request.category();
 		name = request.name().strip();
-		issuedOn = request.issuedOn();
-		expiresOn = request.expiresOn();
+		typed(request.issuedOn(), request.expiresOn());
 		notes = Texts.clean(request.notes());
 	}
 
 	@Override
-	LocalDate endsOn() {
-		return expiresOn;
+	LocalDate startsOn() {
+		return issuedOn;
+	}
+
+	@Override
+	void startOn(LocalDate day) {
+		issuedOn = day;
+	}
+
+	/** A Kbis is asked under 3 months, an attestation of vigilance is renewed every 6 months. */
+	@Override
+	int usualMonths() {
+		return switch (category) {
+			case KBIS -> 3;
+			case VIGILANCE -> 6;
+			default -> 0;
+		};
 	}
 
 	@Override
