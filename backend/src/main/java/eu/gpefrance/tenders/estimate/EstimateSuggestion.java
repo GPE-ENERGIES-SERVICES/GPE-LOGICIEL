@@ -29,6 +29,9 @@ public class EstimateSuggestion {
 		/** A unit price of the price library for an item, updated to this year. */
 		PRICE,
 
+		/** What GPE's own quotes say an item costs: supplies (price) and hours (quantity) for one unit. */
+		COST,
+
 		/** A labour time for an item, in hours per unit, counted at a rate of GPE. */
 		LABOR,
 
@@ -123,6 +126,20 @@ public class EstimateSuggestion {
 				now);
 		suggestion.libraryItemId = libraryItemId;
 		suggestion.price = price;
+		return suggestion;
+	}
+
+	/**
+	 * What an item costs according to the quotes of GPE.
+	 * @param libraryItemId the line it comes from, null when it is the habit of several quotes
+	 * @param rateCode the rate the hours are counted at, null without rate
+	 */
+	static EstimateSuggestion cost(Long estimateId, Long itemId, Long libraryItemId, BigDecimal supply, BigDecimal hours,
+			String rateCode, String text, String model, Instant now) {
+		EstimateSuggestion suggestion = new EstimateSuggestion(estimateId, itemId, Kind.COST, null, hours, text, model, now);
+		suggestion.libraryItemId = libraryItemId;
+		suggestion.price = supply;
+		suggestion.rateCode = rateCode;
 		return suggestion;
 	}
 

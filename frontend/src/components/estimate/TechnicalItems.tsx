@@ -5,12 +5,13 @@ import { useState, type ReactNode } from "react";
 
 import { useAiRun } from "@/components/AiProgress";
 import { Fold } from "@/components/Fold";
+import { ReadText } from "@/components/ReadText";
+import { FormDialog } from "@/components/settings/FormDialog";
 import { SourceMark } from "@/components/SourceMark";
 import { ImportForm } from "@/components/estimate/EstimateEditor";
 import { formatMoney, formatNumber } from "@/lib/estimate";
 import { formatDateTime } from "@/lib/format";
 import { refreshData, useLoader } from "@/lib/useLoader";
-import { useQueue } from "@/lib/useQueue";
 import {
   createEstimate,
   getAssistant,
@@ -41,9 +42,9 @@ function StatusText({ item }: { item: EstimateItem }) {
   );
 }
 
-function Part({ title, count, children }: { title: string; count?: string; children: ReactNode }) {
+function Part({ title, count, todo, children }: { title: string; count?: string; todo?: boolean; children: ReactNode }) {
   return (
-    <Fold className="tech-part" title={title} count={count}>
+    <Fold className={todo ? "tech-part todo" : "tech-part"} group="tech-part" title={title} count={count}>
       {children}
     </Fold>
   );
@@ -83,7 +84,7 @@ export function TechnicalItems({ tenderId, title }: { tenderId: number; title: s
     );
   }
   return (
-    <Part title={title} count="DPGF à importer">
+    <Part title={title} count="DPGF à importer" todo>
       <p className="muted">
         Les prestations viennent du DPGF : créez le chiffrage, puis importez-le.
         Les choix faits ici sont ceux que le chiffrage calcule.
@@ -133,8 +134,6 @@ function ItemsWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ text: string; notSent: string[] } | null>(null);
-  // The fields start again from what the AI has just proposed.
-  const [proposals, setProposals] = useState(0);
   const solutionsAi = useAiRun(
     "ESTIMATE_TECHNICAL",
     "L'IA étudie chaque prestation à partir du DPGF et du DCE…",
@@ -161,7 +160,6 @@ function ItemsWorkspace({
     try {
       const { proposed, notSent } = await solutionsAi.track(() => proposeTechnicalSolutions(estimate.id));
       setNotice({ text: `${proposed} solution(s) proposée(s), à vérifier.`, notSent });
-      setProposals((value) => value + 1);
       changed();
     } catch (err) {
       setError(err instanceof Error ? err.message : "L'étude n'a pas abouti.");
@@ -173,7 +171,7 @@ function ItemsWorkspace({
   const items = estimate.items.filter((item) => item.priceMode !== "TEXT");
   if (items.length === 0) {
     return (
-      <Part title={title} count="DPGF à importer">
+      <Part title={title} count="DPGF à importer" todo>
         <ImportForm estimate={estimate} onImported={changed} />
       </Part>
     );
@@ -183,30 +181,22 @@ function ItemsWorkspace({
   const studied = items.some((item) => item.technical.status !== null);
 
   return (
-    <Part title={title} count={`${items.length} dont ${left.length} à valider`}>
-      <p className="hint">
-        Ce que vous allez poser pour chaque ligne du DPGF. Le coût (articles,
-        main-d&apos;œuvre) se fait ensuite dans l&apos;étude du chiffrage.
-      </p>
+    <Part title={title} count={left.length > 0 ? `${left.length} à valider sur ${items.length}` : `${items.length} validée${items.length > 1 ? "s" : ""}`} todo={left.length > 0}>
       {editable && (
-        <>
-          <div className="inline-form">
-            <button
-              type="button"
-              className={studied ? "" : "primary"}
-              disabled={busy || !aiAvailable}
-              title={aiAvailable ? undefined : assistant.data?.message}
-              onClick={propose}
-            >
-              {studied ? "Refaire l'étude avec l'IA" : "Étudier les prestations avec l'IA"}
-            </button>
-          </div>
-          <p className="hint">
-            L&apos;IA lit le DPGF, le CCTP, votre matériel retenu et vos choix
-            ci-dessus : remplissez-les d&apos;abord. Ce que vous avez écrit ou
-            validé n&apos;est jamais remplacé.
-          </p>
-        </>
+        <div className="card-head">
+          <span className="muted">
+            L&apos;IA lit le DPGF, le CCTP et votre matériel retenu. Ce que vous avez écrit ou validé n&apos;est jamais remplacé.
+          </span>
+          <button
+            type="button"
+            className={studied ? "" : "primary"}
+            disabled={busy || !aiAvailable}
+            title={aiAvailable ? undefined : assistant.data?.message}
+            onClick={propose}
+          >
+            {studied ? "Refaire l'étude avec l'IA" : "Étudier les prestations avec l'IA"}
+          </button>
+        </div>
       )}
       {solutionsAi.view}
       {notice && (
@@ -247,7 +237,7 @@ function ItemsWorkspace({
           ))}
         </ul>
         <ItemDetail
-          key={`${current.id}#${proposals}`}
+          key={current.id}
           item={current}
           estimateId={estimate.id}
           editable={editable}
@@ -282,53 +272,21 @@ function ItemDetail({
   onValidated: () => void;
 }) {
   const solution = item.technical;
-  const [type, setType] = useState(solution.type ?? "");
-  const [characteristics, setCharacteristics] = useState(solution.characteristics ?? "");
-  const [method, setMethod] = useState(solution.method ?? "");
-  const [status, setStatus] = useState<string>(solution.status ?? "");
-  const [missing, setMissing] = useState(solution.missing.join("\n"));
-  const [dirty, setDirty] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const enqueue = useQueue();
-  const edit = (setter: (value: string) => void) => (value: string) => {
-    setter(value);
-    setDirty(true);
-  };
 
-  const act = async (action: () => Promise<unknown>) => {
+  const validate = async () => {
+    setBusy(true);
     setError(null);
     try {
-      await enqueue(action);
+      await validateItemTechnical(item.id);
       onChanged();
-      return true;
+      onValidated();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Enregistrement impossible.");
-      return false;
-    }
-  };
-  /** Kept when a field is left, as everywhere on this page. */
-  const save = async (nextStatus = status) => {
-    setDirty(false);
-    const saved = await act(() =>
-      writeItemTechnical(item.id, {
-        type: type.trim() || null,
-        characteristics: characteristics.trim() || null,
-        method: method.trim() || null,
-        status: nextStatus || null,
-        missing: missing
-          .split("\n")
-          .map((line) => line.trim())
-          .filter(Boolean),
-      }),
-    );
-    if (!saved) {
-      setDirty(true);
-    }
-  };
-  const leave = () => {
-    if (dirty) {
-      save();
+      setError(err instanceof Error ? err.message : "Validation impossible.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -374,75 +332,82 @@ function ItemDetail({
         </ul>
       )}
 
-      <h4>
-        Solution retenue{" "}
-        {solution.origin === "AI" && (
-          <span className="ai-mark" title="Proposée par l'IA, à vérifier">
-            IA
-          </span>
+      <div className="card-head">
+        <h4>Solution retenue</h4>
+        {editable && (
+          <button type="button" onClick={() => setEditing(true)}>
+            Modifier
+          </button>
         )}
-      </h4>
-      <div className="tech-solution">
-        <label>
-          Ce qu&apos;on pose
-          <textarea
-            rows={1}
-            maxLength={300}
-            value={type}
-            disabled={!editable}
-            onChange={(event) => edit(setType)(event.target.value)}
-            onBlur={leave}
-          />
-        </label>
-        <label>
-          Caractéristiques techniques
-          <textarea
-            rows={2}
-            value={characteristics}
-            disabled={!editable}
-            onChange={(event) => edit(setCharacteristics)(event.target.value)}
-            onBlur={leave}
-          />
-        </label>
-        <label>
-          Comment on le pose
-          <textarea
-            rows={2}
-            value={method}
-            disabled={!editable}
-            onChange={(event) => edit(setMethod)(event.target.value)}
-            onBlur={leave}
-          />
-        </label>
-        <label>
-          Reste à confirmer (un point par ligne)
-          <textarea
-            rows={1}
-            value={missing}
-            disabled={!editable}
-            onChange={(event) => edit(setMissing)(event.target.value)}
-            onBlur={leave}
-          />
-        </label>
-        <label>
-          État
-          <select
-            value={status}
-            disabled={!editable}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              save(event.target.value);
-            }}
-          >
-            <option value="">Non étudiée</option>
-            {Object.entries(STATUS_LABELS).map(([code, label]) => (
-              <option key={code} value={code}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
+      <dl className="facts rows">
+        {[
+          ["Ce qu'on pose", solution.type],
+          ["Caractéristiques", solution.characteristics],
+          ["Comment on le pose", solution.method],
+          ["Reste à confirmer", solution.missing.join("\n")],
+        ].map(([label, text]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{text ? <ReadText text={text} /> : <span className="muted">—</span>}</dd>
+          </div>
+        ))}
+        <div>
+          <dt>État</dt>
+          <dd>
+            <StatusText item={item} />
+          </dd>
+        </div>
+      </dl>
+      {editing && (
+        <FormDialog
+          title={`${item.reference ? `${item.reference} · ` : ""}${item.designation}`}
+          wide
+          onClose={() => setEditing(false)}
+          onSave={async (form) => {
+            const text = (name: string) => String(form.get(name) ?? "").trim() || null;
+            await writeItemTechnical(item.id, {
+              type: text("type"),
+              characteristics: text("characteristics"),
+              method: text("method"),
+              status: text("status"),
+              missing: (text("missing") ?? "")
+                .split("\n")
+                .map((line) => line.trim())
+                .filter(Boolean),
+            });
+            onChanged();
+          }}
+        >
+          <label className="wide">
+            Ce qu&apos;on pose
+            <input name="type" maxLength={300} defaultValue={solution.type ?? ""} />
+          </label>
+          <label className="wide">
+            Caractéristiques
+            <textarea name="characteristics" rows={2} defaultValue={solution.characteristics ?? ""} />
+          </label>
+          <label className="wide">
+            Comment on le pose
+            <textarea name="method" rows={2} defaultValue={solution.method ?? ""} />
+          </label>
+          <label className="wide">
+            Reste à confirmer (un point par ligne)
+            <textarea name="missing" rows={1} defaultValue={solution.missing.join("\n")} />
+          </label>
+          <label>
+            État
+            <select name="status" defaultValue={solution.status ?? ""}>
+              <option value="">Non étudiée</option>
+              {Object.entries(STATUS_LABELS).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </FormDialog>
+      )}
       {error && <p className="banner error">{error}</p>}
       <div className="form-actions">
         {editable && !solution.validatedAt && (
@@ -450,13 +415,7 @@ function ItemDetail({
             type="button"
             className="primary"
             disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              if (await act(() => validateItemTechnical(item.id))) {
-                onValidated();
-              }
-              setBusy(false);
-            }}
+            onClick={validate}
           >
             Valider et passer à la suivante
           </button>

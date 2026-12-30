@@ -41,7 +41,7 @@ class AuthApiTests {
 
 	@BeforeEach
 	void createUser() {
-		jdbc.execute("TRUNCATE tender_follow, alert, app_user RESTART IDENTITY");
+		jdbc.execute("TRUNCATE tender_follow, alert, app_user, login_attempt RESTART IDENTITY CASCADE");
 		users.save(new AppUser("Marie@GPE.test", "Marie Durand", passwordEncoder.encode("un-mot-de-passe-solide"),
 				Role.USER, Instant.now()));
 	}
@@ -69,7 +69,7 @@ class AuthApiTests {
 	@Test
 	void refusesADisabledAccount() {
 		AppUser marie = users.findByEmail("marie@gpe.test").orElseThrow();
-		marie.update("Marie Durand", Role.USER, false);
+		marie.update("Marie Durand", Role.USER, false, true);
 		users.save(marie);
 
 		assertThat(login("marie@gpe.test", "un-mot-de-passe-solide")).hasStatus(HttpStatus.UNAUTHORIZED);
@@ -114,14 +114,14 @@ class AuthApiTests {
 	void endsTheOpenSessionsOfAnAccountDisabledOrWithAnotherRole() {
 		AppUser marie = users.findByEmail("marie@gpe.test").orElseThrow();
 		MockHttpSession before = session();
-		marie.update("Marie Durand", Role.ADMIN, true);
+		marie.update("Marie Durand", Role.ADMIN, true, true);
 		marie = users.save(marie);
 		assertThat(mvc.get().uri("/api/auth/me").session(before)).hasStatus(HttpStatus.UNAUTHORIZED);
 
 		MockHttpSession admin = session();
 		assertThat(mvc.get().uri("/api/users").session(admin)).hasStatusOk();
 		marie = users.findByEmail("marie@gpe.test").orElseThrow();
-		marie.update("Marie Durand", Role.ADMIN, false);
+		marie.update("Marie Durand", Role.ADMIN, false, true);
 		users.save(marie);
 		assertThat(mvc.get().uri("/api/users").session(admin)).hasStatus(HttpStatus.UNAUTHORIZED);
 	}

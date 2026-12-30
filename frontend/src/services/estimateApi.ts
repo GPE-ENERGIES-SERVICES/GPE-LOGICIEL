@@ -25,6 +25,7 @@ import type {
   SupplierOfferPage,
   SupplierPriceLine,
   MarginTarget,
+  PriceStance,
 } from "@/types/estimate";
 
 import { api, upload } from "./http";
@@ -167,7 +168,8 @@ export function getPricingSettings(): Promise<PricingSettings> {
 
 export function updatePricingSettings(
   input: Pick<EstimateInput, "vatRate" | "coefficients"> &
-    FeeRates & { priceIndexRate: number },
+    FeeRates &
+    Pick<PricingSettings, "priceIndexRate" | "aggressiveRate" | "cautiousRate" | "minMarginRate">,
 ): Promise<PricingSettings> {
   return api("/api/pricing-settings", { method: "PUT", body: input });
 }
@@ -431,6 +433,15 @@ export function proposeTechnicalSolutions(
 /** The site costs and the fixed charges of a draft, replaced as a whole. */
 export function saveExtraCosts(estimateId: number, siteCosts: ExtraCost[], fixedCharges: ExtraCost[]): Promise<Estimate> {
   return api(`/api/estimates/${estimateId}/extra-costs`, { method: "PUT", body: { siteCosts, fixedCharges } });
+}
+
+export function getPriceLevels(estimateId: number): Promise<PriceStance[]> {
+  return api(`/api/estimates/${estimateId}/price-levels`);
+}
+
+/** @param rate the change against the normal level, for CUSTOM only: -0.05 for 5 % below */
+export function applyPriceLevel(estimateId: number, level: PriceStance["level"], rate?: number): Promise<Estimate> {
+  return api(`/api/estimates/${estimateId}/price-level`, { method: "POST", body: { level, rate } });
 }
 
 export function reviseMargin(estimateId: number, target: MarginTarget, margin: number, net: boolean): Promise<Estimate> {

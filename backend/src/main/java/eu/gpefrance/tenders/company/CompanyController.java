@@ -85,14 +85,14 @@ public class CompanyController {
 		return files.store(FileOwner.LOGO, (long) CompanyProfile.ID, file, user.displayName());
 	}
 
-	/** A file of the company: images shown in the page, the others downloaded. */
+	/** A file of the company: images and PDF shown in the browser, the others downloaded. */
 	@GetMapping("/api/company/files/{id}")
 	public ResponseEntity<Resource> file(@PathVariable Long id) {
 		CompanyFiles.Stored stored = files.find(id).orElseThrow(CompanyRuleException::notFound);
 		MediaType type = MediaTypeFactory.getMediaType(stored.file().fileName())
 			.orElse(MediaType.APPLICATION_OCTET_STREAM);
-		boolean image = "image".equals(type.getType());
-		ContentDisposition disposition = (image ? ContentDisposition.inline() : ContentDisposition.attachment())
+		boolean shown = "image".equals(type.getType()) || MediaType.APPLICATION_PDF.equals(type);
+		ContentDisposition disposition = (shown ? ContentDisposition.inline() : ContentDisposition.attachment())
 			.filename(stored.file().fileName(), StandardCharsets.UTF_8)
 			.build();
 		return ResponseEntity.ok()

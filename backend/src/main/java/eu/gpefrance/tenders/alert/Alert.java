@@ -2,6 +2,7 @@ package eu.gpefrance.tenders.alert;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -68,6 +69,19 @@ public class Alert {
 	@Column(nullable = false)
 	private boolean active;
 
+	/** Days its new tenders are sent by mail, 1 Monday to 7 Sunday; none, no mail. */
+	@JdbcTypeCode(SqlTypes.ARRAY)
+	@Column(name = "mail_days", nullable = false)
+	private List<Integer> mailDays = new ArrayList<>();
+
+	/** The tenders collected before are never sent. */
+	@Column(name = "mail_since")
+	private Instant mailSince;
+
+	/** Last day the sending looked at it. */
+	@Column(name = "mail_checked_on")
+	private LocalDate mailCheckedOn;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -98,6 +112,18 @@ public class Alert {
 		this.maxAmount = criteria.maxAmount();
 		this.active = active;
 		this.updatedAt = now;
+	}
+
+	public void mailOn(List<Integer> days, Instant now, LocalDate today) {
+		if (mailDays.isEmpty()) {
+			mailSince = now;
+			mailCheckedOn = today;
+		}
+		mailDays = new ArrayList<>(days);
+	}
+
+	public List<Integer> getMailDays() {
+		return mailDays;
 	}
 
 	public void markViewed(Instant now) {

@@ -36,7 +36,7 @@ export default function NewTenderPage() {
       <p className="muted">
         Pour un appel d&apos;offres absent de la veille : déposez son DCE, la suite est la même que pour les autres.
       </p>
-      <section className="card">
+      <section className="card narrow-form">
         <form onSubmit={create}>
           <div className="form-grid">
             <label className="wide">

@@ -838,6 +838,9 @@ const PRICING_SETTINGS: PricingSettings = {
   overheadRate: 0.05,
   serviceFeeRate: 0.05,
   priceIndexRate: 0.03,
+  aggressiveRate: -0.1,
+  cautiousRate: 0.08,
+  minMarginRate: 0.15,
   updatedBy: null,
   updatedAt: "2026-10-01T08:00:00Z",
 };

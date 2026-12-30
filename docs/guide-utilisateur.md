@@ -29,15 +29,13 @@ fichier est gardée ; un fichier de remplacement met les dates à jour. Le chiff
 compte ce qui a expiré ou expire bientôt.
 
 **Paramètres › Rappels par mail** : chacun choisit d'être prévenu avant l'échéance (15, 30, 60 ou 90 jours avant, puis
-7 jours avant, puis à l'expiration) et de recevoir les nouveaux appels d'offres de ses veilles chaque jour ou chaque
-semaine. Rien ne part quand il n'y a rien de nouveau. « Envoyer un mail d'essai » vérifie que tout marche.
+7 jours avant, puis à l'expiration) et l'adresse d'envoi. Pour les veilles, les jours d'envoi se cochent sur chaque veille.
+Dans les mots-clés d'une veille, les guillemets cherchent le mot exact : « "PV" » ne trouve pas « PVC ». Rien ne part quand il n'y a rien de nouveau. « Envoyer un mail d'essai » vérifie que tout marche.
 
-1. **Tableau de bord** : l'état de la dernière collecte, puis « Aujourd'hui » : les nouvelles
-   opportunités publiées depuis hier (dont celles qui correspondent aux critères de l'entreprise),
-   les consultations à analyser, les échéances des 7 prochains jours, vos suivis et les avis hors
-   critères à vérifier ; un clic sur un chiffre ouvre la liste correspondante. Suivent les
-   échéances proches, les nouvelles opportunités, vos veilles actives avec leurs nouvelles
-   consultations (un clic ouvre leurs résultats) et les derniers marchés attribués.
+1. **Tableau de bord** : vos appels d'offres à rendre (« À analyser » ou « En préparation ») avec ce
+   qu'il reste à faire, les nouveautés de vos veilles (un clic ouvre leurs résultats) et votre travail
+   en cours. En haut de chaque appel d'offres, « Prochaine étape » dit quoi faire et ouvre le bon onglet.
+   Dans le menu, un clic sur le titre d'une partie (Appels d'offres, Chiffrage…) la déplie ou la replie.
 2. **Appels d'offres** : les consultations en cours. Les onglets :
    - **Nouveaux** : retenues par le filtre, sans décision ;
    - **À traiter** : à analyser ou en préparation ;
@@ -81,6 +79,7 @@ semaine. Rien ne part quand il n'y a rien de nouveau. « Envoyer un mail d'essai
    type de marché, types de travaux, codes CPV, montant). Ses critères se combinent ; parmi les
    mots-clés, un seul suffit, synonymes compris. Chaque veille indique le nombre de consultations
    en cours qui lui correspondent et le nombre de celles publiées depuis votre dernière visite.
+   Les AO à venir (projets pas encore publiés) sont comptés à part et ne partent pas par mail.
    « Voir les résultats » ouvre la liste des appels d'offres avec les critères de la veille, les
    plus récents d'abord, et remet le compteur des nouvelles consultations à zéro. Une veille peut
    être modifiée, désactivée ou supprimée.
@@ -153,8 +152,12 @@ Elle se masque dans Paramètres › Préférences, pour ce navigateur seulement.
 
 ## Les paramètres
 
-- **Mon compte** : changer son mot de passe (l'actuel est vérifié d'abord), déconnecter les autres
+- **Mon compte** : changer son mot de passe (l'actuel est vérifié d'abord), activer la double
+  vérification (un code envoyé par mail, à taper après le mot de passe), déconnecter les autres
   ordinateurs.
+- **À la connexion** : après trois mots de passe faux, l'adresse est bloquée 15 minutes. « Mot de passe
+  oublié ? » envoie un lien valable 30 minutes pour en choisir un nouveau. Un administrateur peut aussi
+  donner un mot de passe provisoire : cela débloque le compte et coupe sa double vérification.
 - **Préférences** : thème, menu, boîte de questions, page affichée après la connexion.
 - **Utilisateurs et droits** (administrateurs) : la liste des comptes ; chacun se modifie dans sa
   fenêtre (nom, rôle, plafond IA, mot de passe provisoire, désactivation). Un compte désactivé est
@@ -165,7 +168,7 @@ Elle se masque dans Paramètres › Préférences, pour ce navigateur seulement.
 
 ## Ajouter un appel d'offres absent de la veille
 
-Si vous ne trouvez pas un appel d'offres, le menu « Nouvel appel d'offres » le crée avec son nom, et
+Si vous ne trouvez pas un appel d'offres, le menu « Nouvel AO » le crée avec son nom, et
 si vous les connaissez son acheteur et sa date limite. Il s'ouvre sur la même page que les autres : DCE à
 déposer, fiche IA, analyse financière, chiffrage et mémoire. Il est classé « À analyser » et marqué
 « Ajouté manuellement ». Il ne passe ni par les filtres ni par les veilles, et son analyse ne part jamais
@@ -315,8 +318,30 @@ importés, celles qui correspondent au poste, avec une quantité par unité ; «
 signale des points à vérifier. L'IA ne donne aucun prix et ne modifie rien : une proposition
 acceptée ajoute un coût au prix du tarif ; la validation reste toujours humaine.
 
+**Thomas, le chiffreur**, cherche d'abord dans vos devis Esabora, sans IA : pour chaque ligne sans prix,
+le même ouvrage ou des ouvrages de la même famille (modules, structure, câbles…), ramenés à la taille du
+chantier. Il propose un prix d'achat et des heures de pose ; à défaut, un ancien prix de vente. L'IA ne
+sert que pour les lignes restantes. Une ligne sans base fiable reste à chiffrer, et chaque proposition
+est à accepter. Pour l'électricité courante (prises, luminaires, câbles,
+chemins de câbles, tableaux, informatique, incendie), il propose le temps de pose de vos devis ; si le matériel n'y est pas, la ligne reste
+sans prix avec un coût « Matériel à chiffrer » à remplir. Les propositions et les remarques de l'IA s'ouvrent en fenêtre ; « Plein écran »
+montre le tableau et le récapitulatif seuls (Échap pour sortir). Accepter un coût retire les anciennes propositions de l'IA sur la même ligne, pour ne rien compter deux fois.
+
+Pour alimenter Thomas, dans « Bibliothèque de prix », « Ajouter des fichiers » accepte plusieurs devis
+exportés d'Esabora d'un coup ; un devis déjà présent est refusé. « Paramètres › Guides › Chiffrage »
+contient le guide, modifiable, et les coûts habituels calculés sur ces devis.
+
+**Trois niveaux de prix** (agressif, normal, prudent) sont affichés côte à côte dans le récapitulatif ;
+« Choisir » applique un niveau. Le niveau agressif est refusé sous la marge minimale. Les pourcentages
+se règlent dans les paramètres du chiffrage. **« À la main »** règle ce chiffrage seul : un écart avec le prix
+normal (-5 pour baisser de 5 %), une marge à atteindre ou chaque coefficient. Rien n'est alors bloqué ; une marge
+sous le minimum s'affiche en rouge.
+
+**Prix d'achat et marges** : dans « Paramètres › Utilisateurs », une case par personne décide qui les
+voit. Sans elle, la personne lit les prix de vente des chiffrages, sans pouvoir les modifier.
+
 Les **paramètres de chiffrage** (TVA et coefficients par défaut, coûts horaires) se gèrent dans
-« Entreprise › Économie » ; les **fournisseurs** (création, import d'un fichier de prix CSV ou XLSX) dans
+« Chiffrage › Paramètres du chiffrage », bouton « Modifier » ; les **fournisseurs** (création, import d'un fichier de prix CSV ou XLSX) dans
 « Chiffrage › Tarifs fournisseurs ».
 
 ## Le mémoire technique
@@ -392,9 +417,10 @@ passage surligné en jaune. Sur une page scannée sans texte, il s'ouvre à la b
 
 ## Nos choix techniques
 
-Dans « CCTP et choix techniques », six parties à remplir dans l'ordre ; le titre de chacune dit ce qui reste :
-installation et quantités, matériel retenu, prestations du DPGF, exigences du DCE, chantier, questions à
-l'acheteur. Tout s'enregistre en quittant un champ. « IA » marque ce qui a été lu dans le DCE et reste à vérifier.
+Dans « CCTP et choix techniques », six parties, une seule ouverte à la fois ; à droite du titre, ce qui reste à
+faire : installation et quantités, matériel retenu, prestations du DPGF, exigences du DCE, chantier, questions à
+l'acheteur. Tout se lit en texte ; « Modifier » ou « Répondre » ouvre une fenêtre. ✓ montre la page du DCE où
+l'information a été lue. Ce qui est déjà dans « Liste du matériel » et « Analyse du chantier » n'est pas répété.
 
 « Étudier les prestations avec l'IA » dit **quoi poser** pour chaque ligne du DPGF, d'après le DCE, le
 matériel retenu et vos choix. **Combien ça coûte** (articles, heures) se fait dans « Étude du chiffrage ».

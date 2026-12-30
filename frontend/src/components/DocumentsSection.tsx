@@ -5,9 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   DOCUMENT_STATE_LABELS,
   DOSSIER_STATUS_LABELS,
-  fileFormat,
   formatDateTime,
-  formatSize,
   PIECE_TYPE_LABELS,
 } from "@/lib/format";
 import { readingProgress } from "@/lib/progress";
@@ -102,8 +100,15 @@ function DocumentRow({ document, onChanged }: { document: DocumentInfo; onChange
 
   return (
     <tr className={analysed ? "" : "row-muted"}>
-      <td className="file-name">{document.fileName}</td>
-      <td>{fileFormat(document.fileName)}</td>
+      <td className="file-name">
+        {document.readable && !DEMO_DATA ? (
+          <a href={`/api/documents/${document.id}/pdf`} target="_blank" rel="noopener noreferrer">
+            {document.fileName}
+          </a>
+        ) : (
+          document.fileName
+        )}
+      </td>
       <td>
         <select
           value={document.pieceType}
@@ -126,18 +131,8 @@ function DocumentRow({ document, onChanged }: { document: DocumentInfo; onChange
         <AiCell document={document} onChanged={onChanged} />
       </td>
       <td>{document.pageCount ?? "–"}</td>
-      <td>{formatSize(document.sizeBytes)}</td>
       <td className="actions">
-        {!DEMO_DATA && (
-          <>
-            {document.readable && (
-              <a href={`/api/documents/${document.id}/pdf`} target="_blank" rel="noopener noreferrer">
-                Ouvrir
-              </a>
-            )}
-            <a href={`/api/documents/${document.id}/file`}>Télécharger</a>
-          </>
-        )}
+        {!DEMO_DATA && <a href={`/api/documents/${document.id}/file`}>Télécharger</a>}
       </td>
     </tr>
   );
@@ -246,12 +241,10 @@ function DossierView({ dossier, onChanged }: { dossier: Dossier; onChanged: () =
                 <thead>
                   <tr>
                     <th>Fichier</th>
-                    <th>Format</th>
                     <th>Type de pièce</th>
                     <th>État</th>
                     <th>Envoi à l&apos;IA</th>
                     <th>Pages</th>
-                    <th>Taille</th>
                     <th />
                   </tr>
                 </thead>

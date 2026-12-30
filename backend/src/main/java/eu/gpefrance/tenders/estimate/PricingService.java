@@ -34,12 +34,13 @@ public class PricingService {
 
 	public record SettingsResponse(BigDecimal vatRate, Map<ComponentType, BigDecimal> coefficients,
 			BigDecimal agencyFeeRate, BigDecimal overheadRate, BigDecimal serviceFeeRate, BigDecimal priceIndexRate,
-			String updatedBy, Instant updatedAt) {
+			BigDecimal aggressiveRate, BigDecimal cautiousRate, BigDecimal minMarginRate, String updatedBy, Instant updatedAt) {
 
 		static SettingsResponse from(PricingSettings settings) {
 			return new SettingsResponse(settings.getVatRate(), settings.getCoefficients(),
 					settings.getAgencyFeeRate(), settings.getOverheadRate(), settings.getServiceFeeRate(),
-					settings.getPriceIndexRate(), settings.getUpdatedBy(), settings.getUpdatedAt());
+					settings.getPriceIndexRate(), settings.getAggressiveRate(), settings.getCautiousRate(),
+					settings.getMinMarginRate(), settings.getUpdatedBy(), settings.getUpdatedAt());
 		}
 
 	}

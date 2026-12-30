@@ -119,7 +119,7 @@ public class SupplierController {
 		return text == null || text.isBlank() ? null : text.strip();
 	}
 
-	/** Every price, one page at a time, of one supplier or all; for administrators (security configuration). */
+	/** Every price, one page at a time, of one supplier or all. */
 	@GetMapping("/api/suppliers/offers")
 	public SupplierCatalog.OfferPage page(@RequestParam(required = false) Long supplierId,
 			@RequestParam(required = false) @Size(max = 200) String q, @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -127,7 +127,7 @@ public class SupplierController {
 		return catalog.page(supplierId, q, page, size);
 	}
 
-	/** The prices of a supplier, to be read on the page of the suppliers; for administrators. */
+	/** The prices of a supplier, to be read on the page of the suppliers. */
 	@GetMapping("/api/suppliers/{id}/offers")
 	public List<Offer> offers(@PathVariable Long id) {
 		return catalog.list(id, MAX_LISTED_OFFERS);
@@ -164,7 +164,7 @@ public class SupplierController {
 				new Place(null, null, null), user.displayName());
 	}
 
-	/** Fills the catalogue from the past orders, in the background; for administrators (security configuration). */
+	/** Fills the catalogue from the past orders, in the background. */
 	@PostMapping("/api/suppliers/connectors/{code}/catalogue")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	public SupplierPricingService.CatalogueFilling fillCatalogue(@PathVariable String code,
@@ -172,7 +172,7 @@ public class SupplierController {
 		return pricing.startFilling(code, user.displayName());
 	}
 
-	/** Asks the supplier again every price of its catalogue, in the background; for administrators (security). */
+	/** Asks the supplier again every price of its catalogue, in the background. */
 	@PostMapping("/api/suppliers/connectors/{code}/prices")
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	public SupplierPricingService.PriceUpdate updatePrices(@PathVariable String code,

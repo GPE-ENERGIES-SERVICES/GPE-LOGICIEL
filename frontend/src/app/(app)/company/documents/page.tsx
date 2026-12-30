@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { dateCell, expiryCell, RecordTable } from "@/components/company/RecordTable";
+import { expiryCell, RecordTable } from "@/components/company/RecordTable";
 import { DOCUMENT_CATEGORY_LABELS } from "@/lib/company";
 import { normalizeText } from "@/lib/format";
-import { companyFileUrl } from "@/services/companyApi";
 
 /**
  * The documents of the company asked in the bids, from which the answers are
@@ -24,7 +23,7 @@ export default function CompanyDocumentsPage() {
       <p className="muted">
         Le dossier de réponse propose ces documents quand un appel d&apos;offres les demande : Kbis, assurances, attestations,
         charte de sécurité, moyens humains et matériels, réalisations… Pour en ajouter un autre, choisissez « Autre justificatif ».
-        Pour remplacer un document arrivé à échéance, ouvrez ses fichiers et déposez le nouveau : ses dates sont lues dedans. Un{" "}
+        Pour remplacer un document arrivé à échéance, « Modifier » puis déposez le nouveau : ses dates sont lues dedans. Un{" "}
         <Link href="/settings/notifications">rappel par mail</Link> peut vous prévenir avant l&apos;échéance.
       </p>
       <div className="inline-form">
@@ -58,21 +57,18 @@ export default function CompanyDocumentsPage() {
         }
         columns={[
           { key: "category", label: "Catégorie", render: (row) => DOCUMENT_CATEGORY_LABELS[String(row.category)] },
-          { key: "name", label: "Nom" },
-          { key: "issuedOn", label: "Émis le", render: dateCell("issuedOn") },
-          { key: "expiresOn", label: "Expire le", render: expiryCell },
           {
-            key: "file",
-            label: "Fichier",
-            render: (row) =>
-              row.files && row.files.length > 0 ? (
-                <a href={companyFileUrl(row.files[0].id)} target="_blank" rel="noopener noreferrer">
-                  {row.files[0].fileName}
-                </a>
-              ) : (
-                <span className="muted">manquant</span>
-              ),
+            key: "name",
+            label: "Nom",
+            opensFile: true,
+            render: (row) => (
+              <>
+                {String(row.name)}
+                {!row.files?.length && <span className="muted"> · fichier manquant</span>}
+              </>
+            ),
           },
+          { key: "expiresOn", label: "Expire le", render: expiryCell },
         ]}
         fields={[
           { name: "category", label: "Catégorie", type: "select", options: DOCUMENT_CATEGORY_LABELS, required: true },

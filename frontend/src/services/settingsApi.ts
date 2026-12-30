@@ -46,7 +46,7 @@ export function createUser(user: { email: string; displayName: string; password:
 /** Changes an account; a null password keeps the current one. */
 export function updateUser(
   id: number,
-  changes: { displayName: string; role: Role; enabled: boolean; password: string | null },
+  changes: { displayName: string; role: Role; enabled: boolean; password: string | null; seesCosts?: boolean },
 ): Promise<User> {
   return api(`/api/users/${id}`, { method: "PUT", body: changes });
 }

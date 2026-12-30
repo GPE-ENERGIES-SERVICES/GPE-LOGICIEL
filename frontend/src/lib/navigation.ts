@@ -10,7 +10,8 @@ export function tenderHref(id: number, from?: string): string {
 
 /** Results of a saved search, the newest first. */
 export function alertResultsHref(alertId: number): string {
-  return `/tenders?tab=ALL&sort=-published&alert=${alertId}`;
+  // All that matches, as counted on the saved search, whatever the criteria of the company.
+  return `/tenders?tab=ALL&sort=-published&outsideCriteria=true&alert=${alertId}`;
 }
 
 const BACK_LABELS: Record<string, string> = {

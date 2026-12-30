@@ -8,6 +8,7 @@ import {
   type ClipboardEvent,
   type FocusEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 
 import { formatMoney, formatNumber, formatRate, numberInput, parseNumber, textOrNull } from "@/lib/estimate";
@@ -131,6 +132,8 @@ type Props = {
   suggestions: Suggestion[];
   onChanged: (estimate: Estimate) => void;
   onSuggestions: () => void;
+  /** Buttons beside the legend: how the table is shown. */
+  actions?: ReactNode;
 };
 
 /** The value of a cell as shown: for the price, the price entered, the mention, or the price computed from the detail. */
@@ -226,7 +229,7 @@ const NEW_ITEM: ItemInput = {
  * adds a line, and lines copied from Excel are pasted at once. The detail of
  * a line (supplies, labour…) is optional, behind « Détail ».
  */
-export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestions, onChanged, onSuggestions }: Props) {
+export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestions, onChanged, onSuggestions, actions }: Props) {
   const table = useRef<HTMLTableElement>(null);
   // Saves are sent one after the other: each answer holds the whole estimate.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -542,6 +545,7 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
             <span className={`level-dot level-${level.toLowerCase()}`} aria-hidden="true" /> {LEVEL_LABELS[level]}
           </span>
         ))}
+        {actions}
       </p>
       {/* Scrolled in its own frame, filling the screen: the headings and the side scroll bar stay in view. */}
       <div className="estimate-scroll">

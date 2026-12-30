@@ -32,7 +32,7 @@ class UserServiceTests {
 
 	@BeforeEach
 	void cleanDatabase() {
-		jdbc.execute("TRUNCATE tender_follow, alert, app_user RESTART IDENTITY");
+		jdbc.execute("TRUNCATE tender_follow, alert, app_user, login_attempt RESTART IDENTITY CASCADE");
 	}
 
 	@Test
@@ -65,7 +65,7 @@ class UserServiceTests {
 		assertThatThrownBy(() -> service
 			.create(new CreateUserRequest("autre@gpe.test", " marie ", "un-mot-de-passe-solide", Role.USER)))
 			.isInstanceOf(UserRuleException.class);
-		assertThatThrownBy(() -> service.update(paul, new UpdateUserRequest("Marie", Role.USER, true, null)))
+		assertThatThrownBy(() -> service.update(paul, new UpdateUserRequest("Marie", Role.USER, true, null, null)))
 			.isInstanceOf(UserRuleException.class);
 	}
 
@@ -74,13 +74,13 @@ class UserServiceTests {
 		service.createFirstAdmin();
 		Long adminId = users.findByEmail("admin@gpe.test").orElseThrow().getId();
 
-		assertThatThrownBy(() -> service.update(adminId, new UpdateUserRequest("Admin GPE", Role.USER, true, null)))
+		assertThatThrownBy(() -> service.update(adminId, new UpdateUserRequest("Admin GPE", Role.USER, true, null, null)))
 			.isInstanceOf(UserRuleException.class);
-		assertThatThrownBy(() -> service.update(adminId, new UpdateUserRequest("Admin GPE", Role.ADMIN, false, null)))
+		assertThatThrownBy(() -> service.update(adminId, new UpdateUserRequest("Admin GPE", Role.ADMIN, false, null, null)))
 			.isInstanceOf(UserRuleException.class);
 
 		service.create(new CreateUserRequest("chef@gpe.test", "Chef", "un-mot-de-passe-solide", Role.ADMIN));
-		assertThat(service.update(adminId, new UpdateUserRequest("Admin GPE", Role.USER, true, null)).role())
+		assertThat(service.update(adminId, new UpdateUserRequest("Admin GPE", Role.USER, true, null, null)).role())
 			.isEqualTo(Role.USER);
 	}
 
@@ -89,11 +89,11 @@ class UserServiceTests {
 		UserResponse marie = service
 			.create(new CreateUserRequest("marie@gpe.test", "Marie", "un-mot-de-passe-solide", Role.USER));
 
-		service.update(marie.id(), new UpdateUserRequest("Marie D.", Role.USER, true, null));
+		service.update(marie.id(), new UpdateUserRequest("Marie D.", Role.USER, true, null, null));
 		assertThat(passwordEncoder.matches("un-mot-de-passe-solide",
 				users.findById(marie.id()).orElseThrow().getPasswordHash())).isTrue();
 
-		service.update(marie.id(), new UpdateUserRequest("Marie D.", Role.USER, true, "un-nouveau-mot-de-passe"));
+		service.update(marie.id(), new UpdateUserRequest("Marie D.", Role.USER, true, "un-nouveau-mot-de-passe", null));
 		assertThat(passwordEncoder.matches("un-nouveau-mot-de-passe",
 				users.findById(marie.id()).orElseThrow().getPasswordHash())).isTrue();
 	}

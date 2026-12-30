@@ -37,11 +37,10 @@ import {
 } from "@/lib/format";
 import { consultationUrl } from "@/lib/dceUrl";
 import { backLink } from "@/lib/navigation";
+import { nextSteps } from "@/lib/nextSteps";
 import { useJourney } from "@/lib/useJourney";
 import { useProcessing } from "@/lib/useProcessing";
 import { useLoader } from "@/lib/useLoader";
-import { effectiveValue, isReliable } from "@/lib/analysis";
-import { getTenderAnalysis } from "@/services/analysisApi";
 import { getTenderAwards } from "@/services/awardApi";
 import { available } from "@/services/http";
 import {
@@ -49,24 +48,8 @@ import {
   MANUAL_SOURCE,
   setTenderActivities,
 } from "@/services/tenderApi";
-import type { TenderAnalysis } from "@/types/analysis";
 import type { AwardedContract } from "@/types/award";
 import type { TenderDetail } from "@/types/tender";
-
-/** What the DCE says of the buyer and the deadline, for a tender whose notice does not (added by hand, mostly). */
-function readInDce(analysis: TenderAnalysis | null): { buyer: string | null; deadline: string | null } {
-  const value = (key: string) => {
-    const field = analysis?.latest?.fields.find((candidate) => candidate.key === key);
-    return field && isReliable(field) ? effectiveValue(field)?.trim() || null : null;
-  };
-  const deadline = value("deadline");
-  return {
-    // « Acheteur ; maître d'œuvre : … »: the buyer only.
-    buyer: value("buyer")?.split(/\s*;\s/)[0] ?? null,
-    // A date without its time is left to the tabs: the banner would show a wrong hour.
-    deadline: deadline?.includes("T") ? deadline : null,
-  };
-}
 
 /** A fact of the tender, left out when it is not known. */
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -201,7 +184,6 @@ function TenderDetails() {
   );
   const journey = useJourney(Number(id));
   const processing = useProcessing(Number(id));
-  const analysis = useLoader(() => getTenderAnalysis(Number(id)), id);
   const tender = saved ?? loaded.data;
 
   if (loaded.error) {
@@ -227,8 +209,6 @@ function TenderDetails() {
     ? PROCEDURE_LABELS[tender.procedureType]
     : null;
   const place = placeOf(tender) ?? "";
-  const dce = readInDce(analysis.data);
-  const deadlineFromDce = tender.status === "ACTIVE" && !tender.deadline && dce.deadline !== null;
 
   // Rule RM2: when a rectification moved the deadline, the change is highlighted. Only the notices of the source
   // of the consultation count: another source publishing it never changes it.
@@ -267,6 +247,10 @@ function TenderDetails() {
   // Once the DCE is analysed, the notice is folded: the work is in the tabs below.
   const analysed = journey.summary === "done";
   const Notice = analysed ? "details" : "div";
+  const steps =
+    journey.loading || tender.status !== "ACTIVE" || tender.procedureType === "PURCHASE_PROJECT"
+      ? []
+      : nextSteps(journey, tender.followUpStatus);
 
   return (
     <article className="tender-page">
@@ -276,13 +260,8 @@ function TenderDetails() {
 
       <header className="tender-card tender-hero">
         <TenderBanner
-          kicker={
-            <>
-              {tenderKicker({ ...tender, deadline: tender.deadline ?? dce.deadline })}
-              {deadlineFromDce && " · date lue dans le DCE"}
-            </>
-          }
-          buyer={tender.buyer || dce.buyer}
+          kicker={tenderKicker(tender)}
+          buyer={tender.buyer}
           place={place}
           lead={
             <FollowButton
@@ -297,7 +276,8 @@ function TenderDetails() {
               <a href="#suivi" className="badge-link">
                 <TenderBadges tender={tender} />
               </a>
-              <VerdictBadge tenderId={tender.id} />
+              {/* Once the team said no, its decision stands: the opinion of the AI stays in its tab. */}
+              {tender.followUpStatus !== "DISMISSED" && <VerdictBadge tenderId={tender.id} />}
               {deadlineChanged && (
                 <span className="badge urgent">
                   Date limite modifiée par un rectificatif
@@ -547,6 +527,24 @@ function TenderDetails() {
           </Notice>
         </div>
       </header>
+
+      {steps.length > 0 && (
+        <section className="card next-step" aria-label="Prochaine étape">
+          <div>
+            <p className="next-step-title">
+              Prochaine étape : <strong>{steps[0].label}</strong>
+            </p>
+            {steps.length > 1 && (
+              <p className="small muted">
+                Ensuite : {steps.slice(1).map((step) => step.label).join(" · ")}
+              </p>
+            )}
+          </div>
+          <a href={`#${steps[0].tab}`} className="button primary">
+            Y aller
+          </a>
+        </section>
+      )}
 
       <Tabs
         label="Sections de l'appel d'offres"

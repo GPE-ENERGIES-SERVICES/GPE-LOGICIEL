@@ -101,6 +101,30 @@ class NormalizationServiceTests {
 	}
 
 	@Test
+	void appliesADeadlineOnlySaidInWordsAlsoToTheNoticesAlreadyStored() {
+		store("26-100", notice("26-100", "APPEL_OFFRE", "INITIAL", null, "2026-11-10T12:00:00"));
+		store("26-101", notice("26-101", "RECTIFICATIF", "RECTIFICATIF", "26-100", null).replace("\"donnees\": \"{}\"",
+				"\"donnees\": \"{\\\"infosRectif\\\": \\\"Date et heure limites de réception des plis, Au lieu de "
+						+ "10/11/2026 à 12h00, lire 12/01/2099 à 12h00\\\"}\""));
+		service.normalizePending("BOAMP");
+		Instant postponed = Instant.parse("2099-01-12T11:00:00Z");
+		inTransaction(() -> assertThat(tenders.findAll()).singleElement()
+			.extracting(Tender::getDeadline)
+			.isEqualTo(postponed));
+
+		// As it was stored before the text was read, and closed since.
+		jdbc.update("UPDATE tender SET deadline = '2026-11-10T11:00:00Z', status = 'CLOSED'");
+		jdbc.update("UPDATE tender_notice SET deadline = NULL WHERE kind = 'RECTIFICATION'");
+		new DeadlinesInWordsBackfill(jdbc, service).readStoredRectifications();
+
+		inTransaction(() -> assertThat(tenders.findAll()).singleElement().satisfies(tender -> {
+			assertThat(tender.getDeadline()).isEqualTo(postponed);
+			assertThat(tender.getStatus()).isEqualTo(TenderStatus.ACTIVE);
+			assertThat(tender.getNotices().getLast().getDeadline()).isEqualTo(postponed);
+		}));
+	}
+
+	@Test
 	void attachesACompleteRectificationToTheInitialNotice() {
 		store("26-100", notice("26-100", "APPEL_OFFRE", "INITIAL", null, "2026-11-10T12:00:00"));
 		store("26-102", notice("26-102", "APPEL_OFFRE", "RECTIFICATIF", "26-100", "2026-11-25T12:00:00"));

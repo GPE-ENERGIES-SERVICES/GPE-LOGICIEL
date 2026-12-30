@@ -15,6 +15,7 @@ import {
   textOrNull,
 } from "@/lib/estimate";
 import { useAiRun } from "@/components/AiProgress";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { formatDate } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import {
@@ -31,6 +32,7 @@ import {
   suggestSupplies,
   updateComponent,
 } from "@/services/estimateApi";
+import { LibraryCost } from "@/components/LibraryCost";
 import {
   searchPriceLibrary,
   type PriceLibraryItem,
@@ -139,13 +141,20 @@ function LibraryPricePicker({
                   </div>
                 </td>
                 <td>{line.unit ?? "–"}</td>
-                <td className="number nowrap">{formatMoney(line.unitPrice)}</td>
+                <td className="number nowrap">
+                  {formatMoney(line.unitPrice)}
+                  <LibraryCost line={line} />
+                </td>
                 <td className="row-actions">
                   <button
                     type="button"
                     className="secondary"
                     disabled={busy}
-                    title="Prix actualisé à l'année en cours, puis modifiable"
+                    title={
+                      line.unitCost || line.laborHours
+                        ? "Reprend l'achat et les heures ; le prix de vente suit vos coefficients"
+                        : "Prix actualisé à l'année en cours, puis modifiable"
+                    }
                     onClick={async () => {
                       if (await run(() => pickLibraryPrice(item.id, line.id))) {
                         setOpen(false);
@@ -217,6 +226,13 @@ export function ComponentsPanel({
     }
   };
 
+  const edited = editing === "new" ? undefined : item.components.find((component) => component.id === editing);
+
+  const edit = (component: number | "new" | null) => {
+    setError(null);
+    setEditing(component);
+  };
+
   return (
     <div className="estimate-components">
       {editable && <LibraryPricePicker item={item} busy={busy} run={run} />}
@@ -241,26 +257,7 @@ export function ComponentsPanel({
             </tr>
           </thead>
           <tbody>
-            {item.components.map((component) =>
-              editing === component.id ? (
-                <tr key={component.id}>
-                  <td colSpan={editable ? 9 : 8}>
-                    <ComponentForm
-                      component={component}
-                      rates={rates}
-                      submitLabel="Enregistrer"
-                      onCancel={() => setEditing(null)}
-                      onSubmit={async (input) => {
-                        if (
-                          await run(() => updateComponent(component.id, input))
-                        ) {
-                          setEditing(null);
-                        }
-                      }}
-                    />
-                  </td>
-                </tr>
-              ) : (
+            {item.components.map((component) => (
                 <tr
                   key={component.id}
                   className={
@@ -290,7 +287,7 @@ export function ComponentsPanel({
                       <button
                         type="button"
                         className="secondary"
-                        onClick={() => setEditing(component.id)}
+                        onClick={() => edit(component.id)}
                         disabled={busy}
                       >
                         Modifier
@@ -306,8 +303,7 @@ export function ComponentsPanel({
                     </td>
                   )}
                 </tr>
-              ),
-            )}
+            ))}
           </tbody>
         </table>
       )}
@@ -362,23 +358,29 @@ export function ComponentsPanel({
         </div>
       )}
 
-      {editable &&
-        (editing === "new" ? (
-          <ComponentForm
-            rates={rates}
-            submitLabel="Ajouter ce coût"
-            onCancel={() => setEditing(null)}
-            onSubmit={async (input) => {
-              if (await run(() => addComponent(item.id, input))) {
-                setEditing(null);
-              }
-            }}
-          />
-        ) : (
+      {editable && (editing === "new" || edited) && (
+        <SettingsDialog title={edited ? "Modifier le coût" : "Ajouter un coût"} onClose={() => edit(null)} wide>
+          <div className="settings-dialog-body">
+            {error && <p className="banner error">{error}</p>}
+            <ComponentForm
+              component={edited}
+              rates={rates}
+              submitLabel={edited ? "Enregistrer" : "Ajouter ce coût"}
+              onCancel={() => edit(null)}
+              onSubmit={async (input) => {
+                if (await run(() => (edited ? updateComponent(edited.id, input) : addComponent(item.id, input)))) {
+                  edit(null);
+                }
+              }}
+            />
+          </div>
+        </SettingsDialog>
+      )}
+      {editable && (
           <div className="form-actions">
             <button
               type="button"
-              onClick={() => setEditing("new")}
+              onClick={() => edit("new")}
               disabled={busy}
             >
               Ajouter un coût
@@ -404,9 +406,9 @@ export function ComponentsPanel({
               </button>
             )}
           </div>
-        ))}
+        )}
       {supplyAi.view}
-      {error && <p className="error">{error}</p>}
+      {error && editing === null && <p className="error">{error}</p>}
     </div>
   );
 }

@@ -107,6 +107,15 @@ public class AlertService {
 		return response(alert);
 	}
 
+	/** The days its new tenders are sent by mail; the results do not change. */
+	public AlertResponse mailOn(Long id, List<Integer> days, Long userId) {
+		return response(transaction.execute(status -> {
+			Alert found = owned(id, userId);
+			found.mailOn(days.stream().distinct().sorted().toList(), clock.instant(), LocalDate.now(clock));
+			return alerts.save(found);
+		}));
+	}
+
 	/** The saved searches whose owner is the user: those of another user are not found. */
 	private Alert owned(Long id, Long userId) {
 		return alerts.findByIdAndUserId(id, userId).orElseThrow(AlertRuleException::notFound);
@@ -161,7 +170,8 @@ public class AlertService {
 		long news = alert.getLastViewedAt() == null ? matches
 				: eligibilities.countMatchingPublishedAfter(alert.getId(),
 						LocalDate.ofInstant(alert.getLastViewedAt(), clock.getZone()));
-		return AlertResponse.from(alert, matches, news, eligibilities.countIndeterminate(alert.getId()),
+		long upcoming = eligibilities.countUpcoming(alert.getId(), LocalDate.now(clock));
+		return AlertResponse.from(alert, matches, news, upcoming, eligibilities.countIndeterminate(alert.getId()),
 				eligibility.isRunning() || eligibility.outOfDate() > 0);
 	}
 

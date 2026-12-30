@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { useSeesCosts } from "@/components/CostsOnly";
 import { usePaged } from "@/components/Pager";
 import { ESTIMATE_STATUS_LABELS, formatMoney } from "@/lib/estimate";
 import { formatDateTime } from "@/lib/format";
@@ -10,6 +11,7 @@ import { getRecentEstimates } from "@/services/estimateApi";
 
 /** Every estimate, the last changed first. An estimate is created from the page of its tender. */
 export default function EstimatesPage() {
+  const seesCosts = useSeesCosts();
   const estimates = useLoader(() => getRecentEstimates(), "estimates");
   const paged = usePaged(estimates.data ?? [], "Pages des chiffrages");
 
@@ -17,9 +19,14 @@ export default function EstimatesPage() {
     <div>
       <h1>Chiffrages</h1>
       <p className="muted">
-        Nouveau chiffrage : depuis la fiche de l&apos;appel d&apos;offres, onglet « Chiffrage ». Voir aussi{" "}
-        <Link href="/suppliers">Tarifs fournisseurs</Link> et{" "}
-        <Link href="/estimate-settings">Paramètres du chiffrage</Link>.
+        Nouveau chiffrage : depuis la fiche de l&apos;appel d&apos;offres, onglet « Chiffrage ».
+        {seesCosts && (
+          <>
+            {" "}
+            Voir aussi <Link href="/suppliers">Tarifs fournisseurs</Link> et{" "}
+            <Link href="/estimate-settings">Paramètres du chiffrage</Link>.
+          </>
+        )}
       </p>
       <section className="card">
         {estimates.error && <p className="banner error">{estimates.error}</p>}

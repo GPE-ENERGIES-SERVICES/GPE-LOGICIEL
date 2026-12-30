@@ -3,7 +3,8 @@
 import { useState, type FormEvent } from "react";
 
 import { Pager, pageOf } from "@/components/Pager";
-import { formatDate, normalizeText } from "@/lib/format";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { normalizeText } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import {
   addEquipmentSheet,
@@ -40,140 +41,84 @@ function CategorySelect({
   );
 }
 
-/** A line of the library: anyone corrects what was guessed from the file name. */
-function SheetRow({
+/** What a sheet is, in a window: corrected, or the sheet removed. */
+function SheetDialog({
   sheet,
+  onClose,
   onChanged,
-  onError,
 }: {
   sheet: EquipmentSheet;
+  onClose: () => void;
   onChanged: () => void;
-  onError: (message: string) => void;
 }) {
-  const [editing, setEditing] = useState(false);
   const [category, setCategory] = useState(sheet.category);
   const [brand, setBrand] = useState(sheet.brand ?? "");
   const [reference, setReference] = useState(sheet.reference);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const save = async () => {
+  const run = async (action: () => Promise<unknown>, failure: string) => {
+    setBusy(true);
+    setError(null);
     try {
-      await updateEquipmentSheet(sheet.id, {
-        category,
-        brand: brand.trim() || null,
-        reference: reference.trim(),
-      });
-      setEditing(false);
+      await action();
+      onClose();
       onChanged();
     } catch (err) {
-      onError(
-        err instanceof Error ? err.message : "Enregistrement impossible.",
-      );
+      setError(err instanceof Error ? err.message : failure);
+      setBusy(false);
     }
   };
 
   return (
-    <tr>
-      <td>
-        {editing ? (
-          <CategorySelect value={category} onChange={setCategory} />
-        ) : (
-          (EQUIPMENT_CATEGORY_LABELS[sheet.category] ?? sheet.category)
-        )}
-      </td>
-      <td>
-        {editing ? (
-          <input
-            value={brand}
-            maxLength={100}
-            size={12}
-            onChange={(event) => setBrand(event.target.value)}
-            aria-label="Marque"
-          />
-        ) : (
-          (sheet.brand ?? "–")
-        )}
-      </td>
-      <td>
-        {editing ? (
-          <input
-            value={reference}
-            maxLength={200}
-            size={30}
-            required
-            onChange={(event) => setReference(event.target.value)}
-            aria-label="Référence"
-          />
-        ) : (
-          sheet.reference
-        )}
-        <div className="small">
-          <a
-            href={equipmentSheetUrl(sheet.id)}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Ouvrir la fiche technique"
-          >
-            {sheet.fileName}
-          </a>
+    <SettingsDialog title="Modifier la fiche" onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          run(
+            () => updateEquipmentSheet(sheet.id, { category, brand: brand.trim() || null, reference: reference.trim() }),
+            "Enregistrement impossible.",
+          );
+        }}
+      >
+        <div className="settings-dialog-body">
+          <label>
+            Matériel
+            <CategorySelect value={category} onChange={setCategory} />
+          </label>
+          <label>
+            Marque
+            <input value={brand} maxLength={100} onChange={(event) => setBrand(event.target.value)} />
+          </label>
+          <label>
+            Référence
+            <input value={reference} maxLength={200} required onChange={(event) => setReference(event.target.value)} />
+          </label>
         </div>
-      </td>
-      <td className="nowrap">{formatDate(sheet.uploadedAt)}</td>
-      <td className="row-actions">
-        {editing ? (
-          <>
-            <button
-              type="button"
-              className="primary"
-              disabled={!reference.trim()}
-              onClick={save}
-            >
-              Enregistrer
-            </button>
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => setEditing(false)}
-            >
-              Annuler
-            </button>
-          </>
-        ) : (
-          <>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setEditing(true)}
-            >
-              Corriger
-            </button>
-            <button
-              type="button"
-              className="secondary danger"
-              onClick={async () => {
-                if (
-                  window.confirm(
-                    `Retirer « ${sheet.reference} » ? Elle sera aussi retirée des appels d'offres qui l'utilisent.`,
-                  )
-                ) {
-                  try {
-                    await deleteEquipmentSheet(sheet.id);
-                    onChanged();
-                  } catch (err) {
-                    onError(
-                      err instanceof Error
-                        ? err.message
-                        : "Suppression impossible.",
-                    );
-                  }
-                }
-              }}
-            >
-              Retirer
-            </button>
-          </>
-        )}
-      </td>
-    </tr>
+        <footer className="settings-card-foot">
+          {error && <p className="error">{error}</p>}
+          <button
+            type="button"
+            className="secondary danger"
+            disabled={busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  `Retirer « ${sheet.reference} » ? Elle sera aussi retirée des appels d'offres qui l'utilisent.`,
+                )
+              ) {
+                run(() => deleteEquipmentSheet(sheet.id), "Suppression impossible.");
+              }
+            }}
+          >
+            Retirer
+          </button>
+          <button type="submit" className="primary" disabled={busy || !reference.trim()}>
+            Enregistrer
+          </button>
+        </footer>
+      </form>
+    </SettingsDialog>
   );
 }
 
@@ -188,6 +133,7 @@ export default function EquipmentSheetsPage() {
   const [filter, setFilter] = useState("");
   const [page, setPage] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [edited, setEdited] = useState<EquipmentSheet | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const words = normalizeText(filter).split(/\s+/).filter(Boolean);
@@ -220,6 +166,7 @@ export default function EquipmentSheetsPage() {
         await addEquipmentSheet(file, {});
       }
       target.reset();
+      setAdding(false);
       sheets.reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Ajout impossible.");
@@ -229,10 +176,26 @@ export default function EquipmentSheetsPage() {
     }
   };
 
+  const addForm = (
+    <form className="inline-form" onSubmit={add}>
+      <label>
+        Fiches techniques (PDF)
+        <input type="file" name="file" accept=".pdf" multiple required />
+      </label>
+      <button type="submit" className="primary" disabled={busy}>
+        {busy ? "Ajout…" : "Ajouter"}
+      </button>
+      <p className="hint">
+        La catégorie, la marque et la référence sont déduites du nom du fichier : corrigez-les ensuite si besoin. Une
+        fiche déjà présente n&apos;est pas ajoutée deux fois.
+      </p>
+    </form>
+  );
+
   return (
     <div>
       <h1>Fiches techniques</h1>
-      {(error || sheets.error) && (
+      {((error && !adding) || sheets.error) && (
         <p className="banner error">{error ?? sheets.error}</p>
       )}
 
@@ -270,30 +233,26 @@ export default function EquipmentSheetsPage() {
             </span>
             <button
               type="button"
-              className={adding ? "" : "primary"}
-              aria-expanded={adding}
-              onClick={() => setAdding(!adding)}
+              className="primary"
+              onClick={() => {
+                setError(null);
+                setAdding(true);
+              }}
             >
-              {adding ? "Fermer" : "Ajouter des fiches"}
+              Ajouter des fiches
             </button>
           </div>
         )}
-        {(adding || sheets.data?.length === 0) && (
-          <form className="inline-form" onSubmit={add}>
-            <label>
-              Fiches techniques (PDF)
-              <input type="file" name="file" accept=".pdf" multiple required />
-            </label>
-            <button type="submit" className="primary" disabled={busy}>
-              {busy ? "Ajout…" : "Ajouter"}
-            </button>
-            <p className="hint">
-              La catégorie, la marque et la référence sont déduites du nom du
-              fichier : corrigez-les ensuite si besoin. Une fiche déjà présente
-              n&apos;est pas ajoutée deux fois.
-            </p>
-          </form>
+        {sheets.data?.length === 0 && addForm}
+        {adding && (
+          <SettingsDialog title="Ajouter des fiches" onClose={() => setAdding(false)}>
+            <div className="settings-dialog-body">
+              {error && <p className="banner error">{error}</p>}
+              {addForm}
+            </div>
+          </SettingsDialog>
         )}
+        {edited && <SheetDialog sheet={edited} onClose={() => setEdited(null)} onChanged={sheets.reload} />}
         {sheets.data && listed.length === 0 && (
           <p className="muted">
             {sheets.data.length === 0
@@ -308,18 +267,25 @@ export default function EquipmentSheetsPage() {
                 <th>Matériel</th>
                 <th>Marque</th>
                 <th>Référence</th>
-                <th>Ajoutée</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {pageOf(listed, page).map((sheet) => (
-                <SheetRow
-                  key={sheet.id}
-                  sheet={sheet}
-                  onChanged={sheets.reload}
-                  onError={setError}
-                />
+                <tr key={sheet.id}>
+                  <td>{EQUIPMENT_CATEGORY_LABELS[sheet.category] ?? sheet.category}</td>
+                  <td>{sheet.brand ?? "–"}</td>
+                  <td>
+                    <a href={equipmentSheetUrl(sheet.id)} target="_blank" rel="noopener noreferrer" title={sheet.fileName}>
+                      {sheet.reference}
+                    </a>
+                  </td>
+                  <td className="row-actions">
+                    <button type="button" className="secondary" onClick={() => setEdited(sheet)}>
+                      Modifier
+                    </button>
+                  </td>
+                </tr>
               ))}
             </tbody>
           </table>

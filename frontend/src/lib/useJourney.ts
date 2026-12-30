@@ -10,6 +10,10 @@ import type { Analysis } from "@/types/analysis";
 export type JourneyStep = "done" | "current" | "todo";
 
 export type Journey = {
+  /** Not all read yet: what is left to do is not known. */
+  loading: boolean;
+  /** Pieces of the answer not ready. */
+  missingPieces: number;
   dce: JourneyStep;
   summary: JourneyStep;
   financial: JourneyStep;
@@ -47,6 +51,8 @@ export function useJourney(tenderId: number): Journey {
   const needed = (response.data?.pieces ?? []).filter((piece) => piece.state !== "NOT_NEEDED");
 
   return {
+    loading: [dossiers, summary, estimates, memoirs, response, technical].some((loader) => loader.loading),
+    missingPieces: needed.filter((piece) => piece.state !== "READY").length,
     dce: !dossier ? "todo" : dossier.status === "DONE" ? "done" : "current",
     summary: analysisStep(summary.data?.latest),
     financial: analysisStep(financial.data?.latest),

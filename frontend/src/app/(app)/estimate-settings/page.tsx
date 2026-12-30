@@ -1,5 +1,6 @@
 "use client";
 
+import { CostsOnly } from "@/components/CostsOnly";
 import { PricingPanel } from "@/components/settings/PricingPanel";
 
 /**
@@ -11,16 +12,9 @@ export default function EstimateSettingsPage() {
   return (
     <div>
       <h1>Paramètres du chiffrage</h1>
-      <section className="card">
-        <h2>Coûts horaires, TVA et coefficients</h2>
-        <p className="muted">
-          Utilisés par les chiffrages : un nouveau chiffrage reprend la TVA et
-          les coefficients, et la main-d&apos;œuvre d&apos;une ligne prend son
-          coût horaire ici (l&apos;IA aussi, quand elle chiffre). Un chiffrage
-          garde les valeurs qu&apos;il a reprises.
-        </p>
+      <CostsOnly>
         <PricingPanel />
-      </section>
+      </CostsOnly>
     </div>
   );
 }

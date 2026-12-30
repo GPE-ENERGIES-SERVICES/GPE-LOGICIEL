@@ -8,15 +8,9 @@ import { PageHead, SettingsCard } from "@/components/PageNav";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import { getNotificationSettings, saveNotificationSettings, sendTestMail } from "@/services/notificationApi";
-import type { AlertFrequency, NotificationSettings } from "@/types/notification";
+import type { NotificationSettings } from "@/types/notification";
 
 const DELAYS = [15, 30, 60, 90];
-
-const FREQUENCIES: Record<AlertFrequency, string> = {
-  NEVER: "Ne pas m'écrire",
-  DAILY: "Chaque jour, s'il y a du nouveau",
-  WEEKLY: "Une fois par semaine, s'il y a du nouveau",
-};
 
 /** What the signed-in user receives by mail: the documents to renew, the new tenders of the saved searches. */
 export default function NotificationsPage() {
@@ -56,7 +50,6 @@ function Settings({ initial }: { initial: NotificationSettings }) {
         await saveNotificationSettings({
           email: String(form.get("email") ?? "").trim() || null,
           expiryDays: Number(form.get("expiryDays")) || null,
-          alertFrequency: form.get("alertFrequency") as AlertFrequency,
         }),
       );
       return "Réglages enregistrés.";
@@ -93,26 +86,11 @@ function Settings({ initial }: { initial: NotificationSettings }) {
         <p className="hint">Un nouveau rappel part 7 jours avant, puis un dernier quand le document a expiré.</p>
       </SettingsCard>
 
-      <SettingsCard
-        title="Mes veilles"
-        lead={
-          <>
-            Les nouveaux appels d&apos;offres qui correspondent à <Link href="/alerts">vos veilles</Link> actives.
-          </>
-        }
-      >
-        <div className="settings-fields">
-          <label>
-            M&apos;envoyer les nouveautés
-            <select name="alertFrequency" defaultValue={saved.alertFrequency}>
-              {Object.entries(FREQUENCIES).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+      <SettingsCard title="Mes veilles">
+        <p>
+          Les jours d&apos;envoi se cochent sur chaque veille, dans <Link href="/alerts">Mes veilles</Link>. Un mail ne part que
+          s&apos;il y a du nouveau.
+        </p>
       </SettingsCard>
 
       <SettingsCard title="Adresse">

@@ -12,7 +12,6 @@ export default function CompanyReferencesPage() {
         list="references"
         noun="une référence"
         empty="Aucune référence renseignée."
-        detailLabel="Photos et pièces"
         columns={[
           { key: "projectName", label: "Projet" },
           { key: "client", label: "Client, maître d'ouvrage" },

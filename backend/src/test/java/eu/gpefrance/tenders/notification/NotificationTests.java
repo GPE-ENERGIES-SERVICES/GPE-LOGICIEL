@@ -109,7 +109,7 @@ class NotificationTests {
 		service.sendAll();
 		then(mailer).should(never()).send(any(), any(), any());
 
-		assertThat(send("PUT", "/api/notifications/settings", "{\"expiryDays\": 30, \"alertFrequency\": \"NEVER\"}"))
+		assertThat(send("PUT", "/api/notifications/settings", "{\"expiryDays\": 30}"))
 			.hasStatusOk();
 		service.sendAll();
 		then(mailer).should().send(eq("marie@gpe.test"), any(), contains("Décennale : expire le 31/12/2026 (dans 30 jours)"));
@@ -132,7 +132,10 @@ class NotificationTests {
 				VALUES (1, 1, 'PV PACA', '{solaire}', true, now(), now())""");
 		tender(1, "Ancien marché", "2026-11-30T10:00:00Z");
 		send("PUT", "/api/notifications/settings",
-				"{\"email\": \"equipe@gpe.test\", \"expiryDays\": null, \"alertFrequency\": \"DAILY\"}");
+				"{\"email\": \"equipe@gpe.test\", \"expiryDays\": null}");
+		// 01/12/2026 is a Tuesday: sent on Wednesdays and Fridays.
+		assertThat(send("PUT", "/api/alerts/1/mail", "{\"days\": [3, 5]}")).hasStatusOk();
+		assertThat(send("PUT", "/api/alerts/1/mail", "{\"days\": [8]}")).hasStatus(HttpStatus.BAD_REQUEST);
 		tender(2, "Centrale solaire", "2026-12-01T12:00:00Z");
 
 		service.sendAll();
@@ -153,7 +156,19 @@ class NotificationTests {
 			.doesNotContain("Ancien marché");
 
 		clearInvocations(mailer);
+		tender(3, "Ombrières solaires", "2026-12-02T12:00:00Z");
 		now = Instant.parse("2026-12-03T08:00:00Z");
+		service.sendAll();
+		then(mailer).should(never()).send(any(), any(), any());
+
+		// Friday the computer was off: sent on Saturday, only what is new.
+		now = Instant.parse("2026-12-05T08:00:00Z");
+		service.sendAll();
+		then(mailer).should().send(any(), eq("Un nouvel appel d'offres pour vos veilles"), contains("Ombrières solaires"));
+
+		clearInvocations(mailer);
+		tender(4, "Toiture solaire", "2026-12-05T12:00:00Z");
+		now = Instant.parse("2026-12-06T08:00:00Z");
 		service.sendAll();
 		then(mailer).should(never()).send(any(), any(), any());
 	}

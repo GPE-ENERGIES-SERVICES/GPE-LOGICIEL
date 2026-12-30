@@ -11,14 +11,6 @@ const REGION_OF: Record<string, string> = Object.fromEntries(
   Object.entries(REGIONS).flatMap(([region, codes]) => codes.map((code) => [code, region])),
 );
 
-/** Regions wholly selected, then the departments left over: « Bretagne, 13, 83 ». */
-export function describeDepartments(codes: string[]): string {
-  const chosen = new Set(codes);
-  const regions = Object.entries(REGIONS).filter(([, members]) => members.every((code) => chosen.has(code)));
-  const covered = new Set(regions.flatMap(([, members]) => members));
-  return [...regions.map(([name]) => name), ...codes.filter((code) => !covered.has(code))].join(", ");
-}
-
 type Props = {
   initial: string[];
   onApply: (codes: string[]) => void;

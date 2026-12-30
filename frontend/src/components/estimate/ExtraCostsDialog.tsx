@@ -178,7 +178,7 @@ export function ExtraCostsDialog({
   const localCharges = chargeRows.map(costOf).filter((cost): cost is ExtraCost => cost !== null);
   const siteTotal = siteCostsOn(siteCosts, estimate.baseHt);
   const m = margins(estimate, siteTotal, localCharges);
-  const rate = (value: number | null) => (value === null ? "—" : percent.format(value));
+  const rate = (value: number | null) => (value === null ? "—" : percent.format(Math.round(value * 1000) / 1000 || 0));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

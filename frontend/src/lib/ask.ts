@@ -44,6 +44,7 @@ export type Question = {
 
 /** How to do things, and where; the most words found wins. */
 export const HELP: HelpEntry[] = [
+  { words: /double|verification|authentification|code par mail/g, title: "Activer la double vérification", answer: "Dans Paramètres › Mon compte, « Double vérification » : un code envoyé par mail sera demandé après votre mot de passe.", href: "/settings/account" },
   { words: /mots? de passe/g, title: "Changer son mot de passe", answer: "Dans Paramètres › Mon compte, cliquez sur « Changer » : le mot de passe actuel est vérifié, puis vous choisissez le nouveau.", href: "/settings/account" },
   { words: /utilisateurs?|collegues?|comptes?|droits/g, title: "Ajouter ou modifier un utilisateur", answer: "Un administrateur le fait dans Paramètres › Utilisateurs et droits : le bouton « Ajouter un utilisateur » donne un mot de passe provisoire.", href: "/settings/users" },
   { words: /theme|sombre|clair|preferences?|boite de questions?|page d ouverture/g, title: "Changer l'affichage", answer: "Le thème, le menu, la page d'ouverture et la boîte de questions se règlent dans Paramètres › Préférences.", href: "/settings/preferences" },
@@ -51,7 +52,7 @@ export const HELP: HelpEntry[] = [
   { words: /\bia\b|cle|intelligence artificielle|consommation|plafond/g, title: "Régler l'IA", answer: "Un administrateur met l'IA en pause, change son plafond et teste sa clé dans Paramètres › Intelligence artificielle.", href: "/settings/ai" },
   { words: /doublons?/g, title: "Traiter les doublons", answer: "Les appels d'offres publiés deux fois se fusionnent dans Paramètres › Doublons.", href: "/settings/supervision/duplicates" },
   { words: /veilles?|alertes?/g, title: "Créer une veille", answer: "Cherchez dans « Tous les AO », puis cliquez sur « Enregistrer comme veille ». Vos veilles sont dans « Mes veilles ».", href: "/alerts" },
-  { words: /(ajouter|creer|saisir|nouvel|nouveau).*(ao|appels? d offres?|marche)/g, title: "Ajouter un appel d'offres à la main", answer: "Pour une consultation absente des sources suivies, utilisez « Nouvel appel d'offres ».", href: "/tenders/new" },
+  { words: /(ajouter|creer|saisir|nouvel|nouveau).*(ao|appels? d offres?|marche)/g, title: "Ajouter un appel d'offres à la main", answer: "Pour une consultation absente des sources suivies, utilisez « Nouvel AO ».", href: "/tenders/new" },
   { words: /dce|dossier de consultation/g, title: "Déposer un DCE", answer: "Ouvrez l'appel d'offres, puis déposez l'archive ZIP ou les fichiers dans la partie « Documents (DCE) ».", href: "/tenders" },
   { words: /analys\w+/g, title: "Lancer une analyse", answer: "Ouvrez l'appel d'offres, déposez son DCE, puis lancez l'analyse depuis sa fiche.", href: "/tenders" },
   { words: /suivre|suivis?|etoile/g, title: "Suivre un appel d'offres", answer: "Cliquez sur l'étoile de l'appel d'offres : il apparaît dans « Mes suivis ».", href: "/follows" },

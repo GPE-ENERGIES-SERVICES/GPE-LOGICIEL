@@ -7,7 +7,7 @@ export function getNotificationSettings(): Promise<NotificationSettings> {
 }
 
 export function saveNotificationSettings(
-  settings: Pick<NotificationSettings, "email" | "expiryDays" | "alertFrequency">,
+  settings: Pick<NotificationSettings, "email" | "expiryDays">,
 ): Promise<NotificationSettings> {
   return api("/api/notifications/settings", { method: "PUT", body: settings });
 }

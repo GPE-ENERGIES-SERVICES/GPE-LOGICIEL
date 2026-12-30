@@ -116,7 +116,7 @@ public class MemoirLibraryController {
 		return guides.correct(code, request, user.displayName());
 	}
 
-	/** What GPE added itself to the guide of a domain, or its equipment guide (EQUIPMENT). */
+	/** What GPE added itself to the guide of a domain, or its equipment or pricing guide. */
 	@GetMapping("/api/guide-notes/{code}")
 	public MemoirGuides.Note note(@PathVariable String code) {
 		return guides.note(checkGuide(code));
@@ -129,7 +129,7 @@ public class MemoirLibraryController {
 	}
 
 	private static String checkGuide(String code) {
-		return "EQUIPMENT".equals(code) || "GENERAL".equals(code) ? code : checkActivity(code);
+		return java.util.Set.of("EQUIPMENT", "PRICING", "GENERAL").contains(code) ? code : checkActivity(code);
 	}
 
 	@PutMapping("/api/memoir-library/{id}")
@@ -154,10 +154,14 @@ public class MemoirLibraryController {
 	public ResponseEntity<Resource> file(@PathVariable Long id) {
 		LibraryRow entry = found(id);
 		String path = store.libraryPath(id).orElseThrow();
+		MediaType type = MediaTypeFactory.getMediaType(entry.fileName()).orElse(MediaType.APPLICATION_OCTET_STREAM);
+		ContentDisposition disposition = (MediaType.APPLICATION_PDF.equals(type) ? ContentDisposition.inline()
+				: ContentDisposition.attachment())
+			.filename(entry.fileName(), StandardCharsets.UTF_8)
+			.build();
 		return ResponseEntity.ok()
-			.contentType(MediaTypeFactory.getMediaType(entry.fileName()).orElse(MediaType.APPLICATION_OCTET_STREAM))
-			.header(HttpHeaders.CONTENT_DISPOSITION,
-					ContentDisposition.attachment().filename(entry.fileName(), StandardCharsets.UTF_8).build().toString())
+			.contentType(type)
+			.header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
 			.body(new FileSystemResource(files.resolve(path)));
 	}
 

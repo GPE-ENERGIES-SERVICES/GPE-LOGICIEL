@@ -89,11 +89,12 @@ export function formatDaysLeft(deadline: string | null, now: Date = new Date()):
   if (remaining < 0) {
     return "Date limite dépassée";
   }
-  const days = Math.floor(remaining / 86_400_000);
-  if (days === 0) {
-    return "Dernier jour";
+  // Days of the calendar: tomorrow at noon is « Demain », even less than 24 hours away.
+  const days = Math.round((new Date(deadline).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days < 2) {
+    return days === 0 ? "Aujourd'hui" : "Demain";
   }
-  return days === 1 ? "1 jour restant" : `${days} jours restants`;
+  return `${days} jours restants`;
 }
 
 export type DeadlineLevel = "unknown" | "passed" | "critical" | "close" | "normal";

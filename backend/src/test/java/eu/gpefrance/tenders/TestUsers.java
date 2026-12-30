@@ -17,11 +17,16 @@ public final class TestUsers {
 	}
 
 	public static RequestPostProcessor user() {
-		return as(new AppUserPrincipal(1L, "marie@gpe.test", "Marie Durand", "", Role.USER, true));
+		return as(new AppUserPrincipal(1L, "marie@gpe.test", "Marie Durand", "", Role.USER, true, true));
+	}
+
+	/** A user from whom the purchase prices and the margins are hidden. */
+	public static RequestPostProcessor userWithoutCosts() {
+		return as(new AppUserPrincipal(3L, "paul@gpe.test", "Paul Martin", "", Role.USER, true, false));
 	}
 
 	public static RequestPostProcessor admin() {
-		return as(new AppUserPrincipal(2L, "admin@gpe.test", "Admin GPE", "", Role.ADMIN, true));
+		return as(new AppUserPrincipal(2L, "admin@gpe.test", "Admin GPE", "", Role.ADMIN, true, true));
 	}
 
 	private static RequestPostProcessor as(AppUserPrincipal principal) {

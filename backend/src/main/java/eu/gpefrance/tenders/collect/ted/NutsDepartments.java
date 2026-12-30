@@ -2,6 +2,9 @@ package eu.gpefrance.tenders.collect.ted;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
+import java.util.Set;
 
 /**
  * Department of each French NUTS 3 region (NUTS 2024, Eurostat), as TED
@@ -114,6 +117,8 @@ public final class NutsDepartments {
 			Map.entry("FRY40", "974"),
 			Map.entry("FRY50", "976"));
 
+	private static final Pattern POST_CODE = Pattern.compile("^(\\d{5})");
+
 	private NutsDepartments() {
 	}
 
@@ -122,6 +127,30 @@ public final class NutsDepartments {
 	 */
 	public static String departmentOf(String nuts) {
 		return nuts == null ? null : DEPARTMENTS.get(nuts.strip().toUpperCase(Locale.ROOT));
+	}
+
+	/**
+	 * The department of a French post code, CEDEX included: two digits, three
+	 * for overseas, 2A or 2B for Corsica. Null for a code that is not one of a
+	 * department (Monaco, overseas collectivities).
+	 */
+	public static String ofPostCode(String postCode) {
+		Matcher matcher = postCode == null ? null : POST_CODE.matcher(postCode.strip());
+		if (matcher == null || !matcher.find()) {
+			return null;
+		}
+		String code = matcher.group(1);
+		if (code.startsWith("97")) {
+			String overseas = code.substring(0, 3);
+			return Set.of("971", "972", "973", "974", "976").contains(overseas) ? overseas : null;
+		}
+		if (code.startsWith("98") || code.startsWith("00")) {
+			return null;
+		}
+		if (code.startsWith("20")) {
+			return code.compareTo("20200") < 0 ? "2A" : "2B";
+		}
+		return code.substring(0, 2);
 	}
 
 }

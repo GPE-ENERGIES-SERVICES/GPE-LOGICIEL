@@ -49,8 +49,6 @@ public class TedNoticeParser implements SourceParser {
 
 	private static final Pattern LOT = Pattern.compile("^LOT-0*(\\d+)$");
 
-	private static final Pattern POST_CODE = Pattern.compile("^(\\d{5})");
-
 	private static final Pattern CPV = Pattern.compile("^(\\d{8})");
 
 	private static final Set<String> AWARD_TYPES = Set.of("can-standard", "can-social", "can-desg", "can-tran");
@@ -216,7 +214,7 @@ public class TedNoticeParser implements SourceParser {
 	private static List<String> departments(JsonNode notice) {
 		Set<String> departments = new LinkedHashSet<>();
 		for (String field : List.of("place-of-performance-post-code-proc", "place-of-performance-post-code-lot")) {
-			texts(notice.get(field)).forEach(code -> addDepartment(departmentOfPostCode(code), departments));
+			texts(notice.get(field)).forEach(code -> addDepartment(NutsDepartments.ofPostCode(code), departments));
 		}
 		if (departments.isEmpty()) {
 			for (String field : List.of("place-of-performance-subdiv-proc", "place-of-performance-subdiv-lot")) {
@@ -225,7 +223,7 @@ public class TedNoticeParser implements SourceParser {
 		}
 		if (departments.isEmpty()) {
 			texts(notice.get("buyer-post-code"))
-				.forEach(code -> addDepartment(departmentOfPostCode(code), departments));
+				.forEach(code -> addDepartment(NutsDepartments.ofPostCode(code), departments));
 		}
 		return List.copyOf(departments);
 	}
@@ -234,30 +232,6 @@ public class TedNoticeParser implements SourceParser {
 		if (department != null) {
 			departments.add(department);
 		}
-	}
-
-	/**
-	 * The department of a French post code, CEDEX included: two digits, three
-	 * for overseas, 2A or 2B for Corsica. Null for a code that is not one of a
-	 * department (Monaco, overseas collectivities).
-	 */
-	static String departmentOfPostCode(String postCode) {
-		Matcher matcher = postCode == null ? null : POST_CODE.matcher(postCode.strip());
-		if (matcher == null || !matcher.find()) {
-			return null;
-		}
-		String code = matcher.group(1);
-		if (code.startsWith("97")) {
-			String overseas = code.substring(0, 3);
-			return Set.of("971", "972", "973", "974", "976").contains(overseas) ? overseas : null;
-		}
-		if (code.startsWith("98") || code.startsWith("00")) {
-			return null;
-		}
-		if (code.startsWith("20")) {
-			return code.compareTo("20200") < 0 ? "2A" : "2B";
-		}
-		return code.substring(0, 2);
 	}
 
 	private static List<MarketType> marketTypes(JsonNode notice) {

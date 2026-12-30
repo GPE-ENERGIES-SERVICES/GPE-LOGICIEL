@@ -19,7 +19,7 @@ function duration(seconds: number): string {
  * used: the usual cost of one launch and what it cost this month. Several
  * kinds are added up (a treatment made of several calls).
  */
-export function AiCostHint({ kinds }: { kinds: string[] }) {
+export function AiCostHint({ kinds, name }: { kinds: string[]; name?: string }) {
   const key = kinds.join(",");
   const [costs, setCosts] = useState<{ typical: number | null; month: number | null } | null>(null);
 
@@ -44,6 +44,7 @@ export function AiCostHint({ kinds }: { kinds: string[] }) {
   }
   return (
     <p className="hint ai-cost">
+      {name && `${name} : `}
       {costs.typical !== null && <>≈ {formatCost(costs.typical)} par lancement</>}
       {costs.typical !== null && costs.month !== null && " · "}
       {costs.month !== null && <>{formatCost(costs.month)} ce mois</>}
@@ -76,6 +77,7 @@ export function AiProgress({
   typicalSeconds,
   result,
   label = "L'IA travaille…",
+  name,
 }: {
   kind?: string;
   since: string | null;
@@ -85,6 +87,7 @@ export function AiProgress({
   typicalSeconds?: number | null;
   result?: AiResult | null;
   label?: string;
+  name?: string;
 }) {
   const [now, setNow] = useState(() => Date.now());
   const [typical, setTypical] = useState<number | null>(typicalSeconds ?? null);
@@ -127,7 +130,7 @@ export function AiProgress({
   }, [running, since, result, kind]);
 
   if (!since) {
-    return kind ? <AiCostHint kinds={[kind]} /> : null;
+    return kind ? <AiCostHint kinds={[kind]} name={name} /> : null;
   }
 
   if (running || finished) {
@@ -180,8 +183,9 @@ export function AiProgress({
 /**
  * Follows a call to the AI the page waits for: wrap the call in track, and
  * show view beside its button. The answer is given once the bar is full.
+ * @param name what the cost is of, where several are shown together
  */
-export function useAiRun(kind: string, label?: string) {
+export function useAiRun(kind: string, label?: string, name?: string) {
   const [since, setSince] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [finished, setFinished] = useState(false);
@@ -198,5 +202,5 @@ export function useAiRun(kind: string, label?: string) {
       setFinished(false);
     }
   };
-  return { track, running, view: <AiProgress kind={kind} since={since} running={running} finished={finished} label={label} /> };
+  return { track, running, view: <AiProgress kind={kind} since={since} running={running} finished={finished} label={label} name={name} /> };
 }

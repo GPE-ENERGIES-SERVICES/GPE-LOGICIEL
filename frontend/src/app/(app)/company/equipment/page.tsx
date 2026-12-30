@@ -14,7 +14,7 @@ export default function CompanyEquipmentPage() {
         empty="Aucun matériel renseigné."
         columns={[
           { key: "category", label: "Catégorie", render: (row) => EQUIPMENT_CATEGORY_LABELS[String(row.category)] },
-          { key: "label", label: "Désignation" },
+          { key: "label", label: "Désignation", opensFile: true },
           { key: "identifier", label: "Immatriculation, n° série" },
           { key: "quantity", label: "Qté", className: "number" },
           { key: "status", label: "État", render: (row) => EQUIPMENT_STATUS_LABELS[String(row.status)] },

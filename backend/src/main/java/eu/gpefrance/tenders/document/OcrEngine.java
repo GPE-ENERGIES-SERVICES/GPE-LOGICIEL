@@ -211,7 +211,7 @@ public class OcrEngine {
 	private int execute(List<String> command, Path output) throws IOException {
 		Process process;
 		try {
-			ProcessBuilder builder = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.DISCARD)
+			ProcessBuilder builder = ExternalProgram.of(command).redirectError(ProcessBuilder.Redirect.DISCARD)
 				.redirectOutput(output.toFile());
 			// One thread each: several pages and documents are read at the same time, which is faster.
 			builder.environment().put("OMP_THREAD_LIMIT", "1");

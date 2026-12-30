@@ -241,6 +241,133 @@ public class EstimateService {
 		return response;
 	}
 
+	/** How hard the prices are: the coefficients of the settings, lowered, as they are, raised, or moved by hand. */
+	public enum PriceStance {
+
+		AGGRESSIVE("agressif"), NORMAL("normal"), CAUTIOUS("prudent"), CUSTOM("à la main");
+
+		final String label;
+
+		PriceStance(String label) {
+			this.label = label;
+		}
+
+	}
+
+	/**
+	 * The estimate at a level of prices.
+	 * @param rate the change against the normal level, -0.10 for 10 % below; null when the coefficients set by hand
+	 * do not all move alike
+	 * @param marginRate gross margin on the detailed items and the site costs, null without detailed item
+	 * @param belowMinimum its margin is under the minimum of the settings
+	 * @param current the draft is at this level
+	 */
+	public record Stance(PriceStance level, BigDecimal rate, BigDecimal totalHt, BigDecimal marginRate,
+			boolean belowMinimum, boolean current) {
+	}
+
+	/**
+	 * The estimate at the three levels of prices, side by side, then as it was
+	 * set by hand when it is at none of them. Only the
+	 * coefficients of the estimate move: a price typed, or the coefficient typed
+	 * on a cost, stays as it is.
+	 */
+	@Transactional(readOnly = true)
+	public List<Stance> stances(Long id) {
+		Estimate estimate = found(id);
+		List<Stance> levels = new java.util.ArrayList<>();
+		for (PriceStance level : List.of(PriceStance.AGGRESSIVE, PriceStance.NORMAL, PriceStance.CAUTIOUS)) {
+			levels.add(stance(estimate, level, rate(level), coefficients(rate(level))));
+		}
+		if (levels.stream().noneMatch(Stance::current)) {
+			levels.add(stance(estimate, PriceStance.CUSTOM, customRate(estimate), estimate.getCoefficients()));
+		}
+		return levels;
+	}
+
+	/** The change against the normal level of coefficients set by hand, null when they do not all move alike. */
+	private BigDecimal customRate(Estimate estimate) {
+		BigDecimal normal = settings.current().getCoefficients().getOrDefault(ComponentType.SUPPLY, BigDecimal.ONE);
+		BigDecimal rate = estimate.getCoefficients().getOrDefault(ComponentType.SUPPLY, BigDecimal.ONE)
+			.divide(normal, 3, java.math.RoundingMode.HALF_UP)
+			.subtract(BigDecimal.ONE);
+		return same(estimate.getCoefficients(), coefficients(rate)) ? rate : null;
+	}
+
+	private static boolean same(Map<ComponentType, BigDecimal> some, Map<ComponentType, BigDecimal> others) {
+		return java.util.Arrays.stream(ComponentType.values())
+			.allMatch(type -> some.getOrDefault(type, BigDecimal.ONE)
+				.compareTo(others.getOrDefault(type, BigDecimal.ONE)) == 0);
+	}
+
+	private Stance stance(Estimate estimate, PriceStance level, BigDecimal rate,
+			Map<ComponentType, BigDecimal> coefficients) {
+		PricingSettings defaults = settings.current();
+		List<EstimateCalculator.Line> lines = estimate.getItems().stream().map(EstimateItem::line).toList();
+		EstimateCalculator.Result result = EstimateCalculator.compute(lines, coefficients, estimate.getVatRate(),
+				estimate.extraCosts(ExtraCost.Kind.SITE));
+		BigDecimal cost = result.siteCostsHt();
+		BigDecimal sale = result.siteCostsHt();
+		for (int i = 0; i < lines.size(); i++) {
+			EstimateCalculator.LineResult line = result.lines().get(i);
+			if (!lines.get(i).option() && lines.get(i).mode() == PriceMode.COMPOSED && line.amount() != null) {
+				cost = cost.add(line.unitCost().multiply(lines.get(i).quantity()));
+				sale = sale.add(line.amount());
+			}
+		}
+		BigDecimal margin = sale.compareTo(result.siteCostsHt()) <= 0 ? null
+				: sale.subtract(cost).divide(sale, 4, java.math.RoundingMode.HALF_UP);
+		return new Stance(level, rate, result.totalHt(), margin,
+				margin != null && margin.compareTo(defaults.getMinMarginRate()) < 0,
+				same(estimate.getCoefficients(), coefficients));
+	}
+
+	private BigDecimal rate(PriceStance level) {
+		return switch (level) {
+			case AGGRESSIVE -> settings.current().getAggressiveRate();
+			case NORMAL, CUSTOM -> BigDecimal.ZERO;
+			case CAUTIOUS -> settings.current().getCautiousRate();
+		};
+	}
+
+	private Map<ComponentType, BigDecimal> coefficients(BigDecimal rate) {
+		Map<ComponentType, BigDecimal> coefficients = new EnumMap<>(ComponentType.class);
+		for (ComponentType type : ComponentType.values()) {
+			coefficients.put(type, settings.current().getCoefficients().getOrDefault(type, BigDecimal.ONE)
+				.multiply(BigDecimal.ONE.add(rate))
+				.setScale(4, java.math.RoundingMode.HALF_UP));
+		}
+		return coefficients;
+	}
+
+	/**
+	 * Puts a draft at a level of prices; the aggressive one is refused under the
+	 * minimum margin, never a change chosen by hand.
+	 * @param chosen the change against the normal level, for CUSTOM only
+	 */
+	@Transactional
+	public EstimateResponse applyStance(Long id, PriceStance level, BigDecimal chosen, String user) {
+		if (level == PriceStance.CUSTOM && chosen == null) {
+			throw EstimateRuleException.invalid("Indiquez l'écart avec le prix normal.");
+		}
+		BigDecimal rate = level == PriceStance.CUSTOM ? chosen : rate(level);
+		Stance wanted = stance(draft(id), level, rate, coefficients(rate));
+		if (level == PriceStance.AGGRESSIVE && wanted.belowMinimum()) {
+			throw EstimateRuleException.invalid("À ce niveau la marge serait de " + percent(wanted.marginRate())
+					+ " %, sous le minimum de " + percent(settings.current().getMinMarginRate())
+					+ " % fixé dans les paramètres du chiffrage.");
+		}
+		EstimateResponse response = change(id, user, estimate -> estimate.change(estimate.getLabel(),
+				estimate.getVatRate(), coefficients(rate), user, clock.instant()));
+		record(found(id), Kind.MARGIN_REVISED, "Prix au niveau " + level.label
+				+ (level == PriceStance.CUSTOM ? " : " + (rate.signum() > 0 ? "+" : "") + percent(rate) + " %" : ""), user);
+		return response;
+	}
+
+	private static String percent(BigDecimal rate) {
+		return rate.movePointRight(2).setScale(1, java.math.RoundingMode.HALF_UP).toPlainString().replace('.', ',');
+	}
+
 	/**
 	 * The fixed charges of the estimate as a share of the sale the margin is read
 	 * on (detailed items and site costs); an amount is taken on the sale of now.

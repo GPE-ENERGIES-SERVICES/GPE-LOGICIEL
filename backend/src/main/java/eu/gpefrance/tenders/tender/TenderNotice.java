@@ -47,7 +47,6 @@ public class TenderNotice {
 	@Column(name = "published_at", updatable = false)
 	private LocalDate publishedAt;
 
-	@Column(updatable = false)
 	private Instant deadline;
 
 	@Column(updatable = false)
@@ -74,6 +73,11 @@ public class TenderNotice {
 	 */
 	public void relabel(NoticeKind newKind) {
 		this.kind = newKind;
+	}
+
+	/** Gives the notice the deadline read in its text by the rules of today. */
+	public void announce(Instant newDeadline) {
+		this.deadline = newDeadline;
 	}
 
 	void moveTo(Tender newTender) {

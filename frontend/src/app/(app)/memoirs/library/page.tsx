@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 
 import { DomainFilter } from "@/components/DomainFilter";
 import { Pager, pageOf } from "@/components/Pager";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { ACTIVITY_LABELS, formatDate, normalizeText } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import {
@@ -22,6 +23,7 @@ import {
  */
 export default function MemoirLibraryPage() {
   const library = useLoader(() => getLibrary(), "memoir-library");
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [domain, setDomain] = useState("");
@@ -53,7 +55,7 @@ export default function MemoirLibraryPage() {
     setError(null);
     try {
       await importFormerMemoir(form);
-      element.reset();
+      setAdding(false);
       library.reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Import impossible.");
@@ -65,10 +67,22 @@ export default function MemoirLibraryPage() {
   return (
     <div>
       <h1>Bibliothèque des mémoires</h1>
-      {(error || library.error) && <p className="banner error">{error ?? library.error}</p>}
+      {((error && !adding) || library.error) && <p className="banner error">{error ?? library.error}</p>}
 
       <section className="card">
-        <h2>Mémoires de la bibliothèque</h2>
+        <div className="card-head">
+          <h2>Mémoires de la bibliothèque</h2>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setError(null);
+              setAdding(true);
+            }}
+          >
+            Ajouter un mémoire
+          </button>
+        </div>
         <p className="muted">
           L&apos;IA s&apos;en inspire pour le style, le vocabulaire et la façon de présenter GPE ; elle ne reprend jamais un ancien
           chantier ou une ancienne information sans qu&apos;ils figurent dans les données actuelles de l&apos;entreprise. Après un
@@ -108,9 +122,7 @@ export default function MemoirLibraryPage() {
               <tr>
                 <th>Affaire</th>
                 <th>Domaine</th>
-                <th>Texte lu</th>
                 <th>Référence pour l&apos;IA</th>
-                <th>Ajouté</th>
                 <th />
               </tr>
             </thead>
@@ -118,23 +130,14 @@ export default function MemoirLibraryPage() {
               {pageOf(listed, page).map((entry) => (
                 <tr key={entry.id}>
                   <td>
-                    {entry.title}
+                    <a href={formerMemoirUrl(entry.id)} target="_blank" rel="noopener noreferrer" title={entry.fileName}>
+                      {entry.title}
+                    </a>
                     {entry.writtenOn && <span className="muted"> · {formatDate(entry.writtenOn)}</span>}
                     {entry.context && <div className="small muted">{entry.context}</div>}
-                    <div className="small">
-                      <a href={formerMemoirUrl(entry.id)} title="Ouvrir le mémoire tel qu'il a été envoyé">
-                        {entry.fileName}
-                      </a>
-                    </div>
+                    {entry.textChars === 0 && <span className="badge urgent">Aucun texte (scan ?)</span>}
                   </td>
                   <td>{entry.activityCode ? ACTIVITY_LABELS[entry.activityCode] : "–"}</td>
-                  <td>
-                    {entry.textChars > 0 ? (
-                      `${entry.textChars.toLocaleString("fr-FR")} caractères`
-                    ) : (
-                      <span className="badge urgent">Aucun texte (scan ?)</span>
-                    )}
-                  </td>
                   <td>
                     <input
                       type="checkbox"
@@ -150,7 +153,6 @@ export default function MemoirLibraryPage() {
                       }}
                     />
                   </td>
-                  <td className="nowrap">{formatDate(entry.uploadedAt)}</td>
                   <td className="row-actions">
                     <button
                       type="button"
@@ -175,52 +177,61 @@ export default function MemoirLibraryPage() {
           </table>
         )}
         <Pager page={page} total={listed.length} label="Pages des mémoires" onChange={setPage} />
-
-        <h3>Ajouter un mémoire</h3>
-        <form onSubmit={submit}>
-          <div className="form-grid">
-            <label className="wide">
-              Mémoire envoyé (PDF ou Word) *
-              <input type="file" name="file" accept=".pdf,.docx,.doc" required />
-            </label>
-            <label className="wide">
-              Affaire *
-              <input name="title" required maxLength={300} placeholder="ex. Chambre funéraire Istres" />
-            </label>
-            <label>
-              Date
-              <input type="date" name="writtenOn" />
-            </label>
-            <label>
-              Domaine
-              <select name="activityCode" defaultValue="">
-                <option value="">–</option>
-                {Object.entries(ACTIVITY_LABELS).map(([code, label]) => (
-                  <option key={code} value={code}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Type de marché
-              <input name="marketType" maxLength={100} placeholder="Travaux, maintenance…" />
-            </label>
-            <label className="wide">
-              Contexte
-              <input name="context" maxLength={4000} placeholder="Acheteur, nature du marché, résultat…" />
-            </label>
-          </div>
-          <label>
-            <input type="checkbox" name="useForAi" defaultChecked /> Utilisable par l&apos;IA comme référence
-          </label>
-          <div className="form-actions">
-            <button type="submit" className="primary" disabled={busy}>
-              {busy ? "Import…" : "Ajouter"}
-            </button>
-          </div>
-        </form>
       </section>
+
+      {adding && (
+        <SettingsDialog title="Ajouter un mémoire" onClose={() => setAdding(false)} wide>
+          <div className="settings-dialog-body">
+            {error && <p className="banner error">{error}</p>}
+            <form onSubmit={submit}>
+              <div className="form-grid">
+                <label className="wide">
+                  Mémoire envoyé (PDF ou Word) *
+                  <input type="file" name="file" accept=".pdf,.docx,.doc" required />
+                </label>
+                <label className="wide">
+                  Affaire *
+                  <input name="title" required maxLength={300} placeholder="ex. Chambre funéraire Istres" />
+                </label>
+                <label>
+                  Date
+                  <input type="date" name="writtenOn" />
+                </label>
+                <label>
+                  Domaine
+                  <select name="activityCode" defaultValue="">
+                    <option value="">–</option>
+                    {Object.entries(ACTIVITY_LABELS).map(([code, label]) => (
+                      <option key={code} value={code}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Type de marché
+                  <input name="marketType" maxLength={100} placeholder="Travaux, maintenance…" />
+                </label>
+                <label className="wide">
+                  Contexte
+                  <input name="context" maxLength={4000} placeholder="Acheteur, nature du marché, résultat…" />
+                </label>
+              </div>
+              <label className="inline">
+                <input type="checkbox" name="useForAi" defaultChecked /> Utilisable par l&apos;IA comme référence
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="primary" disabled={busy}>
+                  {busy ? "Import…" : "Ajouter"}
+                </button>
+                <button type="button" className="secondary" onClick={() => setAdding(false)} disabled={busy}>
+                  Annuler
+                </button>
+              </div>
+            </form>
+          </div>
+        </SettingsDialog>
+      )}
     </div>
   );
 }

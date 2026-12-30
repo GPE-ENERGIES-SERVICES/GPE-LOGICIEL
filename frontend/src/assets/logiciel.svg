@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1554" height="131" viewBox="-466 0 1554 131">
+  <!-- LOGICIEL, drawn like the letters GPE of logo-gpe.png; the empty left part sets it under them -->
+  <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="131">
+    <stop offset="0" stop-color="#05347f"/>
+    <stop offset="1" stop-color="#126dfd"/>
+  </linearGradient>
+  <g fill="none" stroke="url(#g)" stroke-width="27">
+    <path transform="translate(0)" d="M13.5 0V89.5Q13.5 117.5 41.5 117.5H138"/>
+    <path transform="translate(162)" d="M41.5 13.5H110.5Q138.5 13.5 138.5 41.5V89.5Q138.5 117.5 110.5 117.5H41.5Q13.5 117.5 13.5 89.5V41.5Q13.5 13.5 41.5 13.5Z"/>
+    <path transform="translate(338)" d="M152 13.5H41.5Q13.5 13.5 13.5 41.5V89.5Q13.5 117.5 41.5 117.5H126.5Q138.5 117.5 138.5 105.5V65.5H64"/>
+    <path transform="translate(514)" d="M13.5 0V131"/>
+    <path transform="translate(565)" d="M146 13.5H41.5Q13.5 13.5 13.5 41.5V89.5Q13.5 117.5 41.5 117.5H146"/>
+    <path transform="translate(735)" d="M13.5 0V131"/>
+    <path transform="translate(786)" d="M140 13.5H41.5Q13.5 13.5 13.5 41.5V89.5Q13.5 117.5 41.5 117.5H140M13.5 65.5H140"/>
+    <path transform="translate(950)" d="M13.5 0V89.5Q13.5 117.5 41.5 117.5H138"/>
+  </g>
+</svg>

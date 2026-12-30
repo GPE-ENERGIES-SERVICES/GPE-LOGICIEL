@@ -19,6 +19,11 @@ export function deleteAlert(id: number): Promise<void> {
   return api(`/api/alerts/${id}`, { method: "DELETE" });
 }
 
+/** The days the new tenders of a saved search are sent by mail, 1 Monday to 7 Sunday. */
+export function setAlertMailDays(id: number, days: number[]): Promise<AlertSummary> {
+  return api(`/api/alerts/${id}/mail`, { method: "PUT", body: { days } });
+}
+
 /** The user opens the results: the consultations published until now are no longer new. */
 export function markAlertViewed(id: number): Promise<AlertSummary> {
   return api(`/api/alerts/${id}/viewed`, { method: "POST" });

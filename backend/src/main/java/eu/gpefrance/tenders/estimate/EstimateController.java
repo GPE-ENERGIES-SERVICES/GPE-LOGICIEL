@@ -223,6 +223,24 @@ public class EstimateController {
 		return service.reviseMargin(id, request.target(), request.margin(), request.net(), user.displayName());
 	}
 
+	/** The totals and margins of the estimate at the levels of prices. */
+	@GetMapping("/api/estimates/{id}/price-levels")
+	public List<EstimateService.Stance> stances(@PathVariable Long id) {
+		return service.stances(id);
+	}
+
+	/** @param rate the change against the normal level, for CUSTOM: -0.05 for 5 % below, at most half as much or twice */
+	public record StanceRequest(@NotNull EstimateService.PriceStance level,
+			@jakarta.validation.constraints.DecimalMin("-0.5") @jakarta.validation.constraints.DecimalMax("1")
+			@jakarta.validation.constraints.Digits(integer = 1, fraction = 3) java.math.BigDecimal rate) {
+	}
+
+	@PostMapping("/api/estimates/{id}/price-level")
+	public EstimateResponse applyStance(@PathVariable Long id, @Valid @RequestBody StanceRequest request,
+			@AuthenticationPrincipal AppUserPrincipal user) {
+		return service.applyStance(id, request.level(), request.rate(), user.displayName());
+	}
+
 	public record ImportRequest(@NotNull Long documentId) {
 	}
 

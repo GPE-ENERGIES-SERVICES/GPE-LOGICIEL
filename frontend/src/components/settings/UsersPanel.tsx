@@ -181,13 +181,15 @@ function UserDialog({
   const [step, setStep] = useState<"edit" | "password" | "given" | "status">("edit");
   const [displayName, setDisplayName] = useState(user.displayName);
   const [role, setRole] = useState<Role>(user.role);
+  const savedCosts = user.seesCosts !== false;
+  const [seesCosts, setSeesCosts] = useState(savedCosts);
   const [budget, setBudget] = useState(savedBudget === null ? "" : String(savedBudget));
   const [password] = useState(generatePassword);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
 
   const nextBudget = budget === "" ? null : Number(budget);
-  const accountChanged = displayName.trim() !== user.displayName || role !== user.role;
+  const accountChanged = displayName.trim() !== user.displayName || role !== user.role || seesCosts !== savedCosts;
   const changed = accountChanged || nextBudget !== savedBudget;
 
   const run = async (action: () => Promise<unknown>, then: () => void) => {
@@ -219,7 +221,7 @@ function UserDialog({
             event.preventDefault();
             run(async () => {
               if (accountChanged) {
-                await updateUser(user.id, { ...saved, displayName, role });
+                await updateUser(user.id, { ...saved, displayName, role, seesCosts });
               }
               if (nextBudget !== savedBudget) {
                 await saveAiBudget(user.id, nextBudget);
@@ -239,8 +241,22 @@ function UserDialog({
             </label>
             <RoleChoice role={role} onChange={setRole} disabled={self} />
             {self && <p className="hint">Votre propre rôle se change depuis un autre compte administrateur.</p>}
-            {!self && role !== user.role && (
-              <p className="hint">Cette personne sera déconnectée et devra se reconnecter avec son nouveau rôle.</p>
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={role === "ADMIN" || seesCosts}
+                disabled={role === "ADMIN"}
+                onChange={(event) => setSeesCosts(event.target.checked)}
+              />{" "}
+              Voit les prix d&apos;achat et les marges
+            </label>
+            <p className="hint">
+              {role === "ADMIN"
+                ? "Un administrateur les voit toujours."
+                : "Sans cet accès, la personne lit les prix de vente des chiffrages, sans pouvoir les modifier."}
+            </p>
+            {!self && (role !== user.role || seesCosts !== savedCosts) && (
+              <p className="hint">Cette personne sera déconnectée et devra se reconnecter avec ses nouveaux droits.</p>
             )}
             <BudgetField value={budget} onChange={setBudget} />
             {error && <p className="error">{error}</p>}
@@ -291,6 +307,7 @@ function UserDialog({
             <p>
               L&apos;ancien mot de passe de <strong>{user.displayName}</strong> ne marchera plus et son compte sera
               déconnecté partout. Un mot de passe provisoire vous sera affiché.
+              {user.secondFactor && " Sa double vérification sera aussi désactivée : la personne pourra la remettre."}
             </p>
             {error && <p className="error">{error}</p>}
           </div>

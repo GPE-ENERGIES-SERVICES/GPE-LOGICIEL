@@ -235,6 +235,56 @@ class AnalysisApiTests {
 					"answers", 1, "verified", 1, "notIndicated", 0, "validated", 1, "corrected", 0, "rejected", 0)));
 	}
 
+	@Test
+	void givesATenderAddedByHandWhatItsDceSays() throws InterruptedException {
+		given(client.complete(any(ExtractionRequest.class))).willAnswer(invocation -> new ModelAnswer("""
+				{"fields": [
+				  {"key": "deadline", "status": "FOUND", "value": "2026-11-15T12:00",
+				   "quote": "Les offres devront parvenir avant le 15/11/2026 à 12h00", "document_id": %1$s, "page": 1},
+				  {"key": "buyer", "status": "FOUND", "value": "Terre de Provence ; maître d'œuvre : X",
+				   "quote": "Acheteur Terre de Provence", "document_id": %1$s, "page": 1},
+				  {"key": "location", "status": "FOUND", "value": "Hangar, route de Saint-Andiol, 13630 Eyragues",
+				   "quote": "Hangar, 13630 Eyragues", "document_id": %1$s, "page": 1}
+				]}""".formatted(documentId(invocation.<ExtractionRequest>getArgument(0).documents())), 1000, 200));
+		Tender tender = tenders.save(Tender.manual(new TenderDetails("Centrale", null, null, null, null, List.of(), List.of(),
+				null, List.of(), null, null, null, null, null, List.of()), "Marie Durand", Instant.now()));
+		Dossier dossier = upload(tender, "RC.pdf",
+				"Acheteur Terre de Provence. Hangar, 13630 Eyragues. Les offres devront parvenir avant le 15/11/2026 à 12h00.");
+		requestAnalysis(dossier, false);
+		Analysis analysis = waitForAnalysis(tender, 1);
+		for (int i = 0; i < 50 && tenders.findById(tender.getId()).orElseThrow().getBuyer() == null; i++) {
+			Thread.sleep(100);
+		}
+
+		Tender completed = tenders.findById(tender.getId()).orElseThrow();
+		assertThat(completed.getBuyer()).isEqualTo("Terre de Provence");
+		assertThat(completed.getDeadline()).isEqualTo(NOTICE_DEADLINE);
+		assertThat(completed.getLocation()).isEqualTo("Eyragues");
+		assertThat(completed.getDepartments()).containsExactly("13");
+
+		// Corrected twice, then rejected: the tender follows.
+		Long buyer = analysis.getFields().stream().filter(field -> field.getFieldKey().equals("buyer")).findFirst()
+			.orElseThrow().getId();
+		assertThat(decide(buyer, "{\"decision\": \"CORRECTED\", \"value\": \"Mairie A\"}")).hasStatusOk();
+		assertThat(decide(buyer, "{\"decision\": \"CORRECTED\", \"value\": \"Mairie B\"}")).hasStatusOk();
+		assertThat(tenders.findById(tender.getId()).orElseThrow().getBuyer()).isEqualTo("Mairie B");
+		assertThat(decide(buyer, "{\"decision\": \"REJECTED\"}")).hasStatusOk();
+		assertThat(tenders.findById(tender.getId()).orElseThrow().getBuyer()).isNull();
+	}
+
+	@Test
+	void neverChangesWhatTheNoticeSays() throws InterruptedException {
+		Tender tender = tender(true);
+		upload(tender, "RC.pdf", "Les offres devront parvenir avant le 15/11/2026 à 12h00.");
+		Long deadline = waitForAnalysis(tender, 1).getFields().stream()
+			.filter(field -> field.getFieldKey().equals("deadline")).findFirst().orElseThrow().getId();
+
+		assertThat(decide(deadline, "{\"decision\": \"CORRECTED\", \"value\": \"2026-11-16T12:00\"}")).hasStatusOk();
+
+		assertThat(tenders.findById(tender.getId()).orElseThrow().getDeadline()).isEqualTo(NOTICE_DEADLINE);
+		assertThat(tenders.findById(tender.getId()).orElseThrow().getDepartments()).containsExactly("69");
+	}
+
 	private MvcTestResult decide(Long fieldId, String body) {
 		return mvc.put()
 			.uri("/api/extracted-fields/{id}/decision", fieldId)

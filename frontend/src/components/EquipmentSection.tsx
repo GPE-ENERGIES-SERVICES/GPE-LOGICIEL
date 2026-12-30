@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent, type ReactNode } from "react";
 
 import { Fold } from "@/components/Fold";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { normalizeText } from "@/lib/format";
 import { refreshData, useLoader } from "@/lib/useLoader";
 import {
@@ -107,10 +107,12 @@ function NewSheet({ onAdded }: { onAdded: (sheet: EquipmentSheet) => void }) {
 /** The sheets of the library to tick, by category in the order of the equipment table. */
 function Chooser({
   chosen,
+  error,
   onSave,
   onCancel,
 }: {
   chosen: EquipmentSheet[];
+  error: string | null;
   onSave: (ids: number[]) => Promise<void>;
   onCancel: () => void;
 }) {
@@ -140,34 +142,15 @@ function Chooser({
   };
 
   return (
-    <div className="sheet-panel">
-      <div className="inline-form">
+    <SettingsDialog title="Matériel retenu" onClose={onCancel} wide>
+      <div className="settings-dialog-body">
+        {error && <p className="banner error">{error}</p>}
         <input
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
           placeholder="Marque, référence…"
           aria-label="Filtrer le matériel"
         />
-        <span className="muted">{ticked.size} retenu(s)</span>
-        <button
-          type="button"
-          className="primary"
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await onSave([...ticked]);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          Enregistrer le matériel
-        </button>
-        <button type="button" className="link-button" onClick={onCancel}>
-          Annuler
-        </button>
-      </div>
       {Object.entries(EQUIPMENT_CATEGORY_LABELS).map(([code, label]) => {
         const sheets = shown.filter((sheet) => sheet.category === code);
         if (sheets.length === 0) {
@@ -196,7 +179,31 @@ function Chooser({
         </p>
       )}
       <NewSheet onAdded={(sheet) => setTicked((current) => new Set(current).add(sheet.id))} />
-    </div>
+        <div className="form-actions">
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await onSave([...ticked]);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Enregistrer
+          </button>
+          <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
+            Annuler
+          </button>
+          <span className="muted">
+            {ticked.size} retenu{ticked.size > 1 ? "s" : ""}
+          </span>
+        </div>
+      </div>
+    </SettingsDialog>
   );
 }
 
@@ -213,8 +220,8 @@ export function EquipmentSection({
   tenderId: number;
   /** What the consultation file says of the equipment: the sheets it names are offered first. */
   cited: string;
-  /** The quantity and power of each line, to show and change beside it (technical choices). */
-  details?: { of: (sheetId: number) => ReactNode };
+  /** The cells of a line: its quantity, its unit power, its note, and how to change them. */
+  details: (sheetId: number) => ReactNode;
 }) {
   const equipment = useLoader(
     () => getTenderEquipment(tenderId),
@@ -248,16 +255,11 @@ export function EquipmentSection({
 
   return (
     <div>
-      <p className="hint">
-        Il sert au mémoire, au tableau matériel et au chiffrage ; ses{" "}
-        <Link href="/equipment-sheets">fiches techniques</Link> partent avec
-        l&apos;offre.
-      </p>
-      {error && <p className="banner error">{error}</p>}
-      {equipment.data && chosen.length === 0 && !choosing && (
+      {error && !choosing && <p className="banner error">{error}</p>}
+      {equipment.data && chosen.length === 0 && (
         <p className="muted">Aucun matériel retenu pour l&apos;instant.</p>
       )}
-      {equipment.data && offered.length > 0 && !choosing && (
+      {equipment.data && offered.length > 0 && (
         <div className="tech-picks">
           <span className="muted">Cité dans le DCE et dans votre bibliothèque :</span>
           {offered.map((sheet) => (
@@ -273,14 +275,17 @@ export function EquipmentSection({
           ))}
         </div>
       )}
-      {chosen.length > 0 && !choosing && (
+      {chosen.length > 0 && (
         <table>
           <thead>
             <tr>
               <th>Matériel</th>
               <th>Marque</th>
               <th>Référence</th>
-              {details && <th>Quantité · puissance unitaire · remarque</th>}
+              <th>Quantité</th>
+              <th>Puissance unitaire</th>
+              <th>Remarque</th>
+              <th />
             </tr>
           </thead>
           <tbody>
@@ -300,36 +305,30 @@ export function EquipmentSection({
                     {sheet.reference}
                   </a>
                 </td>
-                {details && <td>{details.of(sheet.id)}</td>}
+                {details(sheet.id)}
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {choosing ? (
-        <Chooser
-          chosen={chosen}
-          onSave={save}
-          onCancel={() => setChoosing(false)}
-        />
-      ) : (
-        <div className="inline-form">
-          <button
-            type="button"
-            className={chosen.length === 0 ? "primary" : ""}
-            onClick={() => setChoosing(true)}
-          >
-            {chosen.length === 0
-              ? "Choisir le matériel"
-              : "Modifier le matériel"}
-          </button>
-          {chosen.length > 0 && (
-            <a className="button" href={equipmentTableUrl(tenderId)} download>
-              Tableau matériel (Excel)
-            </a>
-          )}
-        </div>
-      )}
+      <div className="form-actions">
+        <button
+          type="button"
+          className={chosen.length === 0 ? "primary" : ""}
+          onClick={() => {
+            setError(null);
+            setChoosing(true);
+          }}
+        >
+          {chosen.length === 0 ? "Choisir le matériel" : "Changer le matériel"}
+        </button>
+        {chosen.length > 0 && (
+          <a className="button" href={equipmentTableUrl(tenderId)} download>
+            Tableau matériel (Excel)
+          </a>
+        )}
+      </div>
+      {choosing && <Chooser chosen={chosen} error={error} onSave={save} onCancel={() => setChoosing(false)} />}
     </div>
   );
 }

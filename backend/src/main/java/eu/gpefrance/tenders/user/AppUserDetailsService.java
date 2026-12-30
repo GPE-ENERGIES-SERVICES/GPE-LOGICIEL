@@ -21,6 +21,13 @@ public class AppUserDetailsService implements UserDetailsService {
 			.orElseThrow(() -> new UsernameNotFoundException("Unknown user"));
 	}
 
+	AppUserPrincipal principal(Long id) {
+		return users.findById(id)
+			.map(AppUserPrincipal::from)
+			.orElseThrow(() -> new UserNotFoundException(id))
+			.withoutPassword();
+	}
+
 	/** Whether a session opened with this version of the account may go on. */
 	public boolean isSessionValid(Long id, int version) {
 		return users.existsByIdAndEnabledTrueAndSessionVersion(id, version);

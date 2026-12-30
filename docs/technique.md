@@ -95,6 +95,7 @@ Toutes les valeurs sont lues dans `.env`, jamais commité.
 | `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`, `BOOTSTRAP_ADMIN_NAME` | Premier administrateur, créé si aucun compte n'existe |
 | `SESSION_COOKIE_SECURE` | `true` derrière HTTPS |
 | `APP_PORT` | Port de l'interface |
+| `APP_BIND` | Qui peut l'ouvrir : `127.0.0.1` (cette machine, par défaut) ou `0.0.0.0` (le réseau, derrière HTTPS seulement) |
 | `ANALYSIS_ENABLED`, `ANALYSIS_PROVIDER`, `ANALYSIS_EXTERNAL_TRANSMISSION` | Analyse par IA : `false`, `none`, `false` par défaut, rien n'est envoyé (voir « Analyse par IA ») |
 | `ANALYSIS_API_KEY` | Clé du fournisseur d'IA, lue par son seul client ; vide (aucun fournisseur intégré) |
 | `ANALYSIS_MONTHLY_BUDGET` | Plafond mensuel en dollars (vide = aucun) |
@@ -382,11 +383,25 @@ Deux usages : fournitures d'un poste (le code cherche les candidats dans les tar
 parmi eux, sans voir de prix ; un `offer_id` non transmis est écarté) et relecture d'un brouillon
 (points à vérifier). Accepter une fourniture ajoute une composante au prix du catalogue.
 
-**Droits.** Chiffrages : tout utilisateur connecté (création, modification, validation). Paramètres,
-taux, fournisseurs et imports de tarifs : ADMIN ; lecture des paramètres, taux, fournisseurs et
-recherche d'offres : tout utilisateur.
+**Coûts des devis.** `EsaboraQuote` reconnaît un export Esabora à ses titres de colonnes ; ni le client ni
+l'adresse ne sont gardés dans les lignes, mais le fichier d'origine l'est. `CostReferences` calcule sans IA le coût d'une
+ligne : `WorkFamily` range l'ouvrage par ce que sa désignation nomme en premier, puis médiane par unité
+ou par forfait (ramené au kWc pour les familles concernées) sur les chantiers de taille proche, deux au
+minimum. La structure d'une ombrière n'est comparée qu'à des ombrières. Une ligne de
+câblage qui en réunit plusieurs additionne ses familles (`WorkFamily.wiring`), sauf celles qu'une autre ligne paie ; « Pose de la
+centrale » prend les heures de tout ce qui est fourni ailleurs (`isLaying`). Les devis sans centrale
+photovoltaïque donnent les temps de pose par ouvrage (`WorkTimes`) ; un devis de pose seule ne donne jamais un prix de matériel. Les coûts ne sont jamais
+transmis à l'IA, ni les lignes du guide portant un montant, un taux ou une marge.
 
-**Migrations** V31 à V36 et V43 (rollback en tête de chaque fichier).
+**Niveaux de prix.** `PriceStance` : coefficients des paramètres × (1 + taux du niveau), marge minimale
+dans `pricing_settings`.
+
+**Droits.** Chiffrages : utilisateur ayant le droit `COSTS` (`app_user.sees_costs`, toujours vrai pour un
+ADMIN) ; sans lui, lecture seule des prix de vente, les coûts étant retirés des réponses par
+`CostVisibility`. Les paramètres, taux, fournisseurs et offres sont aussi fermés sans ce droit ; leur
+modification reste réservée aux ADMIN.
+
+**Migrations** V31 à V36, V43 et V78 (rollback en tête de chaque fichier).
 
 ### Connexion à Rexel
 
@@ -503,6 +518,13 @@ joint aux fiches avec la consigne d'en garder le texte ; `MemoirGuides.VERSION` 
   (`mailer.send(destinataire, objet, texte)`, liens avec `MailProperties.link`). Lève `MailFailedException`, dont le motif
   en français peut être affiché. Le mot de passe n'est jamais envoyé sans chiffrement. Variables `MAIL_HOST`,
   `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_APP_URL` ; sans `MAIL_HOST`, rien ne part.
+- Accès aux comptes (migration V77) : `user/LoginAttempts` compte les essais par adresse, existante ou non, avant de
+  vérifier le mot de passe (3 essais, puis 15 minutes) ; `user/AccountCodes` garde le hachage des codes et des liens
+  envoyés, utilisables une fois ; `user/AccountAccessService` envoie le lien « mot de passe oublié » (30 minutes) et le
+  code de la double vérification (10 minutes, 3 essais, `app_user.second_factor`). Sans `MAIL_HOST`, les deux sont
+  refusés avec la raison. Seul administrateur bloqué par une panne de mail :
+  `UPDATE app_user SET second_factor = false WHERE email = '…';`. Un envoi par SMS demanderait un prestataire et un
+  numéro par compte : seul `AccountAccessService.sendCode` changerait.
 - `notification/NotificationService` : rappels de chaque utilisateur (`notification_setting`), toutes les 15 min de 8 h à
   20 h, un mail par jour au plus et par sujet. `notification_sent` retient ce qui a été annoncé, seulement une fois le
   mail parti : un échec est retenté au passage suivant.
@@ -715,6 +737,9 @@ projets sont en open data (Licence Ouverte 2.0) sur `data.economie.gouv.fr`, jeu
   modifié est stocké comme nouvelle version et met à jour sa consultation comme un rectificatif
   complet, si aucune version plus récente n'a été appliquée (`SourceParser.republishesChangedNotices`,
   APProch seulement). L'historique montre « Rectificatif » pour chaque nouvelle version.
+- **Date limite repoussée en toutes lettres** : un rectificatif BOAMP sans date structurée (« au lieu
+  de…, lire… », « reportée au… ») est lu par `DeadlineInWords` ; `DeadlinesInWordsBackfill` l'applique
+  au démarrage aux rectificatifs déjà stockés, et rouvre une consultation close trop tôt.
 - **Consultation** (`ApprochNoticeParser`) : type de procédure `PURCHASE_PROJECT` (« Projet d'achat
   (prévisionnel) ») ; aucune date limite ni montant (le jeu donne une tranche) ; la date de
   publication est le jour de première lecture ; publication prévisionnelle, date cible de remise des
@@ -1042,7 +1067,7 @@ types de marché, types de travaux, préfixes CPV, montants minimum et maximum, 
 serveur : nom de 1 à 100 caractères, au moins un critère, départements `01`–`95`, `2A`, `2B`,
 `971`–`976`, région connue (`tender/Regions`), types de travaux de `ACTIVITY_LABELS`, CPV de 2 à 8
 chiffres, montants positifs et minimum ≤ maximum. `GET` (avec `matchCount`, `newCount`,
-`indeterminateCount`, `evaluating`), `POST`, `PUT` (critères et activation), `DELETE` (204),
+`upcomingCount` pour les projets d'achat, comptés à part, `indeterminateCount`, `evaluating`), `POST`, `PUT` (critères et activation), `DELETE` (204),
 `POST /{id}/viewed`. La liste des consultations accepte `alert=<id>` : les consultations qui
 correspondent à une veille **de l'utilisateur**, selon la dernière évaluation. Supprimer une veille
 ne supprime ni consultation, ni lien, ni fichier. Chaque changement incrémente `alert_revision`.
@@ -1221,6 +1246,16 @@ reçoit un événement. Aucun téléchargement tant que `allowed-platforms` est 
 plateforme exige : accord écrit précisant le périmètre, un `DceRetriever` dédié et testé, son ajout
 à la liste, puis `worker-enabled=true`.
 
+## Sécurité
+
+- **Avant toute mise en réseau** : mots de passe propres à l'installation dans `.env` (le premier administrateur n'est pas
+  créé avec celui de l'exemple), HTTPS par un reverse proxy, `SESSION_COOKIE_SECURE=true`, puis `APP_BIND`.
+- Navigateur : en-têtes de `frontend/next.config.ts` (rien d'extérieur n'est chargé, aucune mise en cadre) ; le
+  redimensionnement d'images de Next.js, ouvert sans compte, est coupé.
+- Programmes qui lisent les fichiers reçus (LibreOffice, Tesseract, libheif) : `document/ExternalProgram` leur retire
+  l'environnement du serveur, donc les clés et les mots de passe. Conteneurs sans privilèges (`cap_drop`).
+- Mises à jour : `npm audit` dans `frontend`, et la version de Spring Boot dans `backend/pom.xml`, chaque mois.
+
 ## Sauvegarde et restauration
 
 Le service `backup` (image PostgreSQL) sauvegarde une fois par jour, à `BACKUP_TIME` (heure de
@@ -1231,8 +1266,8 @@ nouveau (vérification toutes les 10 minutes, `BACKUP_CHECK_EVERY`) :
 - les fichiers déposés : `files_AAAA-MM-JJ_HHMM.tar.gz`.
 
 Une machine qui reste éteinte ne fait aucune sauvegarde : vérifier régulièrement la date de la
-dernière (`ls backups`). Les sauvegardes quotidiennes de plus de `BACKUP_KEEP_DAYS` jours sont
-supprimées ; une sauvegarde nommée autrement (par exemple `database_avant-ted_…`, faite avant un
+dernière (`ls backups`). Les sauvegardes quotidiennes de la base de plus de `BACKUP_KEEP_DAYS`
+jours sont supprimées, et seules les 3 dernières copies des fichiers déposés sont gardées ; une sauvegarde nommée autrement (par exemple `database_avant-ted_…`, faite avant un
 déploiement) n'est jamais supprimée automatiquement. `BACKUP_DIR` doit être
 un dossier copié hors du serveur (partage réseau, dossier synchronisé, copie nocturne) : une
 sauvegarde restée sur le serveur ne protège pas d'une panne de disque.

@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
+
 /** A field of a part of a guide; a list has one entry per line. */
 export type GuideField = { name: string; label: string; value: string; rows: number; maxLength?: number; required?: boolean };
 
@@ -41,8 +43,7 @@ export function GuidePart({
     }
   };
 
-  if (!editing) {
-    return (
+  return (
       <>
         {children}
         {saved && (
@@ -55,6 +56,7 @@ export function GuidePart({
             type="button"
             className="secondary"
             onClick={() => {
+              setError(null);
               setSaved(false);
               setEditing(true);
             }}
@@ -62,10 +64,9 @@ export function GuidePart({
             Modifier
           </button>
         </div>
-      </>
-    );
-  }
-  return (
+        {editing && (
+          <SettingsDialog title="Modifier le guide" onClose={() => setEditing(false)} wide>
+            <div className="settings-dialog-body">
     <form onSubmit={save}>
       {error && <p className="banner error">{error}</p>}
       <div className="form-grid">
@@ -93,6 +94,10 @@ export function GuidePart({
         </button>
       </div>
     </form>
+            </div>
+          </SettingsDialog>
+        )}
+      </>
   );
 }
 

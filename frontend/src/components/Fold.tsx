@@ -9,16 +9,19 @@ export function Fold({
   count,
   open = false,
   className,
+  group,
   children,
 }: {
   title: ReactNode;
   count?: ReactNode;
   open?: boolean;
   className?: string;
+  /** Opening a part closes the others of its group. */
+  group?: string;
   children: ReactNode;
 }) {
   return (
-    <details className={className ? `fold ${className}` : "fold"} open={open}>
+    <details className={className ? `fold ${className}` : "fold"} open={open} name={group}>
       <summary>
         <span className="fold-title">{title}</span>
         {count !== undefined && count !== null && <span className="fold-count">{count}</span>}

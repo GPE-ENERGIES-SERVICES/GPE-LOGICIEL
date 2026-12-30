@@ -71,6 +71,10 @@ services:
       AWSOLUTIONS_MAXPAGESPERDAY: ${AW_SOLUTIONS_MAX_PAGES_PER_DAY:-450}
     volumes:
       - storage-data:/data/storage
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   # Daily backup of the database and of the uploaded files into BACKUP_DIR,
   # which should be a folder copied off the server (network share, synced
@@ -101,7 +105,12 @@ services:
     depends_on:
       - backend
     ports:
-      - "${APP_PORT:-3000}:3000"
+      # Only this machine by default. APP_BIND=0.0.0.0 opens it to the network: behind HTTPS only.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
 volumes:
   postgres-data:

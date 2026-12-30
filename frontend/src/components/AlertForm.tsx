@@ -1,7 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 
+import { DepartmentPicker } from "@/components/DepartmentPicker";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { ACTIVITY_LABELS, MARKET_TYPE_LABELS } from "@/lib/format";
 import { REGIONS } from "@/lib/regions";
 import { available } from "@/services/http";
@@ -14,6 +16,8 @@ type Props = {
   submitLabel: string;
   onSubmit: (alert: AlertInput) => Promise<void>;
   onCancel: () => void;
+  /** Other actions on the saved search, after the buttons of the form. */
+  actions?: ReactNode;
 };
 
 function toList(value: FormDataEntryValue | null): string[] {
@@ -28,8 +32,17 @@ function toNumber(value: FormDataEntryValue | null): number | null {
   return text === "" ? null : Number(text);
 }
 
-/** Criteria of a saved search, to create or change it. */
-export function AlertForm({ title, initial, submitLabel, onSubmit, onCancel }: Props) {
+/** The departments asked for; a region of an older saved search becomes its departments. */
+function departmentsOf({ region, departments }: AlertInput): string[] {
+  const members = region ? (REGIONS[region] ?? []) : null;
+  if (!members) {
+    return departments;
+  }
+  return departments.length ? departments.filter((code) => members.includes(code)) : members;
+}
+
+/** Criteria of a saved search, in a window, to create or change it. */
+export function AlertForm({ title, initial, submitLabel, onSubmit, onCancel, actions }: Props) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -39,7 +52,8 @@ export function AlertForm({ title, initial, submitLabel, onSubmit, onCancel }: P
     const alert: AlertInput = {
       name: String(form.get("name") ?? "").trim(),
       keywords: toList(form.get("keywords")),
-      region: String(form.get("region") ?? "") || null,
+      // The map picks the regions as departments.
+      region: null,
       departments: toList(form.get("departments")),
       marketTypes: form.getAll("marketTypes").map(String) as MarketType[],
       activities: form.getAll("activities").map(String),
@@ -53,7 +67,7 @@ export function AlertForm({ title, initial, submitLabel, onSubmit, onCancel }: P
       setError("Donnez un nom à la veille.");
       return;
     }
-    if (!alert.region && alert.minAmount === null && alert.maxAmount === null && lists.every((list) => !list.length)) {
+    if (alert.minAmount === null && alert.maxAmount === null && lists.every((list) => !list.length)) {
       setError("Indiquez au moins un critère.");
       return;
     }
@@ -68,8 +82,9 @@ export function AlertForm({ title, initial, submitLabel, onSubmit, onCancel }: P
   };
 
   return (
-    <form className="card" onSubmit={submit}>
-      <h2>{title}</h2>
+    <SettingsDialog title={title} onClose={onCancel} wide>
+      <div className="settings-dialog-body">
+    <form onSubmit={submit}>
       <div className="form-grid">
         <label>
           Nom
@@ -80,19 +95,7 @@ export function AlertForm({ title, initial, submitLabel, onSubmit, onCancel }: P
           <input name="keywords" defaultValue={initial.keywords.join(", ")} placeholder="ex. photovoltaïque, IRVE" />
           <span className="hint">Séparés par des virgules : un seul suffit. Les synonymes du métier comptent.</span>
         </label>
-        <label>
-          Région
-          <select name="region" defaultValue={initial.region ?? ""}>
-            <option value="">Toutes</option>
-            {Object.keys(REGIONS).map((region) => (
-              <option key={region}>{region}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Départements
-          <input name="departments" defaultValue={initial.departments.join(", ")} placeholder="ex. 13, 83, 84" />
-        </label>
+        <DepartmentPicker name="departments" initial={departmentsOf(initial)} />
         <label>
           Codes CPV
           <input name="cpvPrefixes" defaultValue={initial.cpvPrefixes.join(", ")} placeholder="ex. 0933, 4531" />
@@ -143,7 +146,10 @@ export function AlertForm({ title, initial, submitLabel, onSubmit, onCancel }: P
         <button type="button" className="secondary" onClick={onCancel} disabled={saving}>
           Annuler
         </button>
+        {actions}
       </div>
     </form>
+      </div>
+    </SettingsDialog>
   );
 }

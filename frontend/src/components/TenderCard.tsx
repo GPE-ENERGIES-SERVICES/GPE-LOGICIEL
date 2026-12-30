@@ -22,6 +22,8 @@ import type { FollowUpStatus, TenderSummary } from "@/types/tender";
 
 import { DeadlineBadge } from "./DeadlineBadge";
 import { FollowButton } from "./FollowButton";
+import { describeDepartments } from "@/lib/regions";
+
 import { Icon } from "./Icon";
 
 const RESULT_LABELS: Record<string, string> = {
@@ -30,20 +32,9 @@ const RESULT_LABELS: Record<string, string> = {
   CANCELLED: "Annulée",
 };
 
-/** Above this many departments, their count is shown instead of the list. */
-const MAX_LISTED_DEPARTMENTS = 6;
-
-/** The departments of a tender: the list, or their count when it covers a large area. */
-function departmentsOf(departments: string[]): string | null {
-  if (departments.length === 0) return null;
-  if (departments.length >= 90) return "France entière";
-  if (departments.length > MAX_LISTED_DEPARTMENTS) return `${departments.length} départements`;
-  return departments.join(", ");
-}
-
 /** The place of a tender: city, then postal code or departments. */
 export function placeOf(tender: Pick<TenderSummary, "location" | "postalCode" | "departments">): string | null {
-  const area = tender.postalCode ?? departmentsOf(tender.departments);
+  const area = tender.postalCode ?? (describeDepartments(tender.departments) || null);
   if (!tender.location) return area;
   const place = formatPlace(tender.location);
   return area ? `${place} (${area})` : place;
@@ -125,8 +116,11 @@ export function tenderKicker(tender: TenderSummary): ReactNode {
   }
   return (
     <>
-      <Icon name="clock" size={14} /> Date limite :{" "}
-      <strong>{tender.deadline ? formatDateTime(tender.deadline) : NOT_INDICATED}</strong>{" "}
+      {tender.deadline && (
+        <>
+          <Icon name="clock" size={14} /> Date limite : <strong>{formatDateTime(tender.deadline)}</strong>{" "}
+        </>
+      )}
       <DeadlineBadge deadline={tender.deadline} />
     </>
   );

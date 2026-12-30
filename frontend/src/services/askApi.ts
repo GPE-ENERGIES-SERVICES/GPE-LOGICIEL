@@ -6,6 +6,7 @@ import type { FollowUpStatus, TenderSummary } from "@/types/tender";
 import { getAwardedContracts } from "./awardApi";
 import { getOverview } from "./companyApi";
 import { getRecentEstimates, searchOffers } from "./estimateApi";
+import { ApiError } from "./http";
 import { getMemoirs } from "./memoirApi";
 import { getPriceLibraryImports, searchPriceLibrary, type PriceLibraryItem } from "./priceLibraryApi";
 import { getResponse, getResponses } from "./responseApi";
@@ -135,11 +136,23 @@ async function prices(words: string[]): Promise<AnswerPart[]> {
     return [{ text: "Le prix de quoi ? Écrivez l'article, par exemple « prix prise RJ45 ».", rows: [] }];
   }
   const query = words.join(" ");
-  const [offers, items] = await Promise.all([searchOffers(query), searchPriceLibrary(query, "")]);
+  // Someone who does not see the purchase prices is refused the offers: the sold prices still answer.
+  const refused = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 403) {
+      return null;
+    }
+    throw error;
+  };
+  const [offers, items] = await Promise.all([searchOffers(query).catch(refused), searchPriceLibrary(query, "")]);
   return [
     {
-      text: offers.length > 0 ? "Prix d'achat chez les fournisseurs :" : "Aucun tarif fournisseur ne correspond.",
-      rows: offers.slice(0, SHOWN).map((offer) => ({
+      text:
+        offers === null
+          ? "Les prix d'achat ne sont pas ouverts à votre compte."
+          : offers.length > 0
+            ? "Prix d'achat chez les fournisseurs :"
+            : "Aucun tarif fournisseur ne correspond.",
+      rows: (offers ?? []).slice(0, SHOWN).map((offer) => ({
         key: `offer-${offer.id}`,
         title: offer.designation,
         detail: details(

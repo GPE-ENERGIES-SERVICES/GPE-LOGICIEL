@@ -370,7 +370,7 @@ public class ImageConverter {
 		Path folder = Files.createTempDirectory("heif");
 		Process process;
 		try {
-			process = new ProcessBuilder(List.of(properties.heifCommand(), image.toString(),
+			process = ExternalProgram.of(List.of(properties.heifCommand(), image.toString(),
 					folder.resolve("photo.png").toString()))
 				.redirectErrorStream(true)
 				.redirectOutput(ProcessBuilder.Redirect.DISCARD)

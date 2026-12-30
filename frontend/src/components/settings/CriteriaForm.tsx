@@ -2,8 +2,11 @@
 
 import { Fragment, useState, type FormEvent } from "react";
 
+import { DepartmentPicker } from "@/components/DepartmentPicker";
 import { ConfirmDialog } from "@/components/settings/ConfirmDialog";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { ACTIVITY_LABELS, formatDateTime, MARKET_TYPE_LABELS } from "@/lib/format";
+import { describeDepartments } from "@/lib/regions";
 import { useLoader } from "@/lib/useLoader";
 import { getFilterCriteria, previewFilterCriteria, saveFilterCriteria } from "@/services/settingsApi";
 import type { CriteriaPreview, FilterCriteria } from "@/types/settings";
@@ -22,7 +25,7 @@ function toNumber(text: string): number | null {
 }
 
 function CriteriaFields({ criteria, onSaved, onCancel }: { criteria: FilterCriteria; onSaved: () => void; onCancel: () => void }) {
-  const [departments, setDepartments] = useState(criteria.departments.join(", "));
+  const [departments, setDepartments] = useState(criteria.departments);
   const [marketTypes, setMarketTypes] = useState<MarketType[]>(criteria.marketTypes);
   const [activities, setActivities] = useState<string[]>(criteria.activities ?? []);
   const [minDays, setMinDays] = useState(criteria.minDaysBeforeDeadline?.toString() ?? "");
@@ -36,7 +39,7 @@ function CriteriaFields({ criteria, onSaved, onCancel }: { criteria: FilterCrite
   const [preview, setPreview] = useState<CriteriaPreview | null>(null);
 
   const typed: FilterCriteria = {
-    departments: toList(departments),
+    departments,
     marketTypes,
     activities,
     minDaysBeforeDeadline: toNumber(minDays),
@@ -80,14 +83,7 @@ function CriteriaFields({ criteria, onSaved, onCancel }: { criteria: FilterCrite
 
       <fieldset>
         <legend>Critères obligatoires</legend>
-        <label>
-          Départements
-          <input
-            value={departments}
-            onChange={(e) => setDepartments(e.target.value)}
-            placeholder="69, 01, 38, 2A"
-          />
-        </label>
+        <DepartmentPicker name="departments" initial={departments} onChange={setDepartments} />
         <div className="field">
           <span>Types de marché</span>
           <div className="checkboxes">
@@ -193,7 +189,7 @@ function CriteriaSummary({ criteria }: { criteria: FilterCriteria }) {
     criteria.maxAmount !== null && `au plus ${amount(criteria.maxAmount)}`,
   ].filter(Boolean);
   const rows: [string, string | null, string][] = [
-    ["Départements", listed(criteria.departments), "Toute la France"],
+    ["Départements", describeDepartments(criteria.departments) || null, "Toute la France"],
     ["Types de marché", listed(criteria.marketTypes.map((type) => MARKET_TYPE_LABELS[type])), "Tous"],
     ["Domaines", listed((criteria.activities ?? []).map((code) => ACTIVITY_LABELS[code] ?? code)), "Tous"],
     [
@@ -229,22 +225,24 @@ export function CriteriaForm() {
   if (!data) {
     return <p className="muted">Chargement…</p>;
   }
-  if (editing) {
-    return (
-      <CriteriaFields
-        criteria={data}
-        onCancel={() => setEditing(false)}
-        onSaved={() => {
-          setEditing(false);
-          setSaved(true);
-          reload();
-        }}
-      />
-    );
-  }
   return (
     <>
       <CriteriaSummary criteria={data} />
+      {editing && (
+        <SettingsDialog title="Modifier les critères" onClose={() => setEditing(false)} wide>
+          <div className="settings-dialog-body">
+            <CriteriaFields
+              criteria={data}
+              onCancel={() => setEditing(false)}
+              onSaved={() => {
+                setEditing(false);
+                setSaved(true);
+                reload();
+              }}
+            />
+          </div>
+        </SettingsDialog>
+      )}
       <div className="form-actions">
         <button
           type="button"

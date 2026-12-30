@@ -42,6 +42,16 @@ class AlertMatcherTests {
 	}
 
 	@Test
+	void findsOnlyTheWholeWordsBetweenQuotes() {
+		AlertCriteria quoted = criteria(List.of("\"PV\""), null, List.of(), List.of(), List.of(), List.of(), null, null);
+
+		assertThat(AlertMatcher.match(tender("Menuiseries PVC", List.of("13"), null, null), quoted).outcome())
+			.isEqualTo(Outcome.NO_MATCH);
+		assertThat(AlertMatcher.match(tender("Centrale PV en toiture", List.of("13"), null, null), quoted).outcome())
+			.isEqualTo(Outcome.MATCH);
+	}
+
+	@Test
 	void doesNotMatchOutsideTheZoneEvenWhenOtherInformationIsMissing() {
 		AlertMatch match = AlertMatcher.match(tender("Travaux d'éclairage", List.of("59"), null, null),
 				criteria(List.of(), "Provence-Alpes-Côte d'Azur", List.of(), List.of(), List.of(), List.of("4531"),

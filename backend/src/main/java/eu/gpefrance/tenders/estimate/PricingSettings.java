@@ -53,6 +53,17 @@ public class PricingSettings {
 	@Column(name = "price_index_rate", nullable = false)
 	private BigDecimal priceIndexRate;
 
+	/** The change of the prices at the aggressive level: -0.10 for 10 % below the normal ones. */
+	@Column(name = "aggressive_rate", nullable = false)
+	private BigDecimal aggressiveRate;
+
+	@Column(name = "cautious_rate", nullable = false)
+	private BigDecimal cautiousRate;
+
+	/** The gross margin under which the aggressive level is refused. */
+	@Column(name = "min_margin_rate", nullable = false)
+	private BigDecimal minMarginRate;
+
 	@Column(name = "updated_by")
 	private String updatedBy;
 
@@ -77,6 +88,15 @@ public class PricingSettings {
 		}
 		if (request.priceIndexRate() != null) {
 			this.priceIndexRate = request.priceIndexRate();
+		}
+		if (request.aggressiveRate() != null) {
+			this.aggressiveRate = request.aggressiveRate();
+		}
+		if (request.cautiousRate() != null) {
+			this.cautiousRate = request.cautiousRate();
+		}
+		if (request.minMarginRate() != null) {
+			this.minMarginRate = request.minMarginRate();
 		}
 		this.coefficients.putAll(request.coefficientsOrEmpty());
 		this.updatedBy = user;
@@ -105,6 +125,18 @@ public class PricingSettings {
 
 	public BigDecimal getPriceIndexRate() {
 		return priceIndexRate;
+	}
+
+	public BigDecimal getAggressiveRate() {
+		return aggressiveRate;
+	}
+
+	public BigDecimal getCautiousRate() {
+		return cautiousRate;
+	}
+
+	public BigDecimal getMinMarginRate() {
+		return minMarginRate;
 	}
 
 	public String getUpdatedBy() {

@@ -20,10 +20,11 @@ import { available } from "@/services/http";
 
 import { AskBox } from "./AskBox";
 import { useAuth } from "./AuthProvider";
+import { useSeesCosts } from "./CostsOnly";
 import { Icon, type IconName } from "./Icon";
 
 /**
- * @param group the title shown above the first entry of a group, or none
+ * @param group the part of the menu that unfolds to show it, or none
  * @param separator a line above it, apart from what precedes
  */
 type Section = {
@@ -63,8 +64,8 @@ const SECTIONS: Section[] = [
   },
   {
     href: "/tenders/new",
-    label: "Nouvel appel d'offres",
-    icon: "file",
+    label: "Nouvel AO",
+    icon: "plus",
     group: "Appels d'offres",
   },
   {
@@ -82,7 +83,7 @@ const SECTIONS: Section[] = [
   {
     href: "/estimates",
     label: "Chiffrages",
-    icon: "calculator",
+    icon: "list",
     group: "Chiffrage",
   },
   {
@@ -100,7 +101,7 @@ const SECTIONS: Section[] = [
   {
     href: "/estimate-settings",
     label: "Paramètres du chiffrage",
-    icon: "calculator",
+    icon: "sliders",
     group: "Chiffrage",
   },
   {
@@ -136,6 +137,13 @@ const SECTIONS: Section[] = [
   { href: "/company", label: "Entreprise", icon: "building", separator: true },
   { href: "/settings", label: "Paramètres", icon: "settings", separator: true },
 ];
+
+const GROUP_ICONS: Record<string, IconName> = {
+  "Appels d'offres": "briefcase",
+  Chiffrage: "calculator",
+  "Mémoire technique": "pen",
+  Réponse: "send",
+};
 
 const NAV_COLLAPSED_KEY = "gpe-nav-collapsed";
 const NAV_COLLAPSED_EVENT = "gpe-nav-collapsed-change";
@@ -180,23 +188,13 @@ function activeSection(
     .sort((a, b) => b.href.length - a.href.length)[0];
 }
 
-/**
- * Reduced to its icons, the menu shows the first entry of each group only
- * (nav-sub hides the others); it stays lit while on another page of its group.
- */
-function navClass(
-  href: string,
-  group: string | undefined,
-  sub: boolean,
-  active: Section | undefined,
-): string {
-  if (active?.href === href) {
-    return sub ? "active nav-sub" : "active";
-  }
-  if (sub) {
-    return "nav-sub";
-  }
-  return group && active?.group === group ? "group-active" : "";
+/** Work waiting behind an entry, or in a closed group. */
+function NavBadge({ count }: { count: number }) {
+  return count > 0 ? (
+    <span className="nav-badge" aria-label={`${count} à traiter`}>
+      {count}
+    </span>
+  ) : null;
 }
 
 function SectionNav({
@@ -216,39 +214,77 @@ function SectionNav({
 }) {
   const pathname = usePathname();
   const active = activeSection(sections, origin ?? pathname);
+  // A group stays as the user left it; that of the page shown opens by itself, and nothing closes in return.
+  const current = active?.group ?? "Appels d'offres";
+  const [groups, setGroups] = useState<{ page: string; open: string[] }>({ page: current, open: [current] });
+  if (groups.page !== current) {
+    setGroups({ page: current, open: [...groups.open.filter((group) => group !== current), current] });
+  }
+  const isOpen = (group: string) => groups.open.includes(group);
+  const toggle = (group: string) =>
+    setGroups({
+      page: current,
+      open: isOpen(group) ? groups.open.filter((other) => other !== group) : [...groups.open, group],
+    });
+  const link = ({ href, label, icon }: Section) => (
+    <Link
+      key={href}
+      href={href}
+      className={active?.href === href ? "active" : undefined}
+      aria-current={active?.href === href ? "page" : undefined}
+      onClick={onNavigate}
+      title={collapsed ? label : undefined}
+    >
+      <Icon name={icon} />
+      <span className="nav-label">{label}</span>
+      <NavBadge count={badges[href] ?? 0} />
+    </Link>
+  );
   return (
     <nav className="app-nav" aria-label="Rubriques">
-      {sections.map(({ href, label, icon, group, separator }, index) => (
-        <Fragment key={href}>
-          {group && group !== sections[index - 1]?.group && (
-            <span className="app-nav-group">{group}</span>
-          )}
-          {separator && <span className="app-nav-group" aria-hidden="true" />}
-          <Link
-            href={href}
-            className={navClass(
-              href,
-              group,
-              Boolean(group) && group === sections[index - 1]?.group,
-              active,
-            )}
-            aria-current={active?.href === href ? "page" : undefined}
-            onClick={onNavigate}
-            title={collapsed ? (group ?? label) : undefined}
-          >
-            <Icon name={icon} />
-            <span className="nav-label">{label}</span>
-            {Boolean(badges[href]) && (
-              <span
-                className="nav-badge"
-                aria-label={`${badges[href]} à traiter`}
-              >
-                {badges[href]}
-              </span>
-            )}
-          </Link>
-        </Fragment>
-      ))}
+      {sections.map((section, index) => {
+        const { group } = section;
+        if (!group) {
+          return (
+            <Fragment key={section.href}>
+              {section.separator && <span className="app-nav-group" aria-hidden="true" />}
+              {link(section)}
+            </Fragment>
+          );
+        }
+        if (group === sections[index - 1]?.group) {
+          return null;
+        }
+        const entries = sections.filter((entry) => entry.group === group);
+        const waiting = entries.reduce((sum, entry) => sum + (badges[entry.href] ?? 0), 0);
+        const here = active?.group === group;
+        return (
+          <Fragment key={group}>
+            <button
+              type="button"
+              className={`nav-group${here ? " current" : ""}`}
+              aria-expanded={isOpen(group)}
+              onClick={() => toggle(group)}
+            >
+              <Icon name={GROUP_ICONS[group]} />
+              <span className="nav-label">{group}</span>
+              {!isOpen(group) && <NavBadge count={waiting} />}
+            </button>
+            {isOpen(group) && <div className="nav-tree">{entries.map(link)}</div>}
+            {/* The menu reduced to its icons: one per group, to its first page. */}
+            <Link
+              href={section.href}
+              className={`nav-rail${here ? " active" : ""}`}
+              onClick={onNavigate}
+              title={group}
+            >
+              <Icon name={GROUP_ICONS[group]} />
+              <span className="nav-label">{group}</span>
+              <NavBadge count={waiting} />
+            </Link>
+          </Fragment>
+        );
+      })}
     </nav>
   );
 }
@@ -294,8 +330,13 @@ function initials(name: string): string {
   ).toUpperCase();
 }
 
+/** The pages of purchase prices and margins, out of the menu of who may not see them. */
+const COST_PAGES = ["/suppliers", "/estimate-settings"];
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, logout } = useAuth();
+  const seesCosts = useSeesCosts();
+  const sections = seesCosts ? SECTIONS : SECTIONS.filter(({ href }) => !COST_PAGES.includes(href));
   // The logo entered in Entreprise; the one built with the application until there is one.
   const profile = useLoader(() => getProfile(), "company-profile");
   const logo = profile.data?.logo ? companyFileUrl(profile.data.logo.id) : BRAND.logo.src;
@@ -372,7 +413,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Suspense
           fallback={
             <SectionNav
-              sections={SECTIONS}
+              sections={sections}
               origin={null}
               onNavigate={closeMenu}
               badges={badges}
@@ -381,19 +422,27 @@ export function AppShell({ children }: { children: ReactNode }) {
           }
         >
           <SectionNavWithOrigin
-            sections={SECTIONS}
+            sections={sections}
             onNavigate={closeMenu}
             badges={badges}
             collapsed={collapsed}
           />
         </Suspense>
         <div className="app-user">
-          <span className="avatar" aria-hidden="true">
-            {initials(user.displayName)}
-          </span>
-          <span className="app-user-name">
-            <strong>{user.displayName}</strong>
-          </span>
+          <Link
+            href="/settings/account"
+            className="app-user-link"
+            onClick={closeMenu}
+            aria-label={`Mon compte : ${user.displayName}`}
+            title="Mon compte"
+          >
+            <span className="avatar" aria-hidden="true">
+              {initials(user.displayName)}
+            </span>
+            <span className="app-user-name">
+              <strong>{user.displayName}</strong>
+            </span>
+          </Link>
           <button
             type="button"
             className="icon-button"

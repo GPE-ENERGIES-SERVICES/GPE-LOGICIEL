@@ -225,6 +225,28 @@ public class NormalizationService {
 	}
 
 	/**
+	 * Reads again a stored rectification kept without a deadline, and applies
+	 * the one its text gives, as if it was collected now.
+	 * @return whether it gives one
+	 */
+	public boolean applyDeadlineRead(Long rawNoticeId) {
+		return Boolean.TRUE.equals(transaction.execute(status -> {
+			TenderNotice stored = tenderNotices.findByRawNoticeId(rawNoticeId).orElseThrow();
+			SourceNotice notice = read(rawNotices.findById(rawNoticeId).orElseThrow());
+			if (notice.type() != NoticeType.RECTIFICATION || notice.details().deadline() == null) {
+				return false;
+			}
+			stored.announce(notice.details().deadline());
+			Tender tender = stored.getTender();
+			if (tender.getSource().equals(stored.getSource())) {
+				applyLaterNotice(tender, notice, isLatest(tender, stored.getSource(), stored.getPublishedAt()),
+						clock.instant());
+			}
+			return true;
+		}));
+	}
+
+	/**
 	 * The kind a stored notice gets in the history of a tender when read now;
 	 * empty for a notice that is not one of a tender.
 	 */

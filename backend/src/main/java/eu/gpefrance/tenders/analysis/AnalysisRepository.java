@@ -77,6 +77,13 @@ public interface AnalysisRepository extends JpaRepository<Analysis, Long> {
 
 	List<Analysis> findByStatus(AnalysisStatus status);
 
+	/** Analysed tenders whose buyer, deadline or place is still unknown. */
+	@Query(nativeQuery = true, value = """
+			select distinct t.id from tender t join analysis a on a.tender_id = t.id
+			where a.kind = 'DCE_SUMMARY' and a.status = 'DONE'
+			  and (t.buyer is null or t.deadline is null or t.location is null)""")
+	List<Long> tendersToComplete();
+
 	interface TokenTotals {
 
 		long getInput();

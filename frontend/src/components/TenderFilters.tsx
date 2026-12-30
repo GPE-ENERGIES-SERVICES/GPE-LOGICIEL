@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ACTIVITY_LABELS, FOLLOW_UP_LABELS, formatDate, MARKET_TYPE_LABELS, PROCEDURE_LABELS } from "@/lib/format";
-import { REGIONS } from "@/lib/regions";
+import { describeDepartments, REGIONS } from "@/lib/regions";
 import { available, type Feature } from "@/services/http";
 
-import { DepartmentMap, describeDepartments } from "./DepartmentMap";
+import { DepartmentPicker } from "./DepartmentPicker";
 import { Fold } from "./Fold";
 
 /** URL parameters set by the filters, passed as is to GET /api/tenders. */
@@ -212,30 +212,6 @@ function Field({ name, value }: { name: Exclude<FilterKey, "department">; value:
   );
 }
 
-/** The departments of the location section, chosen on the map. */
-function DepartmentPicker({ initial }: { initial: string[] }) {
-  const [codes, setCodes] = useState(initial);
-  const [mapOpen, setMapOpen] = useState(false);
-  return (
-    <div className="department-picker">
-      <span className="department-picker-label">Départements et régions</span>
-      <input type="hidden" name="department" value={codes.join(",")} />
-      <div className="department-picker-row">
-        <span className={codes.length ? undefined : "muted"}>{codes.length ? describeDepartments(codes) : "Toute la France"}</span>
-        <button type="button" onClick={() => setMapOpen(true)}>
-          {codes.length ? "Modifier sur la carte" : "Choisir sur la carte"}
-        </button>
-        {codes.length > 0 && (
-          <button type="button" className="link-button" onClick={() => setCodes([])}>
-            Effacer
-          </button>
-        )}
-      </div>
-      {mapOpen && <DepartmentMap initial={codes} onApply={setCodes} onClose={() => setMapOpen(false)} />}
-    </div>
-  );
-}
-
 type DrawerProps = {
   params: URLSearchParams;
   sections: { title: string; keys: FilterKey[] }[];
@@ -306,7 +282,7 @@ function FilterDrawer({ params, sections, fields, focus, onApply, onClose }: Dra
               >
                 {keys.map((key) =>
                   key === "department" ? (
-                    <DepartmentPicker key={key} initial={departmentsOf(params)} />
+                    <DepartmentPicker key={key} name="department" initial={departmentsOf(params)} />
                   ) : (
                     <Field key={key} name={key} value={value(key)} />
                   ),

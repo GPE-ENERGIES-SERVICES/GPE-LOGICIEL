@@ -26,34 +26,27 @@ import eu.gpefrance.tenders.mail.Mailer;
 
 /**
  * The reminders each user asked for by mail: what ends in the company, and
- * the new tenders of his saved searches. One mail a day at most for each,
+ * the new tenders of his saved searches, on the days chosen for each of them.
+ * One mail a day at most for each,
  * only when there is something new; a mail that did not leave is tried again
  * at the next round, so a computer switched on late loses nothing.
  */
 @Service
 public class NotificationService {
 
-	/** How often the new tenders are sent. */
-	public enum Frequency {
-
-		NEVER, DAILY, WEEKLY
-
-	}
-
 	/**
 	 * @param email where the mails go, null for the address of the account
 	 * @param expiryDays days before the end of a document, null for no reminder
 	 */
-	public record Choices(String email, Integer expiryDays, Frequency alertFrequency) {
+	public record Choices(String email, Integer expiryDays) {
 	}
 
 	/** @param ready whether a mailbox is configured to send */
-	public record Settings(String email, String accountEmail, Integer expiryDays, Frequency alertFrequency,
-			Instant lastSentAt, String lastError, boolean ready) {
+	public record Settings(String email, String accountEmail, Integer expiryDays, Instant lastSentAt,
+			String lastError, boolean ready) {
 	}
 
-	private record Subscriber(long userId, String to, Integer expiryDays, LocalDate expirySentOn, Frequency frequency,
-			Timestamp alertsSince, LocalDate alertsSentOn) {
+	private record Subscriber(long userId, String to, Integer expiryDays, LocalDate expirySentOn) {
 	}
 
 	/** A line of a mail and what is remembered once it is sent. */
@@ -95,26 +88,15 @@ public class NotificationService {
 		return jdbc.queryForObject("""
 				SELECT u.email AS account_email, s.* FROM app_user u LEFT JOIN notification_setting s ON s.user_id = u.id
 				WHERE u.id = ?""", (row, n) -> new Settings(row.getString("email"), row.getString("account_email"),
-				row.getObject("expiry_days", Integer.class),
-				row.getString("alert_frequency") == null ? Frequency.NEVER
-						: Frequency.valueOf(row.getString("alert_frequency")),
-				instant(row, "last_sent_at"), row.getString("last_error"), mailer.ready()), userId);
+				row.getObject("expiry_days", Integer.class), instant(row, "last_sent_at"), row.getString("last_error"), mailer.ready()), userId);
 	}
 
-	/** The tenders collected before the saved searches are followed by mail are never announced. */
 	public Settings change(long userId, Choices choices) {
 		String email = choices.email() == null || choices.email().isBlank() ? null : choices.email().strip();
-		Frequency frequency = choices.alertFrequency() == null ? Frequency.NEVER : choices.alertFrequency();
 		jdbc.update("""
-				INSERT INTO notification_setting (user_id, email, expiry_days, alert_frequency, alerts_since, alerts_sent_on)
-				VALUES (?, ?, ?, ?, ?, ?)
+				INSERT INTO notification_setting (user_id, email, expiry_days) VALUES (?, ?, ?)
 				ON CONFLICT (user_id) DO UPDATE SET email = excluded.email, expiry_days = excluded.expiry_days,
-				    alerts_since = CASE WHEN notification_setting.alert_frequency = 'NEVER' THEN excluded.alerts_since
-				        ELSE notification_setting.alerts_since END,
-				    alerts_sent_on = CASE WHEN notification_setting.alert_frequency = 'NEVER' THEN excluded.alerts_sent_on
-				        ELSE notification_setting.alerts_sent_on END,
-				    alert_frequency = excluded.alert_frequency, last_error = NULL""", userId, email,
-				choices.expiryDays(), frequency.name(), Timestamp.from(clock.instant()), today());
+				    last_error = NULL""", userId, email, choices.expiryDays());
 		return settings(userId);
 	}
 
@@ -132,21 +114,22 @@ public class NotificationService {
 			return;
 		}
 		List<Subscriber> subscribers = jdbc.query("""
-				SELECT s.*, coalesce(s.email, u.email) AS recipient FROM notification_setting s
-				JOIN app_user u ON u.id = s.user_id
-				WHERE u.enabled AND (s.expiry_days IS NOT NULL OR s.alert_frequency <> 'NEVER')""",
+				SELECT u.id AS user_id, coalesce(s.email, u.email) AS recipient, s.expiry_days, s.expiry_sent_on
+				FROM app_user u LEFT JOIN notification_setting s ON s.user_id = u.id
+				WHERE u.enabled AND (s.expiry_days IS NOT NULL
+				    OR EXISTS (SELECT 1 FROM alert a WHERE a.user_id = u.id AND a.active AND a.mail_days <> '{}'))""",
 				(row, n) -> new Subscriber(row.getLong("user_id"), row.getString("recipient"),
-						row.getObject("expiry_days", Integer.class), row.getObject("expiry_sent_on", LocalDate.class),
-						Frequency.valueOf(row.getString("alert_frequency")), row.getTimestamp("alerts_since"),
-						row.getObject("alerts_sent_on", LocalDate.class)));
+						row.getObject("expiry_days", Integer.class), row.getObject("expiry_sent_on", LocalDate.class)));
 		for (Subscriber subscriber : subscribers) {
 			try {
 				remindExpiries(subscriber);
 				announceTenders(subscriber);
 			}
 			catch (MailFailedException ex) {
-				jdbc.update("UPDATE notification_setting SET last_error = ? WHERE user_id = ?", ex.getReason(),
-						subscriber.userId());
+				jdbc.update("""
+						INSERT INTO notification_setting (user_id, last_error) VALUES (?, ?)
+						ON CONFLICT (user_id) DO UPDATE SET last_error = excluded.last_error""", subscriber.userId(),
+						ex.getReason());
 			}
 			catch (RuntimeException ex) {
 				log.error("Reminders of user {} not sent", subscriber.userId(), ex);
@@ -177,23 +160,32 @@ public class NotificationService {
 		mailer.send(subscriber.to(), items.size() == 1 ? "Un document à renouveler" : items.size() + " documents à renouveler",
 				"À renouveler dans l'entreprise :\n\n" + lines(items) + "\n\nVoir les documents : " + link("/company")
 						+ footer());
-		sent(subscriber, items, "expiry_sent_on");
+		sent(subscriber, items);
+		jdbc.update("UPDATE notification_setting SET expiry_sent_on = ? WHERE user_id = ?", today, subscriber.userId());
 	}
 
 	private void announceTenders(Subscriber subscriber) {
 		LocalDate today = today();
-		int days = subscriber.frequency() == Frequency.WEEKLY ? 7 : 1;
-		if (subscriber.frequency() == Frequency.NEVER || today.isBefore(subscriber.alertsSentOn().plusDays(days))) {
+		// Due today, or on a day the computer was off since the last round; a day with nothing new is tried until its end.
+		List<Long> due = jdbc.queryForList("""
+				SELECT a.id FROM alert a WHERE a.user_id = ? AND a.active AND a.mail_sent_on IS DISTINCT FROM ?
+				  AND EXISTS (SELECT 1 FROM generate_series(least(a.mail_checked_on + 1, ?), ?, interval '1 day') AS day
+				      WHERE extract(isodow FROM day)::integer = ANY (a.mail_days))""", Long.class, subscriber.userId(), today, today,
+				today);
+		if (due.isEmpty()) {
+			checked(subscriber, today);
 			return;
 		}
+		Long[] searches = due.toArray(Long[]::new);
 		List<Item> items = unsent(subscriber, jdbc.query("""
 				SELECT t.id, t.title, t.buyer, t.deadline, string_agg(a.name, ', ' ORDER BY a.name) AS searches
 				FROM alert a JOIN tender_eligibility e ON a.id = ANY (e.matched_alert_ids)
 				JOIN tender t ON t.id = e.tender_id
-				WHERE a.user_id = ? AND a.active AND t.status = 'ACTIVE' AND t.merged_into_id IS NULL AND t.created_at > ?
-				GROUP BY t.id ORDER BY t.deadline NULLS LAST, t.id""", (row, n) -> tender(row), subscriber.userId(),
-				subscriber.alertsSince()));
+				WHERE a.id = ANY (CAST(? AS bigint[])) AND t.status = 'ACTIVE' AND t.merged_into_id IS NULL AND t.created_at > a.mail_since
+				  AND t.procedure_type IS DISTINCT FROM 'PURCHASE_PROJECT'
+				GROUP BY t.id ORDER BY t.deadline NULLS LAST, t.id""", (row, n) -> tender(row), (Object) searches));
 		if (items.isEmpty()) {
+			checked(subscriber, today);
 			return;
 		}
 		int more = items.size() - MAX_TENDERS;
@@ -203,7 +195,14 @@ public class NotificationService {
 				lines(items.subList(0, Math.min(items.size(), MAX_TENDERS)))
 						+ (more > 0 ? "\n\nEt " + more + " de plus." : "") + "\n\nToutes vos veilles : " + link("/alerts")
 						+ footer());
-		sent(subscriber, items, "alerts_sent_on");
+		sent(subscriber, items);
+		jdbc.update("UPDATE alert SET mail_sent_on = ? WHERE id = ANY (CAST(? AS bigint[]))", today, searches);
+		checked(subscriber, today);
+	}
+
+	private void checked(Subscriber subscriber, LocalDate today) {
+		jdbc.update("UPDATE alert SET mail_checked_on = ? WHERE user_id = ? AND mail_checked_on < ?", today,
+				subscriber.userId(), today);
 	}
 
 	private Item tender(ResultSet row) throws SQLException {
@@ -221,7 +220,7 @@ public class NotificationService {
 	}
 
 	/** Remembered only once the mail left. */
-	private void sent(Subscriber subscriber, List<Item> items, String sentOn) {
+	private void sent(Subscriber subscriber, List<Item> items) {
 		Timestamp now = Timestamp.from(clock.instant());
 		jdbc.batchUpdate("INSERT INTO notification_sent (user_id, item, sent_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
 				items, 100, (statement, item) -> {
@@ -229,8 +228,10 @@ public class NotificationService {
 					statement.setString(2, item.key());
 					statement.setTimestamp(3, now);
 				});
-		jdbc.update("UPDATE notification_setting SET " + sentOn + " = ?, last_sent_at = ?, last_error = NULL WHERE user_id = ?",
-				today(), now, subscriber.userId());
+		jdbc.update("""
+				INSERT INTO notification_setting (user_id, last_sent_at) VALUES (?, ?)
+				ON CONFLICT (user_id) DO UPDATE SET last_sent_at = excluded.last_sent_at, last_error = NULL""",
+				subscriber.userId(), now);
 		log.info("{} reminders sent to user {}", items.size(), subscriber.userId());
 	}
 

@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
+import { AlertResults } from "@/components/AlertResults";
 import { ListToolbar } from "@/components/ListToolbar";
 import { Pagination } from "@/components/Pagination";
 import { SearchForm } from "@/components/SearchForm";
@@ -30,7 +31,8 @@ function UpcomingList() {
   const [searchParams, navigate] = useUrlParams();
   const pathname = usePathname();
   const text = searchParams.get("q") ?? "";
-  const filtered = Boolean(text) || UPCOMING_FILTERS.some((key) => searchParams.get(key));
+  const alertId = searchParams.get("alert");
+  const filtered = Boolean(text || alertId) || UPCOMING_FILTERS.some((key) => searchParams.get(key));
   const page = Number(searchParams.get("page") ?? "0");
   const query = searchParams.toString();
   const from = query ? `${pathname}?${query}` : pathname;
@@ -71,6 +73,7 @@ function UpcomingList() {
         placeholder="Rechercher un projet : objet, acheteur, ville, type de travaux, CPV…"
         onSearch={(value) => navigate({ q: value, page: null })}
       />
+      {alertId && <AlertResults alertId={alertId} onLeave={() => navigate({ alert: null, page: null })} />}
       <TenderFilters params={searchParams} onApply={navigate} fields={UPCOMING_FILTERS} />
       <CriteriaToggle params={searchParams} onNavigate={navigate} what="les projets d'achat" />
 

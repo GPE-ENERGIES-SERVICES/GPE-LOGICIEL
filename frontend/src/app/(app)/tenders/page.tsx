@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect } from "react";
 
-import { CollectStatus } from "@/components/CollectStatus";
+import { AlertResults } from "@/components/AlertResults";
 import { SearchForm } from "@/components/SearchForm";
 import { OPEN_FILTERS, TenderFilters } from "@/components/TenderFilters";
 import { CriteriaToggle } from "@/components/CriteriaToggle";
@@ -12,7 +12,6 @@ import { TenderResults } from "@/components/TenderResults";
 import { TENDER_TAB_LABELS } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import { useUrlParams } from "@/lib/useUrlParams";
-import { getAlerts } from "@/services/alertApi";
 import { available } from "@/services/http";
 import { getTenderCounts, getTenders } from "@/services/tenderApi";
 import type { TenderTab } from "@/types/tender";
@@ -53,8 +52,6 @@ function TenderList() {
     return getTenders(params);
   }, query);
   const counts = useLoader(() => getTenderCounts(countQuery), countQuery);
-  const alerts = useLoader(() => (alertId && available("alerts") ? getAlerts() : Promise.resolve([])), alertId ?? "");
-  const alert = alerts.data?.find((candidate) => String(candidate.id) === alertId);
 
   // A saved search started from the current search and filters.
   const alertParams = new URLSearchParams(countParams);
@@ -73,7 +70,6 @@ function TenderList() {
   return (
     <>
       <h1>Appels d&apos;offres</h1>
-      <CollectStatus />
 
       <SearchForm
         value={text}
@@ -83,16 +79,7 @@ function TenderList() {
         {filtered && !alertId && available("alerts") && <Link href={`/alerts?${alertParams}`}>Enregistrer comme veille</Link>}
       </SearchForm>
 
-      {alertId && (
-        <p className="banner info">
-          {alerts.data && !alert ? "Cette veille n'existe plus." : `Résultats de la veille « ${alert?.name ?? "…"} ».`}{" "}
-          <Link href="/alerts">Mes veilles</Link>
-          {" · "}
-          <button type="button" className="link-button" onClick={() => navigate({ alert: null, page: null })}>
-            Quitter la veille
-          </button>
-        </p>
-      )}
+      {alertId && <AlertResults alertId={alertId} onLeave={() => navigate({ alert: null, page: null })} />}
 
       <TenderFilters params={searchParams} onApply={navigate} fields={OPEN_FILTERS} />
 

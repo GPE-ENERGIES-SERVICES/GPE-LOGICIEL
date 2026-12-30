@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 import eu.gpefrance.tenders.ClockConfiguration;
+import eu.gpefrance.tenders.collect.DeadlineInWords;
 import eu.gpefrance.tenders.collect.NoticeType;
 import eu.gpefrance.tenders.collect.SourceNotice;
 import eu.gpefrance.tenders.collect.SourceParser;
@@ -87,15 +88,21 @@ public class BoampNoticeParser implements SourceParser {
 		JsonNode record = jsonMapper.readTree(json);
 		JsonNode donnees = parseJson(record.get("donnees"));
 		String idweb = text(record.get("idweb"));
+		NoticeType type = type(record, donnees);
+		String changes = changeDescription(donnees);
+		LocalDate publishedAt = date(record.get("dateparution"));
+		Instant deadline = deadline(record);
+		if (deadline == null && type == NoticeType.RECTIFICATION) {
+			deadline = DeadlineInWords.read(changes, publishedAt).orElse(null);
+		}
 
 		TenderDetails details = new TenderDetails(title(record, donnees), description(donnees),
 				TextCleaner.cleanLine(text(record.get("nomacheteur"))), reference(donnees), location(donnees),
 				departments(record), marketTypes(record), procedure(record), cpvCodes(donnees),
-				amount(findFirst(donnees, AMOUNT_KEYS::contains)), date(record.get("dateparution")), deadline(record),
+				amount(findFirst(donnees, AMOUNT_KEYS::contains)), publishedAt, deadline,
 				noticeUrl(record, idweb), platformUrl(donnees), lots(donnees));
 
-		NoticeType type = type(record, donnees);
-		return new SourceNotice(idweb, type, linkedIds(record), details, changeDescription(donnees),
+		return new SourceNotice(idweb, type, linkedIds(record), details, changes,
 				text(record.get("contractfolderid")), type == NoticeType.AWARD ? awards(donnees) : List.of());
 	}
 

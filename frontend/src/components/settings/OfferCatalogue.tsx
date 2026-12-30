@@ -9,12 +9,22 @@ import { addOffer, deleteOffer, getOfferPage, OFFER_PAGE_SIZE } from "@/services
 import { Pager } from "@/components/Pager";
 import type { Supplier } from "@/types/estimate";
 
+import { SettingsDialog } from "./SettingsDialog";
+
 const SOURCE_LABELS: Record<string, string> = { IMPORT: "Fichier", MANUAL: "À la main" };
 
 const DECIMAL = "[0-9]+([.,][0-9]+)?";
 
 /** A price entered by hand, for one supplier: it replaces the price of the same reference. */
-function ManualOfferForm({ suppliers, onAdded }: { suppliers: Supplier[]; onAdded: () => void }) {
+function ManualOfferForm({
+  suppliers,
+  onAdded,
+  onCancel,
+}: {
+  suppliers: Supplier[];
+  onAdded: () => void;
+  onCancel: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const number = (value: FormDataEntryValue | null) => {
@@ -25,8 +35,7 @@ function ManualOfferForm({ suppliers, onAdded }: { suppliers: Supplier[]; onAdde
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const target = event.currentTarget;
-    const form = new FormData(target);
+    const form = new FormData(event.currentTarget);
     const discount = number(form.get("discount"));
     setBusy(true);
     setError(null);
@@ -42,7 +51,6 @@ function ManualOfferForm({ suppliers, onAdded }: { suppliers: Supplier[]; onAdde
         netPrice: number(form.get("netPrice")) ?? 0,
         validFrom: text(form.get("validFrom")),
       });
-      target.reset();
       onAdded();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Tarif non enregistré.");
@@ -52,7 +60,9 @@ function ManualOfferForm({ suppliers, onAdded }: { suppliers: Supplier[]; onAdde
   };
 
   return (
-    <form className="inline-form" onSubmit={submit}>
+    <form onSubmit={submit}>
+      {error && <p className="banner error">{error}</p>}
+      <div className="form-grid">
       <label>
         Fournisseur
         <select name="supplier" required>
@@ -71,7 +81,7 @@ function ManualOfferForm({ suppliers, onAdded }: { suppliers: Supplier[]; onAdde
         Réf. fabricant
         <input name="manufacturerRef" maxLength={100} size={12} />
       </label>
-      <label>
+      <label className="wide">
         Désignation
         <input name="designation" required maxLength={500} size={30} />
       </label>
@@ -99,14 +109,19 @@ function ManualOfferForm({ suppliers, onAdded }: { suppliers: Supplier[]; onAdde
         Date du prix
         <input type="date" name="validFrom" />
       </label>
-      <button type="submit" className="primary" disabled={busy}>
-        {busy ? "Enregistrement…" : "Enregistrer le tarif"}
-      </button>
-      {error && <p className="banner error">{error}</p>}
+      </div>
       <p className="hint">
         Le prix net HT est celui payé pour le conditionnement (100 pour une couronne de 100 m). Une référence déjà connue prend ce
         nouveau prix ; l&apos;ancien reste dans l&apos;historique.
       </p>
+      <div className="form-actions">
+        <button type="submit" className="primary" disabled={busy}>
+          {busy ? "Enregistrement…" : "Enregistrer le tarif"}
+        </button>
+        <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
+          Annuler
+        </button>
+      </div>
     </form>
   );
 }
@@ -167,19 +182,25 @@ export function OfferCatalogue({ suppliers, onChanged }: { suppliers: Supplier[]
         />
         <button type="submit">Rechercher</button>
         {suppliers.length > 0 && (
-          <button type="button" className={adding ? "" : "primary"} aria-expanded={adding} onClick={() => setAdding(!adding)}>
-            {adding ? "Fermer" : "Ajouter un tarif"}
+          <button type="button" className="primary" onClick={() => setAdding(true)}>
+            Ajouter un tarif
           </button>
         )}
       </form>
       {adding && (
-        <ManualOfferForm
-          suppliers={suppliers}
-          onAdded={() => {
-            setVersion(version + 1);
-            onChanged();
-          }}
-        />
+        <SettingsDialog title="Ajouter un tarif" onClose={() => setAdding(false)} wide>
+          <div className="settings-dialog-body">
+            <ManualOfferForm
+              suppliers={suppliers}
+              onCancel={() => setAdding(false)}
+              onAdded={() => {
+                setAdding(false);
+                setVersion(version + 1);
+                onChanged();
+              }}
+            />
+          </div>
+        </SettingsDialog>
       )}
       {data && (
         <p className="muted">

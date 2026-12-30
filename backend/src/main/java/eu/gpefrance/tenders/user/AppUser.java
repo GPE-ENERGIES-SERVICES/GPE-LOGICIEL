@@ -54,6 +54,14 @@ public class AppUser {
 	@Column(name = "last_login_at")
 	private Instant lastLoginAt;
 
+	/** A code by mail is asked after the password. */
+	@Column(name = "second_factor", nullable = false)
+	private boolean secondFactor;
+
+	/** Sees the purchase prices and the margins; an administrator always does. */
+	@Column(name = "sees_costs", nullable = false)
+	private boolean seesCosts = true;
+
 	protected AppUser() {
 	}
 
@@ -69,16 +77,21 @@ public class AppUser {
 		return email.strip().toLowerCase(Locale.ROOT);
 	}
 
-	public void update(String displayName, Role role, boolean enabled) {
+	public void update(String displayName, Role role, boolean enabled, boolean seesCosts) {
 		if (!this.displayName.equals(displayName.strip())) {
 			this.formerName = this.displayName;
 		}
-		if (this.role != role || this.enabled != enabled) {
+		if (this.role != role || this.enabled != enabled || this.seesCosts != seesCosts) {
 			endSessions();
 		}
 		this.displayName = displayName.strip();
 		this.role = role;
 		this.enabled = enabled;
+		this.seesCosts = seesCosts;
+	}
+
+	public boolean seesCosts() {
+		return role == Role.ADMIN || seesCosts;
 	}
 
 	/** @param at when its owner chose it, null when an administrator gives it */
@@ -86,6 +99,14 @@ public class AppUser {
 		this.passwordHash = passwordHash;
 		this.passwordChangedAt = at;
 		endSessions();
+	}
+
+	public void setSecondFactor(boolean secondFactor) {
+		this.secondFactor = secondFactor;
+	}
+
+	public boolean isSecondFactor() {
+		return secondFactor;
 	}
 
 	public void endSessions() {

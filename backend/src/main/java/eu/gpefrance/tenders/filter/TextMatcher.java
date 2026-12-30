@@ -8,13 +8,16 @@ import java.util.regex.Pattern;
  * Finds keywords in a text regardless of case, accents and punctuation. Each
  * word of a keyword matches the beginning of a word, in the same order: "borne
  * de recharge" finds "Bornes de recharge" and "photovolt" finds
- * "photovoltaïque", but "eau" does not find "réseau".
+ * "photovoltaïque", but "eau" does not find "réseau". Between quotes, the words
+ * are whole: « "PV" » does not find "PVC".
  */
 final class TextMatcher {
 
 	private static final Pattern MARKS = Pattern.compile("\\p{M}+");
 
 	private static final Pattern SEPARATORS = Pattern.compile("[^a-z0-9]+");
+
+	private static final Pattern QUOTED = Pattern.compile("[\"«“].+[\"»”]");
 
 	private final String[] words;
 
@@ -27,17 +30,19 @@ final class TextMatcher {
 		if (searched.length == 0) {
 			return false;
 		}
+		boolean whole = QUOTED.matcher(keyword.strip()).matches();
 		for (int start = 0; start + searched.length <= words.length; start++) {
-			if (matchesAt(start, searched)) {
+			if (matchesAt(start, searched, whole)) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	private boolean matchesAt(int start, String[] searched) {
+	private boolean matchesAt(int start, String[] searched, boolean whole) {
 		for (int i = 0; i < searched.length; i++) {
-			if (!words[start + i].startsWith(searched[i])) {
+			String word = words[start + i];
+			if (whole ? !word.equals(searched[i]) : !word.startsWith(searched[i])) {
 				return false;
 			}
 		}

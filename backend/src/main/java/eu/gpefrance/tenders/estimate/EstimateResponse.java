@@ -40,6 +40,15 @@ public record EstimateResponse(Long id, Long tenderId, String lotNumber, int ver
 
 	}
 
+	/** The same estimate for someone who does not see the purchase prices nor the margins: only what is sold. */
+	public EstimateResponse withoutCosts() {
+		BigDecimal none = BigDecimal.ZERO;
+		return new EstimateResponse(id, tenderId, lotNumber, version, status, label, vatRate, Map.of(), null, totalHt,
+				totalVat, totalTtc, optionsHt, null, incompleteItems, itemsToCheck, createdBy, createdAt, updatedBy, updatedAt,
+				validatedBy, validatedAt, new Breakdown(none, none, none, none, none, baseHt),
+				items.stream().map(Item::withoutCosts).toList(), baseHt, none, List.of(), List.of());
+	}
+
 	/** How sure the price of an item is: GREEN from a rate or a supplier, ORANGE estimated, old or to check, RED none. */
 	public enum PriceLevel {
 
@@ -94,6 +103,12 @@ public record EstimateResponse(Long id, Long tenderId, String lotNumber, int ver
 			Integer sourceRow, boolean toCheck, List<Component> components, TechnicalSolution technical,
 			BigDecimal supplyUnitCost, BigDecimal supplyCoefficient, BigDecimal supplyAmount, BigDecimal laborHours,
 			BigDecimal laborRate, BigDecimal laborCoefficient, BigDecimal laborAmount, PriceLevel priceLevel) {
+
+		Item withoutCosts() {
+			return new Item(id, position, chapter, reference, designation, unit, quantity, priceMode, fixedUnitPrice,
+					textPrice, option, null, unitPrice, amount, sourceDocumentId, sourceSheet, sourceRow, toCheck, List.of(),
+					technical, null, null, null, null, null, null, null, priceLevel);
+		}
 
 		static Item from(EstimateItem item) {
 			EstimateCalculator.Split split = EstimateCalculator.split(item.line(),

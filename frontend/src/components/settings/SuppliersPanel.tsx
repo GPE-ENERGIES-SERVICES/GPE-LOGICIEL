@@ -22,6 +22,7 @@ import type {
   PriceUpdate,
 } from "@/types/estimate";
 
+import { SettingsDialog } from "./SettingsDialog";
 import { OfferCatalogue } from "./OfferCatalogue";
 
 /**
@@ -42,6 +43,11 @@ export function SuppliersPanel() {
   const [update, setUpdate] = useState<PriceUpdate | null>(null);
   // One form shown at a time, only when asked.
   const [open, setOpen] = useState<"supplier" | "file" | null>(null);
+
+  const show = (form: "supplier" | "file" | null) => {
+    setError(null);
+    setOpen(form);
+  };
 
   const updatePrices = async (code: string) => {
     setError(null);
@@ -77,15 +83,14 @@ export function SuppliersPanel() {
 
   const create = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
+    const form = new FormData(event.currentTarget);
     setError(null);
     try {
       await createSupplier(
         String(form.get("code") ?? "").trim(),
         String(form.get("name") ?? "").trim(),
       );
-      formElement.reset();
+      setOpen(null);
       suppliers.reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Création impossible.");
@@ -111,6 +116,7 @@ export function SuppliersPanel() {
           String(form.get("validFrom") ?? "") || null,
         ),
       );
+      setOpen(null);
       suppliers.reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Import impossible.");
@@ -241,72 +247,86 @@ export function SuppliersPanel() {
       {paged.pager}
 
       <div className="inline-form">
-        <button
-          type="button"
-          aria-expanded={open === "supplier"}
-          onClick={() => setOpen(open === "supplier" ? null : "supplier")}
-        >
-          {open === "supplier" ? "Fermer" : "Ajouter un fournisseur"}
+        <button type="button" onClick={() => show("supplier")}>
+          Ajouter un fournisseur
         </button>
         {suppliers.data && suppliers.data.length > 0 && (
-          <button
-            type="button"
-            aria-expanded={open === "file"}
-            onClick={() => setOpen(open === "file" ? null : "file")}
-          >
-            {open === "file" ? "Fermer" : "Importer un fichier de prix"}
+          <button type="button" onClick={() => show("file")}>
+            Importer un fichier de prix
           </button>
         )}
       </div>
 
       {open === "supplier" && (
-        <form className="inline-form" onSubmit={create}>
-          <input
-            name="code"
-            required
-            maxLength={30}
-            pattern="[A-Za-z0-9_\-]+"
-            placeholder="Code (REXEL)"
-          />
-          <input name="name" required maxLength={100} placeholder="Nom" />
-          <button type="submit" className="primary">
-            Enregistrer le fournisseur
-          </button>
-        </form>
+        <SettingsDialog title="Ajouter un fournisseur" onClose={() => show(null)}>
+          <div className="settings-dialog-body">
+            {error && <p className="banner error">{error}</p>}
+            <form onSubmit={create}>
+              <div className="form-grid">
+                <label className="wide">
+                  Nom
+                  <input name="name" required maxLength={100} />
+                </label>
+                <label className="wide">
+                  Code
+                  <input name="code" required maxLength={30} pattern="[A-Za-z0-9_\-]+" placeholder="REXEL" />
+                </label>
+              </div>
+              <div className="form-actions">
+                <button type="submit" className="primary">
+                  Ajouter
+                </button>
+                <button type="button" className="secondary" onClick={() => show(null)}>
+                  Annuler
+                </button>
+              </div>
+            </form>
+          </div>
+        </SettingsDialog>
       )}
 
       {open === "file" && suppliers.data && suppliers.data.length > 0 && (
-        <>
-          <form className="inline-form" onSubmit={upload}>
-            <select name="supplier" required>
-              {suppliers.data.map((supplier) => (
-                <option key={supplier.id} value={supplier.id}>
-                  {supplier.name}
-                </option>
-              ))}
-            </select>
-            <input
-              type="file"
-              name="file"
-              accept=".csv,.xlsx,.xls,.ods"
-              required
-            />
-            <label>
-              Prix valables au <input type="date" name="validFrom" />
-            </label>
-            <button type="submit" className="primary" disabled={busy}>
-              {busy ? "Import…" : "Importer les prix"}
-            </button>
-          </form>
-          <p className="hint">
-            Le fichier doit avoir une ligne d&apos;en-tête avec au moins une
-            référence, une désignation et un prix (net, ou tarif et remise). Une
-            colonne « Trigramme » permet ensuite de demander le prix et le stock
-            au fournisseur connecté. Un nouvel import remplace le prix de chaque
-            référence du fichier, l&apos;ancien reste dans l&apos;historique ;
-            les chiffrages gardent le prix copié.
-          </p>
-        </>
+        <SettingsDialog title="Importer un fichier de prix" onClose={() => show(null)}>
+          <div className="settings-dialog-body">
+            {error && <p className="banner error">{error}</p>}
+            <form onSubmit={upload}>
+              <div className="form-grid">
+                <label className="wide">
+                  Fournisseur
+                  <select name="supplier" required>
+                    {suppliers.data.map((supplier) => (
+                      <option key={supplier.id} value={supplier.id}>
+                        {supplier.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="wide">
+                  Fichier de prix
+                  <input type="file" name="file" accept=".csv,.xlsx,.xls,.ods" required />
+                </label>
+                <label className="wide">
+                  Prix valables au
+                  <input type="date" name="validFrom" />
+                </label>
+              </div>
+              <p className="hint">
+                Il faut une ligne d&apos;en-tête avec au moins une référence, une désignation et un prix (net, ou tarif
+                et remise). Une colonne « Trigramme » permet ensuite de demander prix et stock au fournisseur connecté.
+                Chaque référence prend son nouveau prix, l&apos;ancien reste dans l&apos;historique ; les chiffrages
+                gardent le prix copié.
+              </p>
+              <div className="form-actions">
+                <button type="submit" className="primary" disabled={busy}>
+                  {busy ? "Import…" : "Importer les prix"}
+                </button>
+                <button type="button" className="secondary" onClick={() => show(null)} disabled={busy}>
+                  Annuler
+                </button>
+              </div>
+            </form>
+          </div>
+        </SettingsDialog>
       )}
       {result && (
         <p className="banner info">
@@ -321,7 +341,7 @@ export function SuppliersPanel() {
           ))}
         </p>
       )}
-      {(error || suppliers.error) && (
+      {((error && open === null) || suppliers.error) && (
         <p className="banner error">{error ?? suppliers.error}</p>
       )}
 

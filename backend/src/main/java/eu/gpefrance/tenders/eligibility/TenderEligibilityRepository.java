@@ -63,15 +63,27 @@ public interface TenderEligibilityRepository extends JpaRepository<TenderEligibi
 			""")
 	int markOpenTendersOutOfDate();
 
+	/** Open calls for tenders; the purchase projects, not published yet, are counted apart. */
 	@Query(nativeQuery = true, value = """
 			SELECT count(*) FROM tender_eligibility e JOIN tender t ON t.id = e.tender_id
 			WHERE :alertId = ANY (e.matched_alert_ids) AND t.status = 'ACTIVE' AND t.merged_into_id IS NULL
+			  AND t.procedure_type IS DISTINCT FROM 'PURCHASE_PROJECT'
 			""")
 	long countMatching(long alertId);
+
+	/** The purchase projects whose publication is still to come, as listed in « AO à venir ». */
+	@Query(nativeQuery = true, value = """
+			SELECT count(*) FROM tender_eligibility e JOIN tender t ON t.id = e.tender_id
+			WHERE :alertId = ANY (e.matched_alert_ids) AND t.status = 'ACTIVE' AND t.merged_into_id IS NULL
+			  AND t.procedure_type = 'PURCHASE_PROJECT'
+			  AND (t.forecast_publication IS NULL OR t.forecast_publication >= CAST(:today AS date))
+			""")
+	long countUpcoming(long alertId, java.time.LocalDate today);
 
 	@Query(nativeQuery = true, value = """
 			SELECT count(*) FROM tender_eligibility e JOIN tender t ON t.id = e.tender_id
 			WHERE :alertId = ANY (e.matched_alert_ids) AND t.status = 'ACTIVE' AND t.merged_into_id IS NULL
+			  AND t.procedure_type IS DISTINCT FROM 'PURCHASE_PROJECT'
 			  AND t.published_at > CAST(:after AS date)
 			""")
 	long countMatchingPublishedAfter(long alertId, java.time.LocalDate after);
@@ -79,6 +91,7 @@ public interface TenderEligibilityRepository extends JpaRepository<TenderEligibi
 	@Query(nativeQuery = true, value = """
 			SELECT count(*) FROM tender_eligibility e JOIN tender t ON t.id = e.tender_id
 			WHERE :alertId = ANY (e.indeterminate_alert_ids) AND t.status = 'ACTIVE' AND t.merged_into_id IS NULL
+			  AND t.procedure_type IS DISTINCT FROM 'PURCHASE_PROJECT'
 			""")
 	long countIndeterminate(long alertId);
 

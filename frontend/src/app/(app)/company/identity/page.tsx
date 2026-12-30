@@ -2,8 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 
+import { DepartmentPicker } from "@/components/DepartmentPicker";
 import { RecordTable } from "@/components/company/RecordTable";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { formatDateTime } from "@/lib/format";
+import { describeDepartments } from "@/lib/regions";
 import { refreshData, useLoader } from "@/lib/useLoader";
 import { companyFileUrl, getProfile, updateProfile, uploadLogo } from "@/services/companyApi";
 import type { CompanyProfile } from "@/types/company";
@@ -70,6 +73,11 @@ export default function CompanyIdentityPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const edit = (open: boolean) => {
+    setError(null);
+    setEditing(open);
+  };
+
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -119,11 +127,9 @@ export default function CompanyIdentityPage() {
               </p>
             )}
             <div className="form-actions">
-              {!editing && (
-                <button type="button" onClick={() => setEditing(true)}>
-                  Modifier
-                </button>
-              )}
+              <button type="button" onClick={() => edit(true)}>
+                Modifier
+              </button>
               <label className="button secondary">
                 Changer le logo
                 <input
@@ -147,10 +153,10 @@ export default function CompanyIdentityPage() {
             </div>
           </div>
         </div>
-        {error && <p className="banner error">{error}</p>}
+        {error && !editing && <p className="banner error">{error}</p>}
         {profile.error && <p className="banner error">{profile.error}</p>}
 
-        {data && !editing && (
+        {data && (
           <div className="company-groups">
             {GROUPS.map((group) => (
               <div key={group.title}>
@@ -159,7 +165,10 @@ export default function CompanyIdentityPage() {
                   {group.fields.map((field) => (
                     <div key={field.name}>
                       <dt>{field.label}</dt>
-                      <dd>{shown(data[field.name]) || <span className="muted">—</span>}</dd>
+                      <dd>
+                        {(field.name === "interventionDepartments"
+                          ? describeDepartments(data.interventionDepartments ?? [])
+                          : shown(data[field.name])) || <span className="muted">—</span>}</dd>
                     </div>
                   ))}
                 </dl>
@@ -169,17 +178,24 @@ export default function CompanyIdentityPage() {
         )}
 
         {data && editing && (
+          <SettingsDialog title="Modifier l'identité" onClose={() => edit(false)} wide>
+            <div className="settings-dialog-body">
+              {error && <p className="banner error">{error}</p>}
           <form onSubmit={save}>
             {GROUPS.map((group) => (
               <fieldset key={group.title}>
                 <legend>{group.title}</legend>
                 <div className="form-grid">
-                  {group.fields.map((field) => (
-                    <label key={field.name} className={field.wide ? "wide" : undefined}>
-                      {field.label}
-                      <input name={field.name} defaultValue={shown(data[field.name])} placeholder={field.placeholder} />
-                    </label>
-                  ))}
+                  {group.fields.map((field) =>
+                    field.name === "interventionDepartments" ? (
+                      <DepartmentPicker key={field.name} name={field.name} initial={data.interventionDepartments ?? []} />
+                    ) : (
+                      <label key={field.name} className={field.wide ? "wide" : undefined}>
+                        {field.label}
+                        <input name={field.name} defaultValue={shown(data[field.name])} placeholder={field.placeholder} />
+                      </label>
+                    ),
+                  )}
                 </div>
               </fieldset>
             ))}
@@ -187,11 +203,13 @@ export default function CompanyIdentityPage() {
               <button type="submit" className="primary" disabled={busy}>
                 {busy ? "Enregistrement…" : "Enregistrer"}
               </button>
-              <button type="button" className="secondary" onClick={() => setEditing(false)} disabled={busy}>
+              <button type="button" className="secondary" onClick={() => edit(false)} disabled={busy}>
                 Annuler
               </button>
             </div>
           </form>
+            </div>
+          </SettingsDialog>
         )}
       </section>
 

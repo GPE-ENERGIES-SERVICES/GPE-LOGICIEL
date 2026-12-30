@@ -1,8 +1,9 @@
 "use client";
 
-import { Fragment, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { usePaged } from "@/components/Pager";
 
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import {
@@ -36,6 +37,8 @@ export type Column = {
   label: string;
   render?: (row: CompanyRow) => ReactNode;
   className?: string;
+  /** The text opens the current file of the line. */
+  opensFile?: boolean;
 };
 
 type Props = {
@@ -49,10 +52,8 @@ type Props = {
   filter?: (row: CompanyRow) => boolean;
   /** Values sent with every line, not typed (the employee of a credential). */
   fixed?: Record<string, unknown>;
-  /** What is shown below a line opened (the credentials of an employee). */
+  /** What is shown below the form of a line (the credentials of an employee). */
   detail?: (row: CompanyRow) => ReactNode;
-  /** Text of the button opening a line. */
-  detailLabel?: string;
 };
 
 export const VALIDITY_LABELS: Record<Validity, string> = {
@@ -78,17 +79,13 @@ export function dateCell(field: string) {
   return (row: CompanyRow) => (row[field] ? formatDate(String(row[field])) : "");
 }
 
-/** The end of a line, with the words of its file it was read from. */
+/** The end of a line, with the words of its file it was read from; only a guessed one says it. */
 export function expiryCell(row: CompanyRow) {
   const source = row.expiresOn ? row.datesSource : null;
   return (
     <>
-      {dateCell("expiresOn")(row)}
-      {source ? (
-        <div className="small muted" title={String(source)}>
-          {String(source).startsWith("Durée habituelle") ? "durée habituelle, à vérifier" : "lu dans le fichier"}
-        </div>
-      ) : null}
+      <span title={source ? String(source) : undefined}>{dateCell("expiresOn")(row)}</span>
+      {source && String(source).startsWith("Durée habituelle") && <span className="muted"> · à vérifier</span>}
     </>
   );
 }
@@ -121,21 +118,23 @@ function read(form: FormData, field: Field): unknown {
 
 /**
  * A list of the company as a table: read and changed by
- * everyone, in a short form above the table. Lines with an end show
- * their validity; lines with files list them, the last first, once opened.
+ * everyone. A line has one button, which opens a window with its form, its
+ * files and its removal. Lines with an end show their validity.
  */
-export function RecordTable({ list, columns, fields, noun, empty, filter, fixed, detail, detailLabel }: Props) {
+export function RecordTable({ list, columns, fields, noun, empty, filter, fixed, detail }: Props) {
   const rows = useLoader(() => getRows(list), list);
   const [editing, setEditing] = useState<number | "new" | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shown = (rows.data ?? []).filter((row) => !filter || filter(row));
   const paged = usePaged(shown, `Pages : ${noun}`);
-  const withFiles = shown.some((row) => row.files !== null) || (rows.data?.[0]?.files ?? null) !== null;
   const withValidity = shown.some((row) => row.validity !== null);
-  const opens = withFiles || Boolean(detail);
-  const columnCount = columns.length + (withValidity ? 1 : 0) + 1;
+  const edited = editing === "new" ? undefined : rows.data?.find((row) => row.id === editing);
+
+  const open = (line: number | "new" | null) => {
+    setError(null);
+    setEditing(line);
+  };
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -185,7 +184,8 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
     <form className="record-form" onSubmit={(event) => save(event, row)} key={row?.id ?? "new"}>
       <div className="form-grid">
         {fields.map((field) => (
-          <FieldInput key={field.name} field={field} value={row?.[field.name]} />
+          // A date read in a file just uploaded replaces the one shown.
+          <FieldInput key={`${field.name}-${text(row?.[field.name])}`} field={field} value={row?.[field.name]} />
         ))}
         {!row && DATED.includes(list) && (
           <label className="wide">
@@ -199,9 +199,23 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
         <button type="submit" className="primary" disabled={busy}>
           {busy ? "Enregistrement…" : "Enregistrer"}
         </button>
-        <button type="button" className="secondary" onClick={() => setEditing(null)} disabled={busy}>
+        <button type="button" className="secondary" onClick={() => open(null)} disabled={busy}>
           Annuler
         </button>
+        {row && (
+          <button
+            type="button"
+            className="secondary danger"
+            disabled={busy}
+            onClick={async () => {
+              if (window.confirm(`Supprimer ${noun} et ses fichiers ?`) && (await run(() => deleteRow(list, row.id)))) {
+                setEditing(null);
+              }
+            }}
+          >
+            Supprimer
+          </button>
+        )}
       </div>
     </form>
   );
@@ -209,15 +223,22 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
   return (
     <div className="record-table">
       {rows.error && <p className="banner error">{rows.error}</p>}
-      {editing === "new" && form()}
-      {editing !== "new" && (
-        <div className="form-actions record-add">
-          <button type="button" onClick={() => setEditing("new")}>
-            Ajouter {noun}
-          </button>
-        </div>
+      <div className="form-actions record-add">
+        <button type="button" onClick={() => open("new")}>
+          Ajouter {noun}
+        </button>
+      </div>
+      {(editing === "new" || edited) && (
+        <SettingsDialog title={`${edited ? "Modifier" : "Ajouter"} ${noun}`} onClose={() => open(null)} wide>
+          <div className="settings-dialog-body">
+            {error && <p className="banner error">{error}</p>}
+            {form(edited)}
+            {edited && edited.files !== null && <Files row={edited} busy={busy} run={run} list={list} />}
+            {edited && detail?.(edited)}
+          </div>
+        </SettingsDialog>
       )}
-      {error && <p className="banner error">{error}</p>}
+      {error && editing === null && <p className="banner error">{error}</p>}
       {rows.data && shown.length === 0 && (
         <p className="muted">{rows.data.length === 0 || fixed ? empty : "Aucune ligne ne correspond à ce filtre."}</p>
       )}
@@ -236,16 +257,10 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
           </thead>
           <tbody>
             {paged.rows.map((row) => (
-              <Fragment key={row.id}>
-                {editing === row.id ? (
-                  <tr>
-                    <td colSpan={columnCount}>{form(row)}</td>
-                  </tr>
-                ) : (
-                  <tr>
+                  <tr key={row.id}>
                     {columns.map((column) => (
                       <td key={column.key} className={column.className}>
-                        {column.render ? column.render(row) : text(row[column.key])}
+                        <Cell column={column} row={row} />
                       </td>
                     ))}
                     {withValidity && (
@@ -254,54 +269,29 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
                       </td>
                     )}
                     <td className="row-actions">
-                      {opens && (
-                        <button
-                          type="button"
-                          className="secondary"
-                          aria-expanded={open === row.id}
-                          onClick={() => setOpen(open === row.id ? null : row.id)}
-                        >
-                          {detailLabel ?? "Fichiers"}
-                          {withFiles && !detail && ` (${row.files?.length ?? 0})`}
-                        </button>
-                      )}
-                      <>
-                        <button type="button" className="secondary" onClick={() => setEditing(row.id)} disabled={busy}>
-                          Modifier
-                        </button>
-                        <button
-                          type="button"
-                          className="secondary danger"
-                          disabled={busy}
-                          onClick={() => {
-                            if (window.confirm(`Supprimer ${noun} et ses fichiers ?`)) {
-                              run(() => deleteRow(list, row.id));
-                            }
-                          }}
-                        >
-                          Supprimer
-                        </button>
-                      </>
+                      <button type="button" className="secondary" onClick={() => open(row.id)} disabled={busy}>
+                        Modifier
+                      </button>
                     </td>
                   </tr>
-                )}
-                {open === row.id && (
-                  <tr className="record-detail">
-                    <td colSpan={columnCount}>
-                      {row.files !== null && (
-                        <Files row={row} busy={busy} run={run} list={list} />
-                      )}
-                      {detail?.(row)}
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
             ))}
           </tbody>
         </table>
       )}
       {paged.pager}
     </div>
+  );
+}
+
+function Cell({ column, row }: { column: Column; row: CompanyRow }) {
+  const content = column.render ? column.render(row) : text(row[column.key]);
+  const file = column.opensFile ? row.files?.[0] : undefined;
+  return file ? (
+    <a href={companyFileUrl(file.id)} target="_blank" rel="noopener noreferrer" title={file.fileName}>
+      {content}
+    </a>
+  ) : (
+    content
   );
 }
 
@@ -360,7 +350,7 @@ function Files({
     <div className="record-files">
       {files.length === 0 ? (
         <p className="muted">Aucun fichier.</p>
-      ) : (
+      ) : list === "documents" && files.length === 1 ? null : (
         <ul className="plain-list">
           {files.map((file, index) => (
             <li key={file.id}>
@@ -405,8 +395,7 @@ function Files({
       </label>
       {DATED.includes(list) && (
         <p className="hint">
-          Les dates sont lues dans le fichier déposé. Si rien n&apos;est trouvé ou si c&apos;est faux, corrigez-les avec
-          « Modifier ».
+          Les dates sont lues dans le fichier déposé. Si c&apos;est faux, corrigez-les ci-dessus.
         </p>
       )}
     </div>

@@ -155,6 +155,13 @@ class AlertApiTests {
 		Tender lighting = save("26-1", "Travaux d'éclairage public", "13", LocalDate.of(2026, 10, 20));
 		save("26-2", "Travaux d'éclairage du stade", "59", LocalDate.of(2026, 10, 20));
 		save("26-3", "Nettoyage des locaux", "13", LocalDate.of(2026, 10, 20));
+		// Projects not published yet are counted apart; a stale one no longer.
+		Tender project = save("P-1", "Rénovation de l'éclairage", "13", LocalDate.of(2026, 10, 20));
+		Tender stale = save("P-2", "Éclairage du dépôt", "13", LocalDate.of(2026, 10, 20));
+		jdbc.update("UPDATE tender SET procedure_type = 'PURCHASE_PROJECT', forecast_publication = '2026-12-01' WHERE id = ?",
+				project.getId());
+		jdbc.update("UPDATE tender SET procedure_type = 'PURCHASE_PROJECT', forecast_publication = '2026-10-01' WHERE id = ?",
+				stale.getId());
 		mvc.post().uri("/api/alerts").with(csrf()).with(TestUsers.user()).contentType(MediaType.APPLICATION_JSON).content(LIGHTING)
 			.exchange();
 
@@ -162,7 +169,7 @@ class AlertApiTests {
 
 		assertThat(mvc.get().uri("/api/alerts").with(TestUsers.user())).hasStatusOk()
 			.bodyJson()
-			.isLenientlyEqualTo("[{\"matchCount\": 1, \"newCount\": 1, \"indeterminateCount\": 0}]");
+			.isLenientlyEqualTo("[{\"matchCount\": 1, \"newCount\": 1, \"upcomingCount\": 1, \"indeterminateCount\": 0}]");
 		assertThat(mvc.get().uri("/api/tenders?tab=ALL&alert=1").with(TestUsers.user())).hasStatusOk()
 			.bodyJson()
 			.isLenientlyEqualTo("{\"totalElements\": 1, \"content\": [{\"id\": " + lighting.getId() + "}]}");

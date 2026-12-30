@@ -1,6 +1,7 @@
 package eu.gpefrance.tenders.user;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -29,8 +30,15 @@ public class UserService {
 
 	private final ApplicationEventPublisher events;
 
+	private final AccountCodes codes;
+
+	private final LoginAttempts attempts;
+
 	public UserService(AppUserRepository users, PasswordEncoder passwordEncoder,
-			BootstrapAdminProperties bootstrapAdmin, Clock clock, ApplicationEventPublisher events) {
+			BootstrapAdminProperties bootstrapAdmin, Clock clock, ApplicationEventPublisher events,
+			AccountCodes codes, LoginAttempts attempts) {
+		this.codes = codes;
+		this.attempts = attempts;
 		this.events = events;
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
@@ -46,6 +54,11 @@ public class UserService {
 		}
 		if (isBlank(bootstrapAdmin.email()) || isBlank(bootstrapAdmin.password())) {
 			log.warn("No account exists: set BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD to create one");
+			return;
+		}
+		// The example of the documentation is known to everyone.
+		if (bootstrapAdmin.password().length() < 12 || bootstrapAdmin.password().startsWith("change-me")) {
+			log.error("No account created: choose your own BOOTSTRAP_ADMIN_PASSWORD, of 12 characters or more");
 			return;
 		}
 		String name = isBlank(bootstrapAdmin.name()) ? "Administrateur" : bootstrapAdmin.name();
@@ -86,13 +99,16 @@ public class UserService {
 			throw new UserRuleException("Il doit rester au moins un administrateur actif");
 		}
 		boolean wasEnabled = user.isEnabled();
-		user.update(request.displayName(), request.role(), request.enabled());
+		user.update(request.displayName(), request.role(), request.enabled(),
+				request.seesCosts() == null ? user.seesCosts() : request.seesCosts());
 		if (wasEnabled != user.isEnabled()) {
 			log.info("Account {} {}", id, user.isEnabled() ? "enabled" : "disabled");
 			events.publishEvent(new UserStatusChangedEvent(id, user.isEnabled()));
 		}
 		if (!isBlank(request.password())) {
-			user.changePassword(passwordEncoder.encode(request.password()), null);
+			// Also the way back in for someone who no longer receives the codes.
+			user.setSecondFactor(false);
+			replacePassword(user, request.password(), null);
 		}
 		return UserResponse.from(user);
 	}
@@ -109,12 +125,15 @@ public class UserService {
 		return find(id).getSessionVersion();
 	}
 
-	/** Asked before a new password is typed: the first step of changing it. */
-	@Transactional(readOnly = true)
+	/** Asked again before what protects the account changes; limited like the sign-in. */
+	@Transactional
 	public void checkPassword(Long id, String password) {
-		if (!passwordEncoder.matches(password, find(id).getPasswordHash())) {
+		AppUser user = find(id);
+		attempts.begin(user.getEmail());
+		if (!passwordEncoder.matches(password, user.getPasswordHash())) {
 			throw new UserRuleException("Le mot de passe actuel est incorrect");
 		}
+		attempts.clear(user.getEmail());
 	}
 
 	/**
@@ -130,9 +149,35 @@ public class UserService {
 			throw new UserRuleException("Le nouveau mot de passe est identique à l'actuel");
 		}
 		AppUser user = find(id);
-		user.changePassword(passwordEncoder.encode(newPassword), clock.instant());
+		replacePassword(user, newPassword, clock.instant());
 		log.info("Account {} changed its password", id);
 		return user.getSessionVersion();
+	}
+
+	/** The password chosen from the link sent by mail. */
+	@Transactional
+	public void resetPassword(Long id, String newPassword) {
+		AppUser user = find(id);
+		replacePassword(user, newPassword, clock.instant());
+		log.info("Account {} reset its password by mail", id);
+	}
+
+	/** The codes and links already sent stop working, and the wrong passwords are forgotten. */
+	private void replacePassword(AppUser user, String password, Instant at) {
+		user.changePassword(passwordEncoder.encode(password), at);
+		codes.forget(user.getId());
+		attempts.clear(user.getEmail());
+	}
+
+	@Transactional
+	public void setSecondFactor(Long id, boolean on) {
+		find(id).setSecondFactor(on);
+		log.info("Second factor of account {} turned {}", id, on ? "on" : "off");
+	}
+
+	@Transactional(readOnly = true)
+	public int sessionVersion(Long id) {
+		return find(id).getSessionVersion();
 	}
 
 	/** Ends the sessions of the account, on every computer. */

@@ -16,6 +16,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import eu.gpefrance.tenders.user.AppUserPrincipal;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 /**
  * The saved searches of the logged-in user (« Mes veilles »).
@@ -58,6 +62,16 @@ public class AlertController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void delete(@PathVariable Long id, @AuthenticationPrincipal AppUserPrincipal user) {
 		service.delete(id, user.id());
+	}
+
+	/** @param days 1 Monday to 7 Sunday, empty for no mail */
+	public record MailRequest(@NotNull @Size(max = 7) List<@NotNull @Min(1) @Max(7) Integer> days) {
+	}
+
+	@PutMapping("/{id}/mail")
+	public AlertResponse mail(@PathVariable Long id, @Valid @RequestBody MailRequest request,
+			@AuthenticationPrincipal AppUserPrincipal user) {
+		return service.mailOn(id, request.days(), user.id());
 	}
 
 	@PostMapping("/{id}/viewed")

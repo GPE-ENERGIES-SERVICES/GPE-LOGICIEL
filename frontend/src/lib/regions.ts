@@ -15,3 +15,18 @@ export const REGIONS: Record<string, string[]> = {
   "Provence-Alpes-Côte d'Azur": ["04", "05", "06", "13", "83", "84"],
   "Outre-mer": ["971", "972", "973", "974", "976"],
 };
+
+/** Above this many names, only their count is shown: a long list of numbers tells nothing. */
+const MAX_LISTED = 6;
+
+/** Departments in a few words: « Bretagne, 13, 83 », « 79 départements », « France entière ». */
+export function describeDepartments(codes: string[]): string {
+  const chosen = new Set(codes);
+  if (chosen.size >= 90) {
+    return "France entière";
+  }
+  const regions = Object.entries(REGIONS).filter(([, members]) => members.every((code) => chosen.has(code)));
+  const covered = new Set(regions.flatMap(([, members]) => members));
+  const names = [...regions.map(([name]) => name), ...codes.filter((code) => !covered.has(code))];
+  return names.length > MAX_LISTED ? `${chosen.size} départements` : names.join(", ");
+}

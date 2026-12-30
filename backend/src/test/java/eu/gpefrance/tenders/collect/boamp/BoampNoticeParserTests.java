@@ -171,7 +171,7 @@ class BoampNoticeParserTests {
 		assertThat(notice.type()).isEqualTo(NoticeType.RECTIFICATION);
 		assertThat(notice.linkedIds()).containsExactly("26-87745");
 		assertThat(notice.changeDescription()).contains("est reportée au 02/10/2026 à 16H00");
-		assertThat(notice.details().deadline()).isNull();
+		assertThat(notice.details().deadline()).isEqualTo(Instant.parse("2026-10-02T14:00:00Z"));
 	}
 
 	@Test

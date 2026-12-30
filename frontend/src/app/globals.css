@@ -526,14 +526,14 @@ p {
     font-size: 0;
   }
 
-  /* Reduced: the main sections only; the one of the current page stays lit. */
-  .nav-collapsed .app-nav a.nav-sub {
+  /* Reduced: one icon per group instead of its title and its entries. */
+  .nav-collapsed .nav-group,
+  .nav-collapsed .nav-tree {
     display: none;
   }
 
-  .nav-collapsed .app-nav a.group-active {
-    background: var(--primary-soft);
-    color: var(--accent);
+  .nav-collapsed .app-nav a.nav-rail {
+    display: flex;
   }
 
   .nav-collapsed .app-user {
@@ -546,39 +546,6 @@ p {
   .app-shell {
     transition: none;
   }
-}
-
-.theme-toggle {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-2);
-}
-
-.theme-toggle button {
-  display: inline-grid;
-  place-items: center;
-  width: 1.9rem;
-  height: 1.7rem;
-  min-height: 0;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  box-shadow: none;
-}
-
-.theme-toggle button:hover:not(:disabled) {
-  color: var(--foreground);
-}
-
-.theme-toggle button[aria-pressed="true"] {
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: var(--shadow-sm);
 }
 
 /* Small screens: the navigation becomes a drawer over the content. */
@@ -876,6 +843,13 @@ label {
   font-size: 0.92rem;
 }
 
+/* A box to tick is beside its text, never above. */
+label:where(:has(> input[type="checkbox"], > input[type="radio"])) {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 label.inline {
   flex-direction: row;
   align-items: center;
@@ -903,9 +877,62 @@ label.inline {
   margin-bottom: 1rem;
 }
 
+.form-grid .wide {
+  grid-column: 1 / -1;
+}
+
 .form-grid .hint {
   margin: 0;
   font-weight: 400;
+}
+
+/* The title of a card and what can be done to its content, on one line. */
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.9rem;
+}
+
+.card-head h2 {
+  margin: 0;
+}
+
+/* Figures to fill in: the name on the left, a box the size of a figure on the right. */
+.number-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0.45rem 2.5rem;
+}
+
+.number-grid label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0;
+  font-weight: 500;
+}
+
+.number-grid input {
+  flex: none;
+  width: 5.5rem;
+  text-align: right;
+}
+
+.number-grid + .hint {
+  margin-top: 1rem;
+}
+
+.number-grid + h3 {
+  margin-top: 1.2rem;
+}
+
+.narrow-form {
+  max-width: 44rem;
 }
 
 /* A disabled saved search. */
@@ -1022,26 +1049,6 @@ legend {
   color: var(--muted);
   white-space: nowrap;
   vertical-align: middle;
-}
-
-.badge.urgent {
-  background: var(--warning-soft);
-  border-color: var(--warning-border);
-  color: var(--warning);
-  font-weight: 600;
-}
-
-.badge.critical {
-  background: var(--danger-soft);
-  border-color: var(--danger-border);
-  color: var(--danger);
-  font-weight: 600;
-}
-
-.badge.verified {
-  background: var(--success-soft);
-  border-color: var(--success-border);
-  color: var(--success);
 }
 
 .badges {
@@ -1195,14 +1202,14 @@ legend {
   padding-right: 0;
 }
 
-.dashboard-grid .card table a,
+.dashboard-grid .card table a:not(.badge),
 .dashboard-grid .card table .link-button {
   color: var(--foreground);
   font-weight: 550;
   text-decoration: none;
 }
 
-.dashboard-grid .card table a:hover,
+.dashboard-grid .card table a:not(.badge):hover,
 .dashboard-grid .card table .link-button:hover {
   color: var(--accent);
   text-decoration: underline;
@@ -1499,6 +1506,13 @@ td.number {
 .department-picker {
   display: grid;
   gap: 0.35rem;
+}
+
+.form-grid .department-picker-label,
+.criteria .department-picker-label {
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: inherit;
 }
 
 .department-picker-row {
@@ -1954,12 +1968,6 @@ table:not(.estimate-grid) > tbody > tr > td:last-child {
   padding: 1.5rem 1rem;
 }
 
-.login-theme {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-}
-
 .login-card {
   display: flex;
   flex-direction: column;
@@ -2285,6 +2293,19 @@ details summary {
    arguments and obstacles side by side, checks, and limits in small. */
 #analyse-dce {
   scroll-margin-top: calc(var(--topbar-height) + 1rem);
+}
+
+/* The days a saved search is sent by mail. */
+.mail-days {
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  border: 0;
+}
+
+.mail-days legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
 }
 
 /* A line of a table opened by a click anywhere on it: its link covers the line. */
@@ -3068,9 +3089,27 @@ th.number {
 }
 
 .sheet-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
   margin: 0.5rem 0;
-  color: var(--danger);
   font-size: 0.9rem;
+}
+
+.sheet-status:empty {
+  display: none;
+}
+
+.settings-dialog-body > p > button {
+  margin-left: 0.75rem;
+}
+
+/* The table and its summary: the summary put away, or both on the whole screen. */
+.estimate-view {
+  display: inline-flex;
+  gap: 0.4rem;
+  margin-left: auto;
 }
 
 .estimate-page .estimate-grid {
@@ -3133,7 +3172,7 @@ th.number {
   padding: 0.3rem 0.5rem;
 }
 
-/* Title of a group of the navigation; empty, it only separates. */
+/* A line of the navigation between two sets of entries. */
 .app-nav-group {
   margin: 0.9rem 0 0.2rem;
   padding: 0 0.65rem;
@@ -3146,6 +3185,85 @@ th.number {
   margin: 0.6rem 0.4rem 0.3rem;
   padding: 0;
   border-top: 1px solid var(--border);
+}
+
+/* A group looks like an entry; it unfolds its own, hung on a line under it. */
+button.nav-group {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.7rem;
+  padding: 0.5rem 0.65rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.78);
+  font-weight: 500;
+  text-align: left;
+}
+
+button.nav-group:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+button.nav-group.current {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.nav-tree {
+  position: relative;
+  flex-shrink: 0;
+  display: grid;
+  gap: 0.1rem;
+  margin: 0 0 0.35rem 1.15rem;
+  padding-left: 0.75rem;
+}
+
+.nav-tree::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 1.1rem 0;
+  width: 0.65rem;
+  border: solid rgba(255, 255, 255, 0.28);
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: 0.6rem;
+}
+
+.nav-tree a {
+  gap: 0.55rem;
+  padding-inline: 0.55rem;
+}
+
+.app-nav a.nav-rail {
+  display: none;
+}
+
+/* A long name goes to a second line, never out of its entry. */
+.nav-label {
+  min-width: 0;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+/* The account: its picture and its name open its page. */
+.app-user-link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: 0.25rem;
+  border-radius: var(--radius);
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-user-link:hover {
+  background: rgb(255 255 255 / 0.1);
 }
 
 /* Settings: one folded card per setting, its title as large as a heading. */
@@ -3201,10 +3319,6 @@ th.number {
   border-bottom-color: var(--primary);
   color: var(--accent);
   font-weight: 600;
-}
-
-.company-counts {
-  margin-bottom: 1rem;
 }
 
 .company-identity-head {
@@ -4364,23 +4478,26 @@ select.status-dismissed {
   font-weight: 600;
 }
 
-/* The dashboard. */
-.stat-head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+/* The dashboard: the work on the left, wider, what is new beside it. */
+.dashboard-main {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
+  align-items: start;
+  gap: 0 1.25rem;
 }
 
-.stat-head .icon {
-  color: var(--tone);
+@media (max-width: 960px) {
+  .dashboard-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
-.stat.tone-warning strong {
-  color: var(--warning);
+.dashboard-main td .badges {
+  margin-top: 0.4rem;
 }
 
-.stat.tone-success strong {
-  color: var(--success);
+.dashboard-main td:last-child {
+  text-align: right;
 }
 
 /* A form of the consultation file being filled. */
@@ -4456,29 +4573,20 @@ select.status-dismissed {
   color: #1c1c24;
 }
 
+/* The word starts under the letters of the logo and runs past it: both shrink together. */
 .login-logo {
-  width: min(26rem, 100%);
+  display: grid;
+  gap: 1.25rem;
+  width: min(36.25rem, 100%);
+}
+
+.login-logo img {
+  width: 100%;
   height: auto;
 }
 
-/* The name of the software. */
-.product-name {
-  font-family: inherit;
-  font-weight: 700;
-}
-
-.login-side .login-product {
-  margin: 0;
-  width: min(26rem, 100%);
-  color: #0a4ab0;
-  font-size: clamp(2.25rem, 4.5vw, 3.25rem);
-  line-height: 1.2;
-  text-align: center;
-}
-
-.app-title .product-name {
-  font-size: 1.5rem;
-  line-height: 1;
+.login-logo img:first-child {
+  width: 71.7%;
 }
 
 .login-main {
@@ -4518,12 +4626,8 @@ select.status-dismissed {
   }
 
   .login-logo {
-    width: min(15rem, 100%);
-  }
-
-  .login-side .login-product {
-    width: min(15rem, 100%);
-    font-size: 2rem;
+    gap: 0.75rem;
+    width: min(21rem, 100%);
   }
 
   .login-main {
@@ -5002,87 +5106,10 @@ input[name="q"] {
   transform: translateY(-1px);
 }
 
-/* Badges: a pill on a tint; a dot says the state at a glance. */
 .badge {
   gap: 0.3rem;
-  padding: 0.05rem 0.55rem;
-  border-radius: 999px;
   font-size: 0.75rem;
-  font-weight: 600;
   line-height: 1.55;
-}
-
-.badge.urgent,
-.badge.warning,
-.badge.critical,
-.badge.danger,
-.badge.verified,
-.badge.success,
-.badge.info,
-.badge.violet {
-  border-color: var(--badge-border);
-  background: var(--badge-soft);
-  color: var(--badge-color);
-}
-
-.badge.urgent::before,
-.badge.warning::before,
-.badge.critical::before,
-.badge.danger::before,
-.badge.verified::before,
-.badge.success::before,
-.badge.info::before,
-.badge.violet::before {
-  content: "";
-  flex: none;
-  width: 0.4rem;
-  height: 0.4rem;
-  border-radius: 999px;
-  background: var(--badge-dot);
-}
-
-.badge.urgent,
-.badge.warning {
-  --badge-color: var(--warning);
-  --badge-soft: var(--warning-soft);
-  --badge-border: var(--warning-border);
-  --badge-dot: var(--warning-fill, var(--warning));
-}
-
-.badge.critical,
-.badge.danger {
-  --badge-color: var(--danger);
-  --badge-soft: var(--danger-soft);
-  --badge-border: var(--danger-border);
-  --badge-dot: var(--danger-fill, var(--danger));
-}
-
-.badge.verified,
-.badge.success {
-  --badge-color: var(--success);
-  --badge-soft: var(--success-soft);
-  --badge-border: var(--success-border);
-  --badge-dot: var(--success-fill, var(--success));
-}
-
-.badge.info {
-  --badge-color: var(--info);
-  --badge-soft: var(--info-soft);
-  --badge-border: var(--info-border);
-  --badge-dot: var(--primary);
-}
-
-.badge.violet {
-  --badge-color: var(--violet);
-  --badge-soft: var(--violet-soft);
-  --badge-border: var(--violet-border);
-  --badge-dot: var(--violet-fill, var(--violet));
-}
-
-.badge.muted-badge {
-  background: transparent;
-  border-style: dashed;
-  color: var(--subtle);
 }
 
 /* Followed: violet. */
@@ -5157,7 +5184,7 @@ tbody tr:hover > td {
 }
 
 .tender-title a:hover,
-.dashboard-grid .card table a:hover,
+.dashboard-grid .card table a:not(.badge):hover,
 .dashboard-grid .card table .link-button:hover {
   color: var(--primary);
   text-decoration: none;
@@ -5311,13 +5338,12 @@ td > a:not(.button):not(.badge):hover {
 }
 
 /*
- * Statuses in full colour: a filled label, white text, slightly rounded corners.
- * The tints are kept for large surfaces (messages, verdicts), never for a status.
+ * Statuses, the same everywhere: a pill, its colour as a tint behind a text of
+ * the same colour. One value to give, --badge-fill; the rest follows.
  */
 :root {
   --neutral-fill: #6b7280;
   --quiet-fill: #a3a9b4;
-  --white-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
@@ -5333,38 +5359,20 @@ td > a:not(.button):not(.badge):hover {
 }
 
 .badge,
-a.badge {
-  padding: 0.1rem 0.5rem;
+a.badge,
+select.status-select {
+  --badge-text: color-mix(in srgb, var(--badge-fill, var(--neutral-fill)) 60%, var(--foreground));
   border: none;
-  border-radius: 5px;
-  background: var(--badge-fill, var(--neutral-fill));
-  color: #ffffff;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--badge-fill, var(--neutral-fill)) 14%, var(--surface));
+  color: var(--badge-text);
   font-weight: 600;
   text-decoration: none;
 }
 
-.badge.urgent,
-.badge.warning,
-.badge.critical,
-.badge.danger,
-.badge.verified,
-.badge.success,
-.badge.info,
-.badge.violet {
-  background: var(--badge-fill);
-  color: #ffffff;
-}
-
-.badge::before,
-.badge.urgent::before,
-.badge.warning::before,
-.badge.critical::before,
-.badge.danger::before,
-.badge.verified::before,
-.badge.success::before,
-.badge.info::before,
-.badge.violet::before {
-  content: none;
+.badge,
+a.badge {
+  padding: 0.15rem 0.65rem;
 }
 
 .badge.urgent,
@@ -5395,45 +5403,7 @@ a.badge {
   border: none;
 }
 
-/* The status of a tender, chosen in the list: the select itself in full colour. */
-select.status-select {
-  border-color: transparent;
-  color: #ffffff;
-  font-weight: 600;
-  --chevron: var(--white-chevron);
-}
-
-select.status-new {
-  background-color: var(--primary);
-}
-
-select.status-to-study {
-  background-color: var(--warning-fill);
-}
-
-select.status-responding {
-  background-color: var(--violet-fill);
-}
-
-select.status-submitted {
-  background-color: var(--success-fill);
-}
-
-select.status-dismissed {
-  background-color: var(--neutral-fill);
-}
-
-select.status-select,
-select.status-new,
-select.status-to-study,
-select.status-responding,
-select.status-submitted,
-select.status-dismissed {
-  border-color: transparent;
-  color: #ffffff;
-}
-
-/* Indicators: a plain card, the icon on a full colour tile. */
+/* The colour of a gauge or of a verdict, by tone. */
 .tone-accent,
 .tone-info { --tone-fill: var(--primary); }
 .tone-success { --tone-fill: var(--success-fill); }
@@ -5447,9 +5417,29 @@ select.status-dismissed {
   background: var(--surface);
 }
 
+/* The icons of the menu, in the same line and the same blue; only what needs a look has its figure coloured. */
 .stat-head .icon {
-  background: var(--tone-fill, var(--neutral-fill));
-  color: #ffffff;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--primary);
+}
+
+.stat.tone-violet strong,
+.stat.tone-info strong,
+.stat.tone-success strong {
+  color: var(--stat-number);
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.card-title .icon {
+  flex: none;
+  color: var(--primary);
 }
 
 /* Work waiting in a section of the menu: full red. */
@@ -5612,9 +5602,10 @@ th.number {
   align-content: start;
 }
 
+/* On the line of the figure. */
 .stats .stat-head .icon {
   align-self: start;
-  margin-top: 0.15rem;
+  margin-top: 0.5rem;
 }
 
 /* The steps of a form: a numbered model, then its filling. */
@@ -5890,25 +5881,14 @@ th.number {
 }
 
 /* Statuses of the team, the same colours as a badge and as a choice; the result after the answer. */
-.badge.status-new { --badge-fill: var(--primary); }
-.badge.status-to-study { --badge-fill: var(--warning-fill); }
-.badge.status-responding { --badge-fill: var(--violet-fill); }
-.badge.status-submitted { --badge-fill: var(--success-fill); }
-.badge.status-dismissed { --badge-fill: var(--neutral-fill); }
-.badge.status-awarded { --badge-fill: var(--awarded-fill); }
-.badge.status-signed { --badge-fill: var(--signed-fill); }
-.badge.status-rejected { --badge-fill: var(--danger-fill); }
-
-select.status-awarded { background-color: var(--awarded-fill); }
-select.status-signed { background-color: var(--signed-fill); }
-select.status-rejected { background-color: var(--danger-fill); }
-
-select.status-awarded,
-select.status-signed,
-select.status-rejected {
-  border-color: transparent;
-  color: #ffffff;
-}
+.status-new { --badge-fill: var(--primary); }
+.status-to-study { --badge-fill: var(--warning-fill); }
+.status-responding { --badge-fill: var(--violet-fill); }
+.status-submitted { --badge-fill: var(--success-fill); }
+.status-dismissed { --badge-fill: var(--neutral-fill); }
+.status-awarded { --badge-fill: var(--awarded-fill); }
+.status-signed { --badge-fill: var(--signed-fill); }
+.status-rejected { --badge-fill: var(--danger-fill); }
 
 /* The head of a tender: the banner of the lists, then its title, actions and key facts. */
 .tender-hero.tender-card {
@@ -5954,16 +5934,6 @@ select.status-rejected {
 
 .card.section > h2:first-child {
   margin-bottom: 0.65rem;
-}
-
-.card.section > h2:first-child::before,
-.card.section > .fold > summary .fold-title::before {
-  content: "";
-  flex: none;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 3px;
-  background: var(--tone-fill, var(--primary));
 }
 
 .tender-page .summary h3 {
@@ -6179,6 +6149,59 @@ select.status-rejected {
   .tender-card-columns {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* What to do next on a tender, and what is left after. */
+.next-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.next-step p {
+  margin: 0;
+}
+
+.next-step-title {
+  font-size: 1.05rem;
+}
+
+/* What the AI of the estimate costs or is doing, side by side. */
+.sheet-ai {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+}
+
+.sheet-ai .hint {
+  margin: 0.4rem 0;
+}
+
+/* The less used actions of a toolbar, behind one button. */
+.more-menu {
+  position: relative;
+}
+
+.more-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.more-menu-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.3rem);
+  left: 0;
+  display: grid;
+  gap: 0.2rem;
+  min-width: 15rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
 }
 
 /* Markers under the title of a tender: what is not said above, each a link to its detail. */
@@ -6547,17 +6570,9 @@ a.key-link:hover {
 }
 
 /* The verdict on the banner of a tender: a solid pill of its colour. */
-.verdict-badge {
-  border-color: transparent;
-  background: var(--tone-fill, var(--surface-2));
-  color: #ffffff;
-  font-weight: 700;
-}
-
-.verdict-badge.tone-success { --tone-fill: var(--success-fill); }
-.verdict-badge.tone-warning { --tone-fill: var(--warning-fill); }
-.verdict-badge.tone-danger { --tone-fill: var(--danger-fill); }
-.verdict-badge.tone-muted { --tone-fill: rgba(255, 255, 255, 0.2); }
+.verdict-badge.tone-success { --badge-fill: var(--success-fill); }
+.verdict-badge.tone-warning { --badge-fill: var(--warning-fill); }
+.verdict-badge.tone-danger { --badge-fill: var(--danger-fill); }
 
 /* The costing sheet: a wide grid scrolled sideways, its summary on the right as in a costing software. */
 .estimate-layout {
@@ -6714,6 +6729,15 @@ a.key-link:hover {
 .estimate-summary-table tbody th {
   text-align: left;
   font-weight: 650;
+}
+
+.price-levels :is(th, td) {
+  vertical-align: middle;
+}
+
+.price-levels button {
+  margin: 0;
+  padding: 0.1rem 0.4rem;
 }
 
 /* The colours of the families, those of the ring, filling their cells as in a costing sheet. */
@@ -7857,7 +7881,8 @@ details.hero-more > summary {
   .estimate-page {
     display: flex;
     flex-direction: column;
-    height: calc(100dvh - var(--topbar-height) - 2.75rem);
+    /* At least the screen: a taller page makes the shell grow with it, and the side menu stays in place. */
+    min-height: calc(100dvh - var(--topbar-height) - 2.75rem);
   }
 
   .estimate-page > * {
@@ -7865,8 +7890,8 @@ details.hero-more > summary {
   }
 
   .estimate-page > .estimate-layout {
-    flex: 1 1 auto;
-    min-height: 22rem;
+    flex: 1 1 28rem;
+    min-height: 0;
     grid-template-rows: minmax(0, 1fr);
     align-items: stretch;
   }
@@ -8177,6 +8202,27 @@ button[data-working]:has(> svg:only-child) > svg {
   width: min(32rem, calc(100vw - 2rem));
 }
 
+.settings-dialog.wide {
+  width: min(56rem, calc(100vw - 2rem));
+}
+
+/* A form keeps no frame of its own in a window, and its buttons stay in sight. */
+.settings-dialog-body > form {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.settings-dialog-body > .form-actions,
+.settings-dialog-body > form > .form-actions {
+  position: sticky;
+  bottom: -1.1rem;
+  margin: 1rem 0 -1.1rem;
+  padding: 0.75rem 0 1.1rem;
+  background: var(--surface);
+}
+
 .settings-dialog > form {
   display: contents;
 }
@@ -8198,6 +8244,10 @@ button[data-working]:has(> svg:only-child) > svg {
   gap: 0.3rem;
   font-size: 0.86rem;
   font-weight: 600;
+}
+
+.settings-dialog-body > label.inline {
+  display: flex;
 }
 
 .settings-dialog-body > label .hint {
@@ -8294,6 +8344,28 @@ button[data-working]:has(> svg:only-child) > svg {
 /* The end of a page stays readable under the button. */
 .app-shell:has(.ask-launcher) .app-main {
   padding-bottom: 5rem;
+}
+
+/* The costing sheet fits the screen: only its summary scrolls past the button. */
+.app-shell:has(.ask-launcher) .app-main:has(.estimate-page) {
+  padding-bottom: 1rem;
+}
+
+.app-shell:has(.ask-launcher) .estimate-summary {
+  padding-bottom: 4rem;
+}
+
+.app-shell .estimate-layout.summary-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app-shell .estimate-layout.full-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  padding: 1rem;
+  overflow: auto;
+  background: var(--background);
 }
 
 .app-shell:has(.ask-launcher) .estimate-status {
@@ -8400,12 +8472,22 @@ button[data-working]:has(> svg:only-child) > svg {
   gap: 0.1rem;
 }
 
-/* The technical choices: parts to open one after the other, texts always read in full. */
+/* The line under a row runs from its label to its value, unbroken. */
+.facts.rows {
+  column-gap: 0;
+}
+
+.facts.rows > div > dt {
+  padding-right: 1.25rem;
+}
+
+/* The technical choices: one part open at a time, what is left to do on the right of its title; read as text. */
 .tech-part {
   border-top: 1px solid var(--border);
 }
 
 .tech-part > summary {
+  flex-wrap: nowrap;
   padding: 0.85rem 0;
   cursor: pointer;
 }
@@ -8414,15 +8496,43 @@ button[data-working]:has(> svg:only-child) > svg {
   font-size: 1.02rem;
 }
 
+.tech-part > summary .fold-count {
+  --badge-fill: var(--success-fill);
+  flex: none;
+  margin-left: auto;
+  padding: 0.15rem 0.65rem;
+  border: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--badge-fill) 14%, var(--surface));
+  color: color-mix(in srgb, var(--badge-fill) 60%, var(--foreground));
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.tech-part.todo > summary .fold-count {
+  --badge-fill: var(--warning-fill);
+}
+
 .tech-part > .fold-body {
   padding: 0.25rem 0 1.5rem;
 }
 
-.tech-state {
+.tech-choices h4 {
+  margin: 1.5rem 0 0.4rem;
+}
+
+.tech-choices .card-head {
+  margin-bottom: 0.4rem;
+}
+
+.tech-choices .card-head h4 {
+  margin: 0;
+}
+
+.tech-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
+  gap: 0.5rem;
 }
 
 .ai-mark {
@@ -8432,35 +8542,6 @@ button[data-working]:has(> svg:only-child) > svg {
   color: var(--muted);
   font-size: 0.7rem;
   font-weight: 600;
-}
-
-.tech-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
-  gap: 1rem 1.25rem;
-  align-items: start;
-  margin-bottom: 1.25rem;
-}
-
-.tech-field,
-.tech-solution {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.4rem;
-}
-
-.tech-solution {
-  gap: 0.9rem;
-}
-
-.tech-field-wide {
-  grid-column: 1 / -1;
-}
-
-.tech-label {
-  display: flex;
-  align-items: baseline;
-  gap: 0.4rem;
 }
 
 .tech-choices textarea {
@@ -8474,19 +8555,49 @@ button[data-working]:has(> svg:only-child) > svg {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
-  margin-bottom: 0.75rem;
 }
 
-.tech-field .tech-picks {
+/* The points of a text, one under the other. */
+.facts dd .read-list,
+.read-list {
+  display: block;
   margin: 0;
+  padding-left: 1.1rem;
+  list-style: disc;
 }
 
 .tech-lines td {
-  vertical-align: top;
+  vertical-align: middle;
 }
 
-.tech-lines select {
-  width: 9.5rem;
+.tech-lines select.status-select {
+  width: 9rem;
+  min-height: 1.9rem;
+  padding-top: 0.15rem;
+  padding-bottom: 0.15rem;
+  font-size: 0.8rem;
+}
+
+.line-TO_CHECK,
+.line-TO_ASK {
+  --badge-fill: var(--warning-fill);
+}
+
+.line-COMPLIANT,
+.line-ANSWERED {
+  --badge-fill: var(--success-fill);
+}
+
+.line-NOT_COMPLIANT {
+  --badge-fill: var(--danger-fill);
+}
+
+.line-VARIANT {
+  --badge-fill: var(--violet-fill);
+}
+
+.line-ASKED {
+  --badge-fill: var(--primary);
 }
 
 .tech-line-text {
@@ -8494,7 +8605,7 @@ button[data-working]:has(> svg:only-child) > svg {
 }
 
 .tech-line-answer {
-  width: 34%;
+  width: 30%;
 }
 
 .tech-line-subject {
@@ -8502,9 +8613,8 @@ button[data-working]:has(> svg:only-child) > svg {
   text-align: left;
 }
 
-.tech-add > input {
-  flex: 1;
-  max-width: 34rem;
+.tech-add {
+  margin-top: 0.75rem;
 }
 
 .tech-items-list button {
@@ -8542,4 +8652,14 @@ button[data-working]:has(> svg:only-child) > svg {
 
 .field-doubt ul {
   padding-left: 1.1rem;
+}
+
+/* Before signing in: secondary choices as plain links, and the code spaced to be read back. */
+.login-card .link-button {
+  align-self: flex-start;
+}
+
+.code-input {
+  font-size: 1.25rem;
+  letter-spacing: 0.35em;
 }

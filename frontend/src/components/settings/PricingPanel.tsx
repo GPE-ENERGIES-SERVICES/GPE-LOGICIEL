@@ -11,9 +11,10 @@ import {
   parsePercent,
   percentInput,
 } from "@/lib/estimate";
-import { formatDateTime } from "@/lib/format";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { useLoader } from "@/lib/useLoader";
 import { createRate, deleteRate, getPricingSettings, getRates, updatePricingSettings, updateRate } from "@/services/estimateApi";
+import { getCostReferences } from "@/services/priceLibraryApi";
 import type { ComponentType, FeeRates, PricingRate, RateInput } from "@/types/estimate";
 
 const FEES: { key: keyof FeeRates; label: string }[] = [
@@ -31,7 +32,9 @@ const FEES: { key: keyof FeeRates; label: string }[] = [
 export function PricingPanel() {
   const settings = useLoader(() => getPricingSettings(), "pricing-settings");
   const rates = useLoader(() => getRates(), "pricing-rates");
-  const [editing, setEditing] = useState<number | "new" | null>(null);
+  const usual = useLoader(() => getCostReferences(), "cost-references");
+  // The rate being changed, a new one, or the values given to a new estimate.
+  const [editing, setEditing] = useState<number | "new" | "values" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -67,17 +70,41 @@ export function PricingPanel() {
       setError("Taux d'actualisation des prix invalide.");
       return;
     }
+    // Typed as a discount: « 10 » lowers the prices by 10 %.
+    const [discount, cautiousRate, minMarginRate] = ["discount", "cautiousRate", "minMarginRate"].map((name) =>
+      parsePercent(String(form.get(name) ?? "")),
+    );
+    if ([discount, cautiousRate, minMarginRate].some((rate) => rate === null || Number.isNaN(rate) || rate < 0 || rate >= 1)) {
+      setError("Niveaux de prix et marge minimale : des pourcentages entre 0 et 100.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
-      await updatePricingSettings({ vatRate, coefficients, ...fees, priceIndexRate });
+      await updatePricingSettings({
+        vatRate,
+        coefficients,
+        ...fees,
+        priceIndexRate,
+        aggressiveRate: -discount!,
+        cautiousRate: cautiousRate!,
+        minMarginRate: minMarginRate!,
+      });
       setMessage("Paramètres enregistrés : ils s'appliquent aux prochains chiffrages.");
+      setEditing(null);
       settings.reload();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Enregistrement impossible.");
     } finally {
       setSaving(false);
     }
+  };
+
+  const edited = editing === "new" ? undefined : rates.data?.find((rate) => rate.id === editing);
+
+  const edit = (rate: number | "new" | "values" | null) => {
+    setError(null);
+    setEditing(rate);
   };
 
   const saveRate = async (rate: RateInput, id?: number) => {
@@ -93,58 +120,148 @@ export function PricingPanel() {
 
   return (
     <>
-      {settings.data && (
-        <form onSubmit={saveSettings} key={settings.data.updatedAt}>
-          <h3>Valeurs par défaut d&apos;un nouveau chiffrage</h3>
-          <div className="form-grid">
-            <label>
-              TVA (%)
-              <input name="vat" required inputMode="decimal" defaultValue={percentInput(settings.data.vatRate)} />
-            </label>
-            {COMPONENT_TYPES.map((type) => (
-              <label key={type}>
-                Coefficient {COMPONENT_TYPE_LABELS[type].toLowerCase()}
-                <input name={type} required inputMode="decimal" defaultValue={numberInput(settings.data?.coefficients[type])} />
-              </label>
-            ))}
-          </div>
-          <h3>Frais (en % du prix de vente)</h3>
-          <div className="form-grid">
-            {FEES.map((fee) => (
-              <label key={fee.key}>
-                {fee.label} (%)
-                <input name={fee.key} required inputMode="decimal" defaultValue={percentInput(settings.data?.[fee.key])} />
-              </label>
-            ))}
-          </div>
-          <h3>Bibliothèque de prix</h3>
-          <div className="form-grid">
-            <label>
-              Actualisation par an (%)
-              <input
-                name="priceIndexRate"
-                required
-                inputMode="decimal"
-                defaultValue={percentInput(settings.data.priceIndexRate)}
-                title="Un prix de 2020 repris en 2026 à 3 % par an est multiplié par 1,03⁶"
-              />
-            </label>
-          </div>
-          <p className="hint">
-            Prix de vente = coût × coefficient (frais généraux et marge compris). Les frais ne changent aucun prix :
-            ils donnent la marge nette de l&apos;export Excel (Calcul P.V. et Fiche budget).
-            {settings.data.updatedBy && ` Modifié par ${settings.data.updatedBy} le ${formatDateTime(settings.data.updatedAt)}.`}
+      <section className="card">
+        <div className="card-head">
+          <h2>Valeurs d&apos;un nouveau chiffrage</h2>
+          <button type="button" onClick={() => edit("values")} disabled={!settings.data}>
+            Modifier
+          </button>
+        </div>
+        {message && <p className="banner success">{message}</p>}
+        {settings.data && COMPONENT_TYPES.every((type) => settings.data?.coefficients[type] === 1) && (
+          <p className="banner warning">
+            Tous les coefficients sont à 1 : les chiffrages vendent au prix coûtant, sans marge.
           </p>
-          <div className="form-actions">
-            <button type="submit" className="primary" disabled={saving}>
-              {saving ? "Enregistrement…" : "Enregistrer"}
-            </button>
-            {message && <span className="success">{message}</span>}
+        )}
+        {settings.data && (
+          <div className="company-groups">
+            <div>
+              <h3>Coefficients</h3>
+              <dl className="facts rows">
+                {COMPONENT_TYPES.map((type) => (
+                  <div key={type}>
+                    <dt>{COMPONENT_TYPE_LABELS[type]}</dt>
+                    <dd>{numberInput(settings.data?.coefficients[type])}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div>
+              <h3>Niveaux de prix</h3>
+              <dl className="facts rows">
+                <div>
+                  <dt>Agressif</dt>
+                  <dd>− {percentInput(-settings.data.aggressiveRate)} %</dd>
+                </div>
+                <div>
+                  <dt>Prudent</dt>
+                  <dd>+ {percentInput(settings.data.cautiousRate)} %</dd>
+                </div>
+                <div>
+                  <dt>Marge minimale</dt>
+                  <dd>{percentInput(settings.data.minMarginRate)} %</dd>
+                </div>
+              </dl>
+            </div>
+            <div>
+              <h3>TVA et frais</h3>
+              <dl className="facts rows">
+                <div>
+                  <dt>TVA</dt>
+                  <dd>{percentInput(settings.data.vatRate)} %</dd>
+                </div>
+                {FEES.map((fee) => (
+                  <div key={fee.key}>
+                    <dt>{fee.label}</dt>
+                    <dd>{percentInput(settings.data?.[fee.key])} %</dd>
+                  </div>
+                ))}
+                <div>
+                  <dt>Hausse des prix par an</dt>
+                  <dd>{percentInput(settings.data.priceIndexRate)} %</dd>
+                </div>
+              </dl>
+            </div>
           </div>
-        </form>
+        )}
+      </section>
+
+      {settings.data && editing === "values" && (
+        <SettingsDialog title="Valeurs d'un nouveau chiffrage" onClose={() => edit(null)} wide>
+          <div className="settings-dialog-body">
+            {error && <p className="banner error">{error}</p>}
+            <form onSubmit={saveSettings}>
+              <h3>Coefficients</h3>
+              <div className="number-grid">
+                {COMPONENT_TYPES.map((type) => (
+                  <label key={type}>
+                    {COMPONENT_TYPE_LABELS[type]}
+                    <input name={type} required inputMode="decimal" defaultValue={numberInput(settings.data?.coefficients[type])} />
+                  </label>
+                ))}
+              </div>
+              {usual.data?.supplyCoefficient && (
+                <p className="hint">
+                  Dans vos {usual.data.quotes} devis Esabora, le plus souvent : matériel {numberInput(usual.data.supplyCoefficient)},
+                  main-d&apos;œuvre {numberInput(usual.data.laborCoefficient)}, heure à {formatMoney(usual.data.hourlyCost)}.
+                </p>
+              )}
+              <h3>Niveaux de prix</h3>
+              <div className="number-grid">
+                <label>
+                  Agressif : baisse (%)
+                  <input name="discount" required inputMode="decimal" defaultValue={percentInput(-settings.data.aggressiveRate)} />
+                </label>
+                <label>
+                  Prudent : hausse (%)
+                  <input name="cautiousRate" required inputMode="decimal" defaultValue={percentInput(settings.data.cautiousRate)} />
+                </label>
+                <label title="En dessous, le niveau agressif est refusé">
+                  Marge minimale (%)
+                  <input name="minMarginRate" required inputMode="decimal" defaultValue={percentInput(settings.data.minMarginRate)} />
+                </label>
+              </div>
+              <h3>TVA et frais</h3>
+              <div className="number-grid">
+                <label>
+                  TVA (%)
+                  <input name="vat" required inputMode="decimal" defaultValue={percentInput(settings.data.vatRate)} />
+                </label>
+                {FEES.map((fee) => (
+                  <label key={fee.key}>
+                    {fee.label} (%)
+                    <input name={fee.key} required inputMode="decimal" defaultValue={percentInput(settings.data?.[fee.key])} />
+                  </label>
+                ))}
+                <label title="Un prix de 2020 repris en 2026 à 3 % par an est multiplié par 1,03⁶">
+                  Hausse des prix par an (%)
+                  <input name="priceIndexRate" required inputMode="decimal" defaultValue={percentInput(settings.data.priceIndexRate)} />
+                </label>
+              </div>
+              <p className="hint">
+                Prix de vente = coût × coefficient. Les frais ne changent aucun prix : ils donnent la marge nette de
+                l&apos;export Excel. Les chiffrages déjà faits gardent leurs valeurs.
+              </p>
+              <div className="form-actions">
+                <button type="submit" className="primary" disabled={saving}>
+                  {saving ? "Enregistrement…" : "Enregistrer"}
+                </button>
+                <button type="button" className="secondary" onClick={() => edit(null)} disabled={saving}>
+                  Annuler
+                </button>
+              </div>
+            </form>
+          </div>
+        </SettingsDialog>
       )}
 
-      <h3>Taux (coûts horaires, déplacements, location…)</h3>
+      <section className="card">
+        <div className="card-head">
+          <h2>Coûts horaires, déplacements et location</h2>
+          <button type="button" onClick={() => edit("new")}>
+            Ajouter un taux
+          </button>
+        </div>
       {rates.data && rates.data.length === 0 && <p className="muted">Aucun taux.</p>}
       {rates.data && rates.data.length > 0 && (
         <table>
@@ -159,14 +276,7 @@ export function PricingPanel() {
             </tr>
           </thead>
           <tbody>
-            {rates.data.map((rate) =>
-              editing === rate.id ? (
-                <tr key={rate.id}>
-                  <td colSpan={6}>
-                    <RateForm rate={rate} onCancel={() => setEditing(null)} onSubmit={(input) => saveRate(input, rate.id)} />
-                  </td>
-                </tr>
-              ) : (
+            {rates.data.map((rate) => (
                 <tr key={rate.id} className={rate.active ? undefined : "row-muted"}>
                   <td>{rate.code}</td>
                   <td>{rate.label}</td>
@@ -176,42 +286,45 @@ export function PricingPanel() {
                   </td>
                   <td>{rate.active ? "Oui" : "Non"}</td>
                   <td className="row-actions">
-                    <button type="button" className="secondary" onClick={() => setEditing(rate.id)}>
+                    <button type="button" className="secondary" onClick={() => edit(rate.id)}>
                       Modifier
-                    </button>
-                    <button
-                      type="button"
-                      className="secondary danger"
-                      onClick={async () => {
-                        if (window.confirm(`Supprimer le taux ${rate.code} ? Les chiffrages gardent le coût copié.`)) {
-                          try {
-                            await deleteRate(rate.id);
-                            rates.reload();
-                          } catch (err) {
-                            setError(err instanceof Error ? err.message : "Suppression impossible.");
-                          }
-                        }
-                      }}
-                    >
-                      Supprimer
                     </button>
                   </td>
                 </tr>
-              ),
-            )}
+            ))}
           </tbody>
         </table>
       )}
-      {editing === "new" ? (
-        <RateForm onCancel={() => setEditing(null)} onSubmit={(input) => saveRate(input)} />
-      ) : (
-        <div className="form-actions">
-          <button type="button" onClick={() => setEditing("new")}>
-            Ajouter un taux
-          </button>
-        </div>
+      {(editing === "new" || edited) && (
+        <SettingsDialog title={edited ? `Modifier le taux ${edited.code}` : "Ajouter un taux"} onClose={() => edit(null)} wide>
+          <div className="settings-dialog-body">
+            {error && <p className="banner error">{error}</p>}
+            <RateForm
+              rate={edited}
+              onCancel={() => edit(null)}
+              onSubmit={(input) => saveRate(input, edited?.id)}
+              onDelete={
+                edited &&
+                (async () => {
+                  if (window.confirm(`Supprimer le taux ${edited.code} ? Les chiffrages gardent le coût copié.`)) {
+                    try {
+                      await deleteRate(edited.id);
+                      edit(null);
+                      rates.reload();
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Suppression impossible.");
+                    }
+                  }
+                })
+              }
+            />
+          </div>
+        </SettingsDialog>
       )}
-      {(error || settings.error || rates.error) && <p className="banner error">{error ?? settings.error ?? rates.error}</p>}
+      </section>
+      {((error && editing === null) || settings.error || rates.error) && (
+        <p className="banner error">{error ?? settings.error ?? rates.error}</p>
+      )}
     </>
   );
 }
@@ -220,10 +333,12 @@ function RateForm({
   rate,
   onSubmit,
   onCancel,
+  onDelete,
 }: {
   rate?: PricingRate;
   onSubmit: (input: RateInput) => Promise<void>;
   onCancel: () => void;
+  onDelete?: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
 
@@ -275,7 +390,7 @@ function RateForm({
           <input name="cost" required inputMode="decimal" defaultValue={numberInput(rate?.cost)} />
         </label>
       </div>
-      <label>
+      <label className="inline">
         <input type="checkbox" name="active" defaultChecked={rate?.active ?? true} /> Actif (proposé dans les chiffrages)
       </label>
       <div className="form-actions">
@@ -285,6 +400,11 @@ function RateForm({
         <button type="button" className="secondary" onClick={onCancel}>
           Annuler
         </button>
+        {onDelete && (
+          <button type="button" className="secondary danger" onClick={onDelete}>
+            Supprimer
+          </button>
+        )}
         {error && <span className="error">{error}</span>}
       </div>
     </form>

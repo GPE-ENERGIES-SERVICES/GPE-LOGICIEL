@@ -101,7 +101,7 @@ class AccountStatusEligibilityTests {
 		eligibility.evaluateOutOfDate();
 		assertThat(state(lighting)).isEqualTo(EligibilityState.ELIGIBLE);
 
-		users.update(MARIE, new UpdateUserRequest("Marie Durand", Role.USER, false, null));
+		users.update(MARIE, new UpdateUserRequest("Marie Durand", Role.USER, false, null, null));
 
 		assertThat(eligibility.outOfDate()).isEqualTo(1);
 		eligibility.evaluateOutOfDate();
@@ -118,7 +118,7 @@ class AccountStatusEligibilityTests {
 			.containsEntry("retained", false)
 			.containsEntry("filter_reason", "Écarté : hors zone");
 
-		users.update(MARIE, new UpdateUserRequest("Marie Durand", Role.USER, true, null));
+		users.update(MARIE, new UpdateUserRequest("Marie Durand", Role.USER, true, null, null));
 
 		assertThat(eligibility.outOfDate()).isEqualTo(1);
 		eligibility.evaluateOutOfDate();
@@ -136,7 +136,7 @@ class AccountStatusEligibilityTests {
 				List.of(), List.of(), null, null, true), PAUL);
 		eligibility.evaluateOutOfDate();
 
-		users.update(MARIE, new UpdateUserRequest("Marie Durand", Role.USER, false, null));
+		users.update(MARIE, new UpdateUserRequest("Marie Durand", Role.USER, false, null, null));
 		eligibility.evaluateOutOfDate();
 
 		assertThat(state(lighting)).isEqualTo(EligibilityState.ELIGIBLE);
@@ -154,11 +154,11 @@ class AccountStatusEligibilityTests {
 		eligibility.evaluateOutOfDate();
 		assertThat(eligibility.outOfDate()).isZero();
 
-		users.update(MARIE, new UpdateUserRequest("Marie Durand", Role.USER, false, null));
+		users.update(MARIE, new UpdateUserRequest("Marie Durand", Role.USER, false, null, null));
 		assertThat(outOfDate()).containsExactly(lighting.getId());
 		eligibility.evaluateOutOfDate();
 
-		users.update(MARIE, new UpdateUserRequest("Marie Durand", Role.USER, true, null));
+		users.update(MARIE, new UpdateUserRequest("Marie Durand", Role.USER, true, null, null));
 		assertThat(outOfDate()).containsExactlyInAnyOrder(lighting.getId(), cleaning.getId());
 	}
 
@@ -169,8 +169,8 @@ class AccountStatusEligibilityTests {
 				List.of(), null, null, false), PAUL);
 		eligibility.evaluateOutOfDate();
 
-		users.update(PAUL, new UpdateUserRequest("Paul Martin", Role.USER, false, null));
-		users.update(PAUL, new UpdateUserRequest("Paul Martin", Role.USER, true, null));
+		users.update(PAUL, new UpdateUserRequest("Paul Martin", Role.USER, false, null, null));
+		users.update(PAUL, new UpdateUserRequest("Paul Martin", Role.USER, true, null, null));
 
 		assertThat(eligibility.outOfDate()).isZero();
 	}

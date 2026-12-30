@@ -18,6 +18,7 @@ export function PasswordField({
   autoFocus?: boolean;
 }) {
   const [shown, setShown] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
   return (
     <label>
       {label}
@@ -27,6 +28,8 @@ export function PasswordField({
           autoComplete={current ? "current-password" : "new-password"}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onKeyUp={(event) => setCapsLock(event.getModifierState("CapsLock"))}
+          onBlur={() => setCapsLock(false)}
           autoFocus={autoFocus}
           maxLength={128}
           required
@@ -35,6 +38,7 @@ export function PasswordField({
           {shown ? "Masquer" : "Afficher"}
         </button>
       </span>
+      {capsLock && <span className="hint">Verr. Maj est activé.</span>}
     </label>
   );
 }

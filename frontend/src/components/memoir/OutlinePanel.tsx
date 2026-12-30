@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { SourceMark } from "@/components/SourceMark";
 
 import { moved, REQUIREMENT_LABELS } from "@/lib/memoir";
@@ -45,6 +46,8 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
   const [tab, setTab] = useState<"outline" | "requirements">("outline");
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [adding, setAdding] = useState<number | null>(null);
+  /** Why the last action failed, said in the window too, which hides the page. */
+  const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { memoir, sections, requirements, job, ai, documents } = workspace;
   const running = job?.status === "RUNNING";
@@ -62,15 +65,25 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
   const run = async (action: () => Promise<MemoirWorkspace>) => {
     setBusy(true);
     onError(null);
+    setFailure(null);
     try {
       onChanged(await action());
       return true;
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Action impossible.");
+      const message = err instanceof Error ? err.message : "Action impossible.";
+      onError(message);
+      setFailure(message);
       return false;
     } finally {
       setBusy(false);
     }
+  };
+
+  const edited = sections.find((section) => section.id === editing);
+  const close = () => {
+    setEditing(null);
+    setAdding(null);
+    setFailure(null);
   };
 
   const move = (
@@ -244,31 +257,6 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
                 key={section.id}
                 className={`level-${section.level}${section.proposed ? " proposed" : ""}`}
               >
-                {editing === section.id ? (
-                  <SectionForm
-                    section={section}
-                    requirements={requirements}
-                    busy={busy}
-                    onCancel={() => setEditing(null)}
-                    onSubmit={async (title, description, requirementIds) => {
-                      const ok = await run(() =>
-                        renameSection(section.id, { title, description }),
-                      );
-                      if (
-                        ok &&
-                        requirementIds.join() !== section.requirementIds.join()
-                      ) {
-                        await run(() =>
-                          linkRequirements(section.id, requirementIds),
-                        );
-                      }
-                      if (ok) {
-                        setEditing(null);
-                      }
-                    }}
-                  />
-                ) : (
-                  <>
                     <div className="memoir-outline-line">
                       <span
                         className={`memoir-dot ${section.proposal ? "proposal" : section.content ? "written" : "empty"}`}
@@ -391,57 +379,38 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
                         </button>
                       </div>
                     )}
-                  </>
-                )}
-                {adding === section.id && (
-                  <SectionForm
-                    busy={busy}
-                    onCancel={() => setAdding(null)}
-                    onSubmit={async (title, description) => {
-                      if (
-                        await run(() =>
-                          addSection(memoir.id, {
-                            parentId: section.id,
-                            title,
-                            description,
-                          }),
-                        )
-                      ) {
-                        setAdding(null);
-                      }
-                    }}
-                  />
-                )}
               </li>
             ))}
           </ol>
-          {editing === "new" ? (
-            <SectionForm
-              busy={busy}
-              onCancel={() => setEditing(null)}
-              onSubmit={async (title, description) => {
-                if (
-                  await run(() =>
-                    addSection(memoir.id, {
-                      parentId: null,
-                      title,
-                      description,
-                    }),
-                  )
-                ) {
-                  setEditing(null);
-                }
-              }}
-            />
-          ) : (
-            <button
-              type="button"
-              className="memoir-add"
-              onClick={() => setEditing("new")}
+          {(editing !== null || adding !== null) && (
+            <SettingsDialog
+              title={edited ? "Modifier la partie" : adding !== null ? "Ajouter une sous-partie" : "Ajouter une partie"}
+              onClose={close}
             >
-              + Ajouter une partie
-            </button>
+              <div className="settings-dialog-body">
+                {failure && <p className="banner error">{failure}</p>}
+                <SectionForm
+                  section={edited}
+                  requirements={edited && requirements}
+                  busy={busy}
+                  onCancel={close}
+                  onSubmit={async (title, description, requirementIds) => {
+                    const ok = edited
+                      ? (await run(() => renameSection(edited.id, { title, description }))) &&
+                        (requirementIds.join() === edited.requirementIds.join() ||
+                          (await run(() => linkRequirements(edited.id, requirementIds))))
+                      : await run(() => addSection(memoir.id, { parentId: adding, title, description }));
+                    if (ok) {
+                      close();
+                    }
+                  }}
+                />
+              </div>
+            </SettingsDialog>
           )}
+          <button type="button" className="memoir-add" onClick={() => setEditing("new")}>
+            + Ajouter une partie
+          </button>
           {sections.length > 0 && (
             <div className="memoir-panel-block">
               {memoir.outlineValidatedAt ? (

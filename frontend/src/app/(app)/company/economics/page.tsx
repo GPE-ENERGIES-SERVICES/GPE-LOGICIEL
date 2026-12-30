@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { useSeesCosts } from "@/components/CostsOnly";
 import { RecordTable } from "@/components/company/RecordTable";
 
 /**
@@ -9,15 +10,18 @@ import { RecordTable } from "@/components/company/RecordTable";
  * the defaults of the estimates are with the estimates.
  */
 export default function CompanyEconomicsPage() {
+  const seesCosts = useSeesCosts();
   return (
     <>
-      <p className="hint">
-        Les coûts horaires, la TVA et les coefficients sont dans{" "}
-        <Link href="/estimate-settings">
-          Chiffrage › Paramètres du chiffrage
-        </Link>
-        .
-      </p>
+      {seesCosts && (
+        <p className="hint">
+          Les coûts horaires, la TVA et les coefficients sont dans{" "}
+          <Link href="/estimate-settings">
+            Chiffrage › Paramètres du chiffrage
+          </Link>
+          .
+        </p>
+      )}
       <section className="card">
         <h2>Autres paramètres économiques</h2>
         <p className="muted">

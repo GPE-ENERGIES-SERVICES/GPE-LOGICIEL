@@ -43,6 +43,16 @@ public class OfficeConverter {
 		return convert(source, outputDirectory, "pdf");
 	}
 
+	/** No macro, no active content, and nothing fetched from an address written in the document. */
+	private static final String SAFE_SETTINGS = """
+			<?xml version="1.0" encoding="UTF-8"?>
+			<oor:items xmlns:oor="http://openoffice.org/2001/registry">
+			<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop></item>
+			<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="DisableActiveContent" oor:op="fuse"><value>true</value></prop></item>
+			<item oor:path="/org.openoffice.Office.Common/Security/Scripting"><prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop></item>
+			</oor:items>
+			""";
+
 	/** A document in the old Word format (.doc), as .docx. */
 	public Path toDocx(Path source, Path outputDirectory) {
 		return convert(source, outputDirectory, "docx");
@@ -57,8 +67,10 @@ public class OfficeConverter {
 			profile = idleProfiles.poll();
 			if (profile == null) {
 				profile = Files.createTempDirectory("office-profile");
+				Files.writeString(Files.createDirectories(profile.resolve("user")).resolve("registrymodifications.xcu"),
+						SAFE_SETTINGS);
 			}
-			Process process = new ProcessBuilder(List.of(properties.officeCommand(), "--headless", "--norestore",
+			Process process = ExternalProgram.of(List.of(properties.officeCommand(), "--headless", "--norestore",
 					"-env:UserInstallation=" + profile.toUri(), "--convert-to", format, "--outdir",
 					outputDirectory.toString(), source.toString()))
 				.redirectErrorStream(true)

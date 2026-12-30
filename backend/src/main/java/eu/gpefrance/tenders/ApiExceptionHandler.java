@@ -29,7 +29,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 			Map.entry("displayName", "Prénom et nom"), Map.entry("firstName", "Prénom"),
 			Map.entry("lastName", "Nom"), Map.entry("email", "Adresse e-mail"), Map.entry("phone", "Téléphone"),
 			Map.entry("password", "Mot de passe"), Map.entry("currentPassword", "Mot de passe actuel"),
-			Map.entry("newPassword", "Nouveau mot de passe"), Map.entry("label", "Désignation"),
+			Map.entry("newPassword", "Nouveau mot de passe"), Map.entry("code", "Code"), Map.entry("label", "Désignation"),
 			Map.entry("title", "Titre"), Map.entry("quantity", "Quantité"), Map.entry("unit", "Unité"),
 			Map.entry("amount", "Montant"), Map.entry("minAmount", "Montant minimum"),
 			Map.entry("maxAmount", "Montant maximum"), Map.entry("monthlyBudget", "Plafond"),

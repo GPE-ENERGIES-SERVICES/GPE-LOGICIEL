@@ -19,6 +19,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 
 import eu.gpefrance.tenders.user.AppUserDetailsService;
+import eu.gpefrance.tenders.user.AppUserPrincipal;
 import eu.gpefrance.tenders.user.SessionCheckFilter;
 
 /**
@@ -32,7 +33,8 @@ public class SecurityConfiguration {
 	SecurityFilterChain securityFilterChain(HttpSecurity http, AppUserDetailsService users) throws Exception {
 		http.authorizeHttpRequests(requests -> requests
 			.requestMatchers("/actuator/health/**", "/actuator/health").permitAll()
-			.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+			.requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/login/code",
+					"/api/auth/password/forgot", "/api/auth/password/reset").permitAll()
 			.requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
 			.requestMatchers(HttpMethod.POST, "/api/collect-runs").hasRole("ADMIN")
 			.requestMatchers(HttpMethod.PUT, "/api/collect-runs/**").hasRole("ADMIN")
@@ -45,6 +47,17 @@ public class SecurityConfiguration {
 			.requestMatchers(HttpMethod.POST, "/api/dce-links/*/retry").hasRole("ADMIN")
 			.requestMatchers(HttpMethod.GET, "/api/analyses", "/api/analyses/quality", "/api/analyses/configuration")
 				.hasRole("ADMIN")
+			// Of an estimate, everyone reads the sale prices (CostVisibility) and works on the technical choices;
+			// the rest shows or changes purchase prices and margins.
+			.requestMatchers(HttpMethod.GET, "/api/estimates", "/api/estimates/*", "/api/estimates/*/schedules/**")
+				.authenticated()
+			.requestMatchers("/api/estimate-items/*/technical", "/api/estimate-items/*/technical/**").authenticated()
+			.requestMatchers(HttpMethod.POST, "/api/estimates/*/technical-proposals").authenticated()
+			.requestMatchers("/api/estimates/**", "/api/estimate-items/**", "/api/estimate-components/**",
+					"/api/estimate-suggestions/**", "/api/pricing-settings", "/api/pricing-rates", "/api/pricing-rates/**",
+					"/api/suppliers", "/api/suppliers/**", "/api/supplier-offers", "/api/supplier-offers/**",
+					"/api/supplier-connectors", "/api/price-library/cost-references", "/api/guide-notes/PRICING")
+				.hasAuthority(AppUserPrincipal.COSTS)
 			.anyRequest().authenticated())
 			.addFilterBefore(new SessionCheckFilter(users), AnonymousAuthenticationFilter.class)
 			.csrf(csrf -> csrf.spa())

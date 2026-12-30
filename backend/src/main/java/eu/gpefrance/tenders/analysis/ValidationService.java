@@ -19,11 +19,15 @@ public class ValidationService {
 
 	private final AnalysisRepository analyses;
 
+	private final TenderFromDce tender;
+
 	private final Clock clock;
 
-	public ValidationService(ExtractedFieldRepository fields, AnalysisRepository analyses, Clock clock) {
+	public ValidationService(ExtractedFieldRepository fields, AnalysisRepository analyses, TenderFromDce tender,
+			Clock clock) {
 		this.fields = fields;
 		this.analyses = analyses;
+		this.tender = tender;
 		this.clock = clock;
 	}
 
@@ -37,7 +41,9 @@ public class ValidationService {
 		if (decision == FieldDecision.CORRECTED && (value == null || value.isEmpty())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Saisissez la valeur corrigée.");
 		}
+		String former = field.getCorrectedValue();
 		field.decide(decision, value, user, clock.instant());
+		tender.complete(field.getAnalysis().getTenderId(), former);
 		return field.getAnalysis().getTenderId();
 	}
 

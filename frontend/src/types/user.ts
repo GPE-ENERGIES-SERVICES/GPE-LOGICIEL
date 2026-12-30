@@ -5,6 +5,8 @@ export type CurrentUser = {
   email: string;
   displayName: string;
   role: Role;
+  /** Sees the purchase prices and the margins; absent: yes. */
+  seesCosts?: boolean;
 };
 
 export type User = {
@@ -17,4 +19,8 @@ export type User = {
   lastLoginAt: string | null;
   /** Null while the password is the one given by an administrator. */
   passwordChangedAt: string | null;
+  /** A code by mail is asked after the password. */
+  secondFactor: boolean;
+  /** Sees the purchase prices and the margins; an administrator always does. */
+  seesCosts?: boolean;
 };

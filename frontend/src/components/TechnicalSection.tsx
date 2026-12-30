@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { EquipmentSection } from "@/components/EquipmentSection";
 import { Fold } from "@/components/Fold";
+import { ReadText } from "@/components/ReadText";
+import { FormDialog } from "@/components/settings/FormDialog";
 import { SourceMark } from "@/components/SourceMark";
 import { TechnicalItems } from "@/components/estimate/TechnicalItems";
-import { useQueue } from "@/lib/useQueue";
 import { formatDateTime } from "@/lib/format";
 import { refreshData, useLoader } from "@/lib/useLoader";
 import {
@@ -33,37 +34,43 @@ import { sourceHref } from "@/lib/source";
 
 const decimal = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 });
 
-/** A number as typed in French (« 162,84 »), empty when nothing usable. */
-function number(text: string): number | null {
-  const value = Number(text.trim().replace(/\s/g, "").replace(",", "."));
-  return text.trim() === "" || !Number.isFinite(value) ? null : value;
-}
-
 function shown(value: number | null | undefined): string {
-  return value === null || value === undefined
-    ? ""
-    : String(value).replace(".", ",");
+  return value === null || value === undefined ? "" : String(value).replace(".", ",");
 }
 
-/** What the AI read in the file and nobody changed yet: a discreet mark, and where it was read. */
-function AiMark({ source }: { source: TechnicalSource | null | undefined }) {
+function textOf(form: FormData, name: string): string | null {
+  return String(form.get(name) ?? "").trim() || null;
+}
+
+/** A number as typed in French (« 162,84 »), none when left empty. */
+function numberOf(form: FormData, name: string): number | null {
+  const text = textOf(form, name);
+  if (text === null) {
+    return null;
+  }
+  const value = Number(text.replace(/\s/g, "").replace(",", "."));
+  if (!Number.isFinite(value)) {
+    throw new Error(`« ${text} » n'est pas un nombre.`);
+  }
+  return value;
+}
+
+/** Where the AI read a value nobody changed yet; « IA » alone when the page is not known. */
+function Mark({ source }: { source: TechnicalSource | null | undefined }) {
   if (!source) {
     return null;
   }
-  return (
-    <>
-      <span className="ai-mark" title={source.quote ?? "Lu par l'IA dans le DCE, à vérifier"}>
-        IA
-      </span>
-      {source.fileName && (
-        // shortcut: linked without checking the piece has a PDF; a piece that has none opens an error.
-        <SourceMark
-          name={source.fileName}
-          page={source.page}
-          href={source.documentId !== null && source.page ? sourceHref(source.documentId, source.page, source.quote) : null}
-        />
-      )}
-    </>
+  return source.fileName ? (
+    // shortcut: linked without checking the piece has a PDF; a piece that has none opens an error.
+    <SourceMark
+      name={source.fileName}
+      page={source.page}
+      href={source.documentId !== null && source.page ? sourceHref(source.documentId, source.page, source.quote) : null}
+    />
+  ) : (
+    <span className="ai-mark" title={source.quote ?? "Lu par l'IA dans le DCE, à vérifier"}>
+      IA
+    </span>
   );
 }
 
@@ -72,206 +79,146 @@ function refresh(tenderId: number) {
   refreshData(`technical-${tenderId}`, `equipment-${tenderId}`);
 }
 
-/** The quantity, unit power and note of an equipment chosen, saved when a field is left. */
-function EquipmentDetail({
-  tenderId,
-  item,
-  planeModules,
-  onError,
-}: {
-  tenderId: number;
-  item: ChosenEquipment;
-  /** How many modules the roof planes hold, offered as the quantity of the only module chosen. */
-  planeModules: number | null;
-  onError: (message: string) => void;
-}) {
-  const [quantity, setQuantity] = useState(shown(item.quantity));
-  const [power, setPower] = useState(
-    item.powerGuessed ? "" : shown(item.unitPower),
-  );
-  const [note, setNote] = useState(item.note ?? "");
-  const unit =
-    item.sheet.category === "MODULE"
-      ? "Wc"
-      : item.sheet.category === "INVERTER"
-        ? "kVA"
-        : null;
-
-  const save = async (counted = quantity) => {
-    if (counted.trim() && number(counted) === null) {
-      onError(`« ${counted} » n'est pas une quantité.`);
-      return;
-    }
-    try {
-      await detailEquipment(tenderId, item.sheet.id, {
-        quantity: number(counted),
-        unitPower: number(power),
-        note: note.trim() || null,
-      });
-      refresh(tenderId);
-    } catch (err) {
-      onError(
-        err instanceof Error ? err.message : "Enregistrement impossible.",
-      );
-    }
-  };
-
-  return (
-    <div className="inline-form">
-      <input
-        inputMode="decimal"
-        size={6}
-        value={quantity}
-        placeholder="Qté"
-        aria-label="Quantité"
-        onChange={(event) => setQuantity(event.target.value)}
-        onBlur={() => save()}
-      />
-      {planeModules !== null && number(quantity) !== planeModules && (
-        <button
-          type="button"
-          className="link-button"
-          title="Le nombre de modules des pans de toiture"
-          onClick={() => {
-            setQuantity(shown(planeModules));
-            save(shown(planeModules));
-          }}
-        >
-          Prendre {planeModules} (pans)
-        </button>
-      )}
-      {unit && (
-        <>
-          <input
-            inputMode="decimal"
-            size={6}
-            value={power}
-            placeholder={
-              item.powerGuessed && item.unitPower !== null
-                ? shown(item.unitPower)
-                : unit
-            }
-            aria-label={`Puissance unitaire (${unit})`}
-            title={
-              item.powerGuessed
-                ? "Lue dans la référence : saisissez-la pour la confirmer ou la changer"
-                : undefined
-            }
-            onChange={(event) => setPower(event.target.value)}
-            onBlur={() => save()}
-          />
-          <span className="muted">
-            {unit}
-            {item.powerGuessed && " (lue dans la référence)"}
-          </span>
-        </>
-      )}
-      <input
-        size={24}
-        value={note}
-        placeholder="Remarque"
-        aria-label="Remarque"
-        onChange={(event) => setNote(event.target.value)}
-        onBlur={() => save()}
-      />
-    </div>
-  );
-}
-
 type ChoiceField = keyof TechnicalChoices;
 
 const NUMBERS: ChoiceField[] = ["requestedKwc", "yieldKwhKwc", "productionMwh"];
 
-/** One value of the choices, kept when its field is left. */
-function Choice({
-  field,
-  label,
+const FIELDS: Record<ChoiceField, { label: string; placeholder?: string }> = {
+  requestedKwc: { label: "Puissance demandée (kWc)" },
+  yieldKwhKwc: { label: "Productible (kWh/kWc/an)" },
+  productionMwh: { label: "Production annoncée (MWh/an)" },
+  valorisation: { label: "Valorisation de l'énergie" },
+  roof: { label: "Toiture et support", placeholder: "Bac acier, toiture terrasse, ombrière ; pose, avis technique…" },
+  notes: { label: "Matériel étudié et remarques de GPE" },
+  constraints: { label: "Contraintes du projet", placeholder: "Site en exploitation, emplacement imposé, coupures…" },
+  siteAccess: { label: "Site et accès", placeholder: "Horaires, accès des véhicules, stockage…" },
+  safety: { label: "Sécurité et levage", placeholder: "Travaux en hauteur, ligne de vie, nacelle, consignation…" },
+  subcontracting: { label: "Sous-traitance", placeholder: "Lots ou tâches sous-traités, qualifications exigées…" },
+  planning: { label: "Hypothèses de planning", placeholder: "Durées, période, phasage…" },
+};
+
+const INSTALLATION: ChoiceField[] = ["requestedKwc", "yieldKwhKwc", "productionMwh", "valorisation", "roof"];
+const SITE: ChoiceField[] = ["siteAccess", "safety", "subcontracting", "planning"];
+
+/** Values sent whole by the API: read again first, so that nothing saved meanwhile is lost. */
+async function saveChoices(tenderId: number, changes: Partial<TechnicalChoices>) {
+  const { choices } = await getTechnicalChoices(tenderId);
+  await saveTechnicalChoices(tenderId, { ...choices, ...changes });
+  refresh(tenderId);
+}
+
+/** Some of the choices, read as text and changed together in a window. */
+function Choices({
+  tenderId,
   view,
-  placeholder,
-  options,
-  onSave,
-  children,
+  title,
+  fields,
+  copied,
+  empty,
 }: {
-  field: ChoiceField;
-  label: string;
+  tenderId: number;
   view: TechnicalView;
-  placeholder?: string;
-  options?: Record<string, string>;
-  onSave: (field: ChoiceField, value: string) => void;
-  /** Under the field; receives how to fill it. */
-  children?: (fill: (value: string) => void) => ReactNode;
+  title: string;
+  fields: ChoiceField[];
+  /** What the AI copied from the analysis beside: not repeated here until GPE writes its own, still in the window. */
+  copied?: ChoiceField;
+  /** What to offer for a field with no value. */
+  empty?: Partial<Record<ChoiceField, ReactNode>>;
 }) {
-  const id = useId();
-  const current = view.choices[field];
-  const saved = typeof current === "number" ? shown(current) : (current ?? "");
-  const [value, setValue] = useState(saved);
-  const keep = (next: string) => {
-    if (next.trim() !== saved) {
-      onSave(field, next);
+  const [editing, setEditing] = useState(false);
+  const { choices, aiSources } = view;
+  const read = copied && choices[copied] !== null && !aiSources[copied] ? [copied, ...fields] : fields;
+  const valueOf = (field: ChoiceField) => {
+    const value = choices[field];
+    if (value === null) {
+      return empty?.[field] || <span className="muted">—</span>;
     }
+    if (typeof value === "number") {
+      return decimal.format(value);
+    }
+    return field === "valorisation" ? (VALORISATION_LABELS[value] ?? value) : <ReadText text={value} />;
   };
-  const isNumber = NUMBERS.includes(field);
   return (
-    <div className={options || isNumber ? "tech-field" : "tech-field tech-field-wide"}>
-      <div className="tech-label">
-        <label htmlFor={id}>{label}</label>
-        <AiMark source={view.aiSources[field]} />
+    <>
+      <div className="card-head">
+        <h4>{title}</h4>
+        <button type="button" onClick={() => setEditing(true)}>
+          Modifier
+        </button>
       </div>
-      {options ? (
-        <select
-          id={id}
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            keep(event.target.value);
-          }}
-        >
-          <option value="">À choisir</option>
-          {Object.entries(options).map(([code, name]) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
+      {read.length === 0 && <p className="muted">Aucune pour l&apos;instant.</p>}
+      {read.length > 0 && (
+        <dl className="facts rows">
+          {read.map((field) => (
+            <div key={field}>
+              <dt>{FIELDS[field].label}</dt>
+              <dd>
+                {valueOf(field)} <Mark source={aiSources[field]} />
+              </dd>
+            </div>
           ))}
-        </select>
-      ) : isNumber ? (
-        <input
-          id={id}
-          inputMode="decimal"
-          value={value}
-          onChange={(event) => setValue(event.target.value)}
-          onBlur={() => keep(value)}
-        />
-      ) : (
-        <textarea
-          id={id}
-          rows={2}
-          maxLength={8000}
-          value={value}
-          placeholder={placeholder}
-          onChange={(event) => setValue(event.target.value)}
-          onBlur={() => keep(value)}
-        />
+        </dl>
       )}
-      {children?.((next) => {
-        setValue(next);
-        keep(next);
-      })}
-    </div>
+      {editing && (
+        <FormDialog
+          title={title}
+          wide
+          onClose={() => setEditing(false)}
+          onSave={(form) =>
+            saveChoices(
+              tenderId,
+              Object.fromEntries(
+                [...fields, ...(copied ? [copied] : [])].map((field) => [
+                  field,
+                  NUMBERS.includes(field) ? numberOf(form, field) : textOf(form, field),
+                ]),
+              ),
+            )
+          }
+        >
+          {[...fields, ...(copied ? [copied] : [])].map((field) => {
+            const value = choices[field];
+            const { label, placeholder } = FIELDS[field];
+            return NUMBERS.includes(field) ? (
+              <label key={field}>
+                {label}
+                <input name={field} inputMode="decimal" defaultValue={shown(value as number | null)} />
+              </label>
+            ) : field === "valorisation" ? (
+              <label key={field}>
+                {label}
+                <select name={field} defaultValue={value ?? ""}>
+                  <option value="">À choisir</option>
+                  {Object.entries(VALORISATION_LABELS).map(([code, name]) => (
+                    <option key={code} value={code}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <label key={field} className="wide">
+                {label}
+                <textarea name={field} rows={2} maxLength={8000} defaultValue={value ?? ""} placeholder={placeholder} />
+              </label>
+            );
+          })}
+        </FormDialog>
+      )}
+    </>
   );
 }
 
-const COLUMNS: Record<LineKind, string[]> = {
-  REQUIREMENT: ["Ce que le DCE impose", "État", "Réponse de GPE"],
-  QUESTION: ["Question", "État", "Réponse de l'acheteur"],
-  QUANTITY: ["Quantité", "Valeur", "Unité"],
-  PLANE: ["Pan", "Modules", "Orientation", "Inclinaison (°)"],
+const KINDS: Record<LineKind, { text: string; add: string; columns: string[] }> = {
+  REQUIREMENT: { text: "Ce que le DCE impose", add: "Ajouter une exigence", columns: ["État", "Réponse de GPE"] },
+  QUESTION: { text: "Question", add: "Ajouter une question", columns: ["État", "Réponse de l'acheteur"] },
+  QUANTITY: { text: "Quantité", add: "Ajouter une quantité", columns: ["Valeur"] },
+  PLANE: { text: "Pan", add: "Ajouter un pan", columns: ["Modules", "Orientation", "Inclinaison"] },
 };
 
-const ADD_LABELS: Record<LineKind, string> = {
-  REQUIREMENT: "Ajouter une exigence…",
-  QUESTION: "Ajouter une question…",
-  QUANTITY: "Ajouter une quantité…",
-  PLANE: "Ajouter un pan…",
+const STATUSES: Partial<Record<LineKind, Record<string, string>>> = {
+  REQUIREMENT: REQUIREMENT_STATUS_LABELS,
+  QUESTION: QUESTION_STATUS_LABELS,
 };
 
 /** « Modules : garantie 15 ans » belongs to « Modules »: the same subject is written once, above its lines. */
@@ -281,219 +228,104 @@ function subjectOf(line: TechnicalLine): string | null {
 }
 
 function inputOf(line: TechnicalLine): LineInput {
-  return {
-    text: line.text,
-    answer: line.answer,
-    status: line.status,
-    value: line.value,
-    unit: line.unit,
-    moduleCount: line.moduleCount,
-    orientation: line.orientation,
-    tilt: line.tilt,
-  };
+  const { text, answer, status, value, unit, moduleCount, orientation, tilt } = line;
+  return { text, answer, status, value, unit, moduleCount, orientation, tilt };
 }
 
-/** A line: its text is read in full, changed on request; its answer or value is saved when the field is left. */
-function LineRow({
+/** A line changed, or a new one when none is given. */
+function LineDialog({
   tenderId,
+  kind,
   line,
-  subject,
-  onError,
+  onClose,
 }: {
   tenderId: number;
-  line: TechnicalLine;
-  subject: string | null;
-  onError: (message: string) => void;
+  kind: LineKind;
+  line?: TechnicalLine;
+  onClose: () => void;
 }) {
-  const [input, setInput] = useState<LineInput>(inputOf(line));
-  const [editing, setEditing] = useState(false);
-  const statuses =
-    line.kind === "REQUIREMENT"
-      ? REQUIREMENT_STATUS_LABELS
-      : line.kind === "QUESTION"
-        ? QUESTION_STATUS_LABELS
-        : null;
-
-  const save = async (next: LineInput) => {
-    setInput(next);
-    if (!next.text.trim()) {
-      setInput({ ...next, text: line.text });
-      onError("Une ligne ne peut pas être vide : retirez-la si elle ne sert plus.");
-      return;
-    }
-    try {
-      await updateTechnicalLine(tenderId, line.id, next);
-      refresh(tenderId);
-    } catch (err) {
-      onError(
-        err instanceof Error ? err.message : "Enregistrement impossible.",
-      );
-    }
-  };
-  const changed = (next: Partial<LineInput>) =>
-    setInput((current) => ({ ...current, ...next }));
-  const leave = () => {
-    if (JSON.stringify(input) !== JSON.stringify(inputOf(line))) {
-      save(input);
-    }
-  };
-
+  const statuses = STATUSES[kind];
   return (
-    <tr>
-      <td className="tech-line-text">
-        {editing ? (
-          <textarea
-            autoFocus
-            rows={2}
-            value={input.text}
-            maxLength={4000}
-            aria-label="Texte"
-            onChange={(event) => changed({ text: event.target.value })}
-            onBlur={() => {
-              setEditing(false);
-              leave();
-            }}
-          />
-        ) : subject ? (
-          input.text.slice(input.text.indexOf(":") + 1).trim().replace(/^\p{Ll}/u, (letter) => letter.toUpperCase())
-        ) : (
-          input.text
-        )}{" "}
-        {line.origin === "AI" && (
-          <AiMark
-            source={
-              line.source ?? {
-                documentId: null,
-                fileName: null,
-                page: null,
-                quote: null,
-              }
-            }
-          />
-        )}
-      </td>
+    <FormDialog
+      title={line ? "Modifier la ligne" : KINDS[kind].add}
+      onClose={onClose}
+      onSave={async (form) => {
+        const input: LineInput = {
+          text: textOf(form, "text") ?? "",
+          answer: textOf(form, "answer"),
+          status: textOf(form, "status"),
+          value: numberOf(form, "value"),
+          unit: textOf(form, "unit"),
+          moduleCount: numberOf(form, "moduleCount"),
+          orientation: textOf(form, "orientation"),
+          tilt: numberOf(form, "tilt"),
+        };
+        await (line ? updateTechnicalLine(tenderId, line.id, input) : addTechnicalLine(tenderId, kind, input));
+        refresh(tenderId);
+      }}
+      onDelete={
+        line &&
+        (async () => {
+          await deleteTechnicalLine(tenderId, line.id);
+          refresh(tenderId);
+        })
+      }
+    >
+      <label className="wide">
+        {KINDS[kind].text}
+        <textarea name="text" required rows={1} maxLength={4000} defaultValue={line?.text} />
+      </label>
       {statuses && (
-        <td>
-          <select
-            value={input.status ?? ""}
-            aria-label="État"
-            onChange={(event) => save({ ...input, status: event.target.value })}
-          >
-            {Object.entries(statuses).map(([code, label]) => (
-              <option key={code} value={code}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </td>
-      )}
-      {statuses && (
-        <td className="tech-line-answer">
-          <textarea
-            rows={1}
-            value={input.answer ?? ""}
-            maxLength={4000}
-            placeholder={
-              line.kind === "REQUIREMENT"
-                ? "Réponse de GPE (matériel, valeur…)"
-                : "Réponse de l'acheteur"
-            }
-            aria-label="Réponse"
-            onChange={(event) =>
-              changed({ answer: event.target.value || null })
-            }
-            onBlur={leave}
-          />
-        </td>
-      )}
-      {line.kind === "QUANTITY" && (
         <>
-        <td>
-          <input
-            inputMode="decimal"
-            size={8}
-            value={shown(input.value)}
-            aria-label="Valeur"
-            onChange={(event) => changed({ value: number(event.target.value) })}
-            onBlur={leave}
-          />
-        </td>
-        <td>
-          <input
-            size={22}
-            value={input.unit ?? ""}
-            maxLength={20}
-            placeholder="unité"
-            aria-label="Unité"
-            onChange={(event) => changed({ unit: event.target.value || null })}
-            onBlur={leave}
-          />
-        </td>
+          <label className="wide">
+            État
+            <select name="status" defaultValue={line?.status ?? Object.keys(statuses)[0]}>
+              {Object.entries(statuses).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="wide">
+            {KINDS[kind].columns[1]}
+            <textarea name="answer" rows={2} maxLength={4000} defaultValue={line?.answer ?? ""} />
+          </label>
         </>
       )}
-      {line.kind === "PLANE" && (
+      {kind === "QUANTITY" && (
         <>
-        <td>
-          <input
-            inputMode="numeric"
-            size={5}
-            value={shown(input.moduleCount)}
-            aria-label="Modules"
-            onChange={(event) =>
-              changed({ moduleCount: number(event.target.value) })
-            }
-            onBlur={leave}
-          />
-        </td>
-        <td>
-          <input
-            size={14}
-            value={input.orientation ?? ""}
-            maxLength={60}
-            aria-label="Orientation"
-            onChange={(event) =>
-              changed({ orientation: event.target.value || null })
-            }
-            onBlur={leave}
-          />
-        </td>
-        <td>
-          <input
-            inputMode="decimal"
-            size={4}
-            value={shown(input.tilt)}
-            aria-label="Inclinaison"
-            onChange={(event) => changed({ tilt: number(event.target.value) })}
-            onBlur={leave}
-          />
-        </td>
+          <label className="wide">
+            Valeur
+            <input name="value" inputMode="decimal" defaultValue={shown(line?.value)} />
+          </label>
+          <label className="wide">
+            Unité
+            <input name="unit" maxLength={20} defaultValue={line?.unit ?? ""} placeholder="ml, u, m²…" />
+          </label>
         </>
       )}
-      <td className="row-actions">
-        <button type="button" className="link-button" onClick={() => setEditing(true)}>
-          Modifier
-        </button>
-        <button
-          type="button"
-          className="link-button"
-          onClick={async () => {
-            try {
-              await deleteTechnicalLine(tenderId, line.id);
-              refresh(tenderId);
-            } catch (err) {
-              onError(
-                err instanceof Error ? err.message : "Suppression impossible.",
-              );
-            }
-          }}
-        >
-          Retirer
-        </button>
-      </td>
-    </tr>
+      {kind === "PLANE" && (
+        <>
+          <label className="wide">
+            Nombre de modules
+            <input name="moduleCount" inputMode="numeric" defaultValue={shown(line?.moduleCount)} />
+          </label>
+          <label className="wide">
+            Orientation
+            <input name="orientation" maxLength={60} defaultValue={line?.orientation ?? ""} />
+          </label>
+          <label className="wide">
+            Inclinaison (°)
+            <input name="tilt" inputMode="decimal" defaultValue={shown(line?.tilt)} />
+          </label>
+        </>
+      )}
+    </FormDialog>
   );
 }
 
+/** Lines read as a table; only their status is changed in place, the rest in a window. */
 function Lines({
   tenderId,
   kind,
@@ -503,18 +335,32 @@ function Lines({
   tenderId: number;
   kind: LineKind;
   lines: TechnicalLine[];
-  onError: (message: string) => void;
+  onError: (message: string | null) => void;
 }) {
-  const [text, setText] = useState("");
+  const [open, setOpen] = useState<TechnicalLine | "new" | null>(null);
+  const { text, add, columns } = KINDS[kind];
+  const statuses = STATUSES[kind];
   // The lines of a subject together, in the order the subjects first come.
   const groups = [...Map.groupBy(lines, subjectOf)];
+  const none = <span className="muted">—</span>;
+
+  const setStatus = async (line: TechnicalLine, status: string) => {
+    onError(null);
+    try {
+      await updateTechnicalLine(tenderId, line.id, { ...inputOf(line), status });
+      refresh(tenderId);
+    } catch (err) {
+      onError(err instanceof Error ? err.message : "Enregistrement impossible.");
+    }
+  };
+
   return (
     <div>
       {lines.length > 0 && (
         <table className="tech-lines">
           <thead>
             <tr>
-              {COLUMNS[kind].map((column) => (
+              {[text, ...columns].map((column) => (
                 <th key={column}>{column}</th>
               ))}
               <th />
@@ -524,46 +370,124 @@ function Lines({
             <tbody key={group[0].id}>
               {subject && (
                 <tr>
-                  <th colSpan={4} scope="rowgroup" className="tech-line-subject">
+                  <th colSpan={columns.length + 2} scope="rowgroup" className="tech-line-subject">
                     {subject}
                   </th>
                 </tr>
               )}
               {group.map((line) => (
-                <LineRow key={line.id} tenderId={tenderId} line={line} subject={subject} onError={onError} />
+                <tr key={line.id}>
+                  <td className="tech-line-text">
+                    {subject
+                      ? line.text
+                          .slice(line.text.indexOf(":") + 1)
+                          .trim()
+                          .replace(/^\p{Ll}/u, (letter) => letter.toUpperCase())
+                      : line.text}{" "}
+                    {line.origin === "AI" && (
+                      <Mark source={line.source ?? { documentId: null, fileName: null, page: null, quote: null }} />
+                    )}
+                  </td>
+                  {statuses && (
+                    <>
+                      <td>
+                        <select
+                          className={`status-select line-${line.status}`}
+                          value={line.status ?? ""}
+                          aria-label={`État : ${line.text}`}
+                          onChange={(event) => setStatus(line, event.target.value)}
+                        >
+                          {Object.entries(statuses).map(([code, label]) => (
+                            <option key={code} value={code}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="tech-line-answer">{line.answer ? <ReadText text={line.answer} /> : none}</td>
+                    </>
+                  )}
+                  {kind === "QUANTITY" && (
+                    <td>{line.value === null ? none : `${decimal.format(line.value)} ${line.unit ?? ""}`}</td>
+                  )}
+                  {kind === "PLANE" && (
+                    <>
+                      <td>{line.moduleCount ?? none}</td>
+                      <td>{line.orientation ?? none}</td>
+                      <td>{line.tilt === null ? none : `${decimal.format(line.tilt)}°`}</td>
+                    </>
+                  )}
+                  <td className="row-actions">
+                    <button type="button" className="secondary" onClick={() => setOpen(line)}>
+                      {statuses && !line.answer ? "Répondre" : "Modifier"}
+                    </button>
+                  </td>
+                </tr>
               ))}
             </tbody>
           ))}
         </table>
       )}
-      <form
-        className="inline-form tech-add"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (!text.trim()) {
-            return;
-          }
-          try {
-            await addTechnicalLine(tenderId, kind, { text: text.trim() });
-            setText("");
-            refresh(tenderId);
-          } catch (err) {
-            onError(err instanceof Error ? err.message : "Ajout impossible.");
-          }
-        }}
-      >
-        <input
-          value={text}
-          maxLength={4000}
-          placeholder={ADD_LABELS[kind]}
-          aria-label={ADD_LABELS[kind]}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <button type="submit" disabled={!text.trim()}>
-          Ajouter
-        </button>
-      </form>
+      <button type="button" className="tech-add" onClick={() => setOpen("new")}>
+        {add}
+      </button>
+      {open && (
+        <LineDialog tenderId={tenderId} kind={kind} line={open === "new" ? undefined : open} onClose={() => setOpen(null)} />
+      )}
     </div>
+  );
+}
+
+function unitOf(item: ChosenEquipment): string | null {
+  return item.sheet.category === "MODULE" ? "Wc" : item.sheet.category === "INVERTER" ? "kVA" : null;
+}
+
+/** The quantity, unit power and note of an equipment chosen. */
+function EquipmentDialog({
+  tenderId,
+  item,
+  planeModules,
+  onClose,
+}: {
+  tenderId: number;
+  item: ChosenEquipment;
+  /** How many modules the roof planes hold, offered as the quantity of the only module chosen. */
+  planeModules: number | null;
+  onClose: () => void;
+}) {
+  const unit = unitOf(item);
+  return (
+    <FormDialog
+      title={item.sheet.reference}
+      onClose={onClose}
+      onSave={async (form) => {
+        await detailEquipment(tenderId, item.sheet.id, {
+          quantity: numberOf(form, "quantity"),
+          unitPower: numberOf(form, "unitPower"),
+          note: textOf(form, "note"),
+        });
+        refresh(tenderId);
+      }}
+    >
+      <label className="wide">
+        Quantité
+        <input name="quantity" inputMode="decimal" defaultValue={shown(item.quantity ?? planeModules)} />
+        {planeModules !== null && item.quantity !== planeModules && (
+          <span className="hint">Les pans de toiture comptent {planeModules} modules.</span>
+        )}
+      </label>
+      {unit && (
+        <label className="wide">
+          Puissance unitaire ({unit})
+          <input name="unitPower" inputMode="decimal" defaultValue={shown(item.unitPower)} />
+          {item.powerGuessed && <span className="hint">Lue dans la référence, à confirmer.</span>}
+        </label>
+      )}
+      <label className="wide">
+        Remarque
+        <input name="note" defaultValue={item.note ?? ""} />
+      </label>
+    </FormDialog>
   );
 }
 
@@ -629,278 +553,227 @@ function Sizing({ view }: { view: TechnicalView }) {
  * estimate, for every kind of work: the equipment and its quantities, the
  * requirements of the file and GPE's answer, the questions to the buyer, the key
  * quantities and the site; for PV, the use of the energy, the roof, its planes,
- * the sizing. The analysis of the file proposes what it read (marked « IA »
- * with its source); with or without a file, everything is written and changed
- * by hand, and any change takes the validation back.
+ * the sizing. Everything is read as text, one part open at a time, and changed
+ * in a window; any change takes the validation back. The analysis of the file
+ * proposes what it read, with its source.
  */
 export function TechnicalSection({ tenderId }: { tenderId: number }) {
-  const loaded = useLoader(
-    () => getTechnicalChoices(tenderId),
-    `technical-${tenderId}`,
-  );
+  const loaded = useLoader(() => getTechnicalChoices(tenderId), `technical-${tenderId}`);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const enqueue = useQueue();
+  const [detailed, setDetailed] = useState<number | null>(null);
   const view = loaded.data;
 
   if (!view) {
-    return loaded.error ? (
-      <p className="banner error">{loaded.error}</p>
-    ) : (
-      <p className="muted">Chargement…</p>
-    );
+    return loaded.error ? <p className="banner error">{loaded.error}</p> : <p className="muted">Chargement…</p>;
   }
+  const { sizing, choices } = view;
   const pv = view.domains.length === 0 || view.domains.includes("PHOTOVOLTAIC");
   const byId = new Map(view.equipment.map((item) => [item.sheet.id, item]));
+  const modules = view.equipment.filter((item) => item.sheet.category === "MODULE");
+  const detailedItem = detailed === null ? undefined : byId.get(detailed);
+  const toCheck = view.requirements.filter((line) => line.status === "TO_CHECK").length;
+  const toAsk = view.questions.filter((line) => line.status === "TO_ASK").length;
+  const cited = [choices.notes, ...view.requirements.map((line) => line.text)].join("\n");
 
-  const saveChoice = (field: ChoiceField, value: string) => {
-    if (NUMBERS.includes(field) && value.trim() && number(value) === null) {
-      setError(`« ${value} » n'est pas un nombre.`);
-      return;
-    }
-    setError(null);
-    const next = NUMBERS.includes(field) ? number(value) : value.trim() || null;
-    enqueue(async () => {
-      try {
-        // The choices are sent whole: read again first, so that nothing saved meanwhile is lost.
-        const { choices: latest } = await getTechnicalChoices(tenderId);
-        await saveTechnicalChoices(tenderId, { ...latest, [field]: next });
-        refresh(tenderId);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Enregistrement impossible.");
-      }
-    });
-  };
-
-  const prefill = async () => {
+  const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      const { added } = await prefillTechnicalChoices(tenderId);
-      setNotice(
-        added > 0
-          ? `${added} élément(s) repris de la fiche IA, à vérifier.`
-          : "Rien de nouveau dans la fiche IA.",
-      );
+      await action();
       refresh(tenderId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Reprise impossible.");
+      setError(err instanceof Error ? err.message : "Action impossible.");
     } finally {
       setBusy(false);
     }
   };
-
-  const validate = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      await enqueue(() => validateTechnicalChoices(tenderId));
-      refresh(tenderId);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Validation impossible.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const choice = (
-    field: ChoiceField,
-    label: string,
-    more: Partial<Parameters<typeof Choice>[0]> = {},
-  ) => (
-    <Choice key={`${field}#${view.prefilledAt}`} field={field} label={label} view={view} onSave={saveChoice} {...more} />
-  );
   const lines = (kind: LineKind, list: TechnicalLine[]) => (
     <Lines tenderId={tenderId} kind={kind} lines={list} onError={setError} />
   );
-  const { sizing, choices } = view;
-  const modules = view.equipment.filter((item) => item.sheet.category === "MODULE");
-  const toCheck = view.requirements.filter((line) => line.status === "TO_CHECK").length;
-  const toAsk = view.questions.filter((line) => line.status === "TO_ASK").length;
-  const site: ChoiceField[] = ["constraints", "siteAccess", "safety", "subcontracting", "planning"];
-  const cited = [choices.notes, ...view.requirements.map((line) => line.text)].join("\n");
+  const part = (title: string, count: string, todo: boolean, children: ReactNode, open = false) => (
+    <Fold className={todo ? "tech-part todo" : "tech-part"} group="tech-part" title={title} count={count} open={open}>
+      {children}
+    </Fold>
+  );
 
   return (
     <div className="tech-choices">
-      <p className="tech-state">
-        {view.validatedAt ? (
-          <span className="badge verified">
-            Validés par {view.validatedBy} le {formatDateTime(view.validatedAt)}
-          </span>
-        ) : (
-          <strong>{view.saved ? "À valider" : "À renseigner"}</strong>
-        )}
-        <span className="muted">
-          Tout s&apos;enregistre quand vous quittez un champ.
-          {view.updatedAt &&
-            ` Dernière modification : ${view.updatedBy}, le ${formatDateTime(view.updatedAt)}.`}
+      <div className="card-head">
+        <span>
+          {view.validatedAt ? (
+            <span className="badge verified">
+              Validés par {view.validatedBy} le {formatDateTime(view.validatedAt)}
+            </span>
+          ) : (
+            <span className="muted">
+              {view.analysisDone
+                ? "Rempli depuis le DCE : vérifiez, complétez, puis validez. ✓ montre la page lue."
+                : "Remplissez chaque partie, puis validez."}
+            </span>
+          )}
         </span>
-      </p>
-      {!view.hasFile && (
-        <p className="banner info">
-          Pas de DCE déposé : renseignez les choix à la main. Ils se modifient à
-          tout moment.
-        </p>
-      )}
-      {view.analysisDone && (
-        <p className="hint">
-          <span className="ai-mark">IA</span> marque ce qui a été lu dans le DCE
-          et reste à vérifier ; ✓ montre la page.{" "}
-          <button
-            type="button"
-            className="link-button"
-            disabled={busy}
-            title="Sans nouvel appel à l'IA, donc gratuit. Rien de ce que vous avez écrit n'est changé."
-            onClick={prefill}
-          >
-            Remplir les champs vides depuis la fiche IA
-          </button>
-        </p>
-      )}
+        <span className="tech-actions">
+          {view.analysisDone && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              title="Remplit les champs vides depuis la fiche IA. Gratuit, et rien de ce que vous avez écrit n'est changé."
+              onClick={() =>
+                run(async () => {
+                  const { added } = await prefillTechnicalChoices(tenderId);
+                  setNotice(
+                    added > 0 ? `${added} élément(s) repris de la fiche IA, à vérifier.` : "Rien de nouveau dans la fiche IA.",
+                  );
+                })
+              }
+            >
+              Reprendre la fiche IA
+            </button>
+          )}
+          {view.saved && !view.validatedAt && (
+            <button
+              type="button"
+              className="primary"
+              disabled={busy}
+              onClick={() => run(() => validateTechnicalChoices(tenderId))}
+            >
+              Valider les choix techniques
+            </button>
+          )}
+        </span>
+      </div>
+      {!view.hasFile && <p className="banner info">Pas de DCE déposé : renseignez les choix à la main.</p>}
       {notice && <p className="banner info">{notice}</p>}
       {error && <p className="banner error">{error}</p>}
 
-      <Fold
-        className="tech-part"
-        open
-        title={pv ? "1. Installation et quantités" : "1. Quantités clés"}
-        count={
-          pv &&
-          (choices.requestedKwc !== null
+      {part(
+        pv ? "Installation et quantités" : "Quantités clés",
+        !pv
+          ? view.quantities.length === 0
+            ? "à renseigner"
+            : `${view.quantities.length}`
+          : choices.requestedKwc !== null
             ? `${decimal.format(choices.requestedKwc)} kWc demandés`
             : view.powers.length > 1
-              ? `puissance à trancher : ${view.powers.length} valeurs dans le DCE`
-              : "puissance à renseigner")
-        }
-      >
-        {pv && (
-          <>
-            <div className="tech-grid">
-              {choice("requestedKwc", "Puissance demandée (kWc)", {
-                children: (fill) =>
-                  view.powers.length > 0 && (
-                    <div className="tech-picks">
-                      <span className="muted">Dans le DCE :</span>
+              ? "puissance à choisir"
+              : "puissance à renseigner",
+        pv ? choices.requestedKwc === null : view.quantities.length === 0,
+        <>
+          {pv && (
+            <>
+              <Choices
+                tenderId={tenderId}
+                view={view}
+                title="Installation"
+                fields={INSTALLATION}
+                empty={{
+                  requestedKwc: view.powers.length > 0 && (
+                    <span className="tech-picks">
+                      <span className="muted">Le DCE en donne {view.powers.length}, choisissez :</span>
                       {view.powers.map((power) => (
                         <button
                           key={power.kwc}
                           type="button"
                           className="filter-chip"
                           title={power.source}
-                          onClick={() => fill(shown(power.kwc))}
+                          disabled={busy}
+                          onClick={() => run(() => saveChoices(tenderId, { requestedKwc: power.kwc }))}
                         >
                           {decimal.format(power.kwc)}
                         </button>
                       ))}
-                    </div>
+                    </span>
                   ),
-              })}
-              {choice("yieldKwhKwc", "Productible (kWh/kWc/an)")}
-              {choice("productionMwh", "Production annoncée (MWh/an)")}
-              {choice("valorisation", "Valorisation de l'énergie", { options: VALORISATION_LABELS })}
-              {choice("roof", "Toiture et support", {
-                placeholder: "Bac acier, toiture terrasse, ombrière ; pose, avis technique…",
-              })}
-            </div>
-            <h4>Pans de toiture</h4>
-            {lines("PLANE", view.planes)}
-            <h4>Quantités clés</h4>
-          </>
-        )}
-        <p className="hint">Ce qui fait le chiffrage : longueurs de câbles, nombre de points, surfaces…</p>
-        {lines("QUANTITY", view.quantities)}
-      </Fold>
+                }}
+              />
+              <h4>Pans de toiture</h4>
+              {lines("PLANE", view.planes)}
+              <h4>Quantités clés</h4>
+            </>
+          )}
+          {lines("QUANTITY", view.quantities)}
+        </>,
+        true,
+      )}
 
-      <Fold
-        className="tech-part"
-        title="2. Matériel retenu"
-        count={
-          view.equipment.length === 0
-            ? "rien de choisi"
-            : [
-                `${view.equipment.length} référence${view.equipment.length > 1 ? "s" : ""}`,
-                sizing.installedKwc !== null && `${decimal.format(sizing.installedKwc)} kWc`,
-                sizing.warnings.length > 0 && `${sizing.warnings.length} point${sizing.warnings.length > 1 ? "s" : ""} à voir`,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-        }
-      >
-        <div className="tech-grid">{choice("notes", "Matériel étudié dans le DCE et remarques de GPE")}</div>
-        <EquipmentSection
-          tenderId={tenderId}
-          cited={cited}
-          details={{
-            of: (sheetId) => {
+      {part(
+        "Matériel retenu",
+        view.equipment.length === 0
+          ? "à choisir"
+          : [
+              `${view.equipment.length} référence${view.equipment.length > 1 ? "s" : ""}`,
+              sizing.installedKwc !== null && `${decimal.format(sizing.installedKwc)} kWc`,
+              sizing.warnings.length > 0 && `${sizing.warnings.length} point${sizing.warnings.length > 1 ? "s" : ""} à voir`,
+            ]
+              .filter(Boolean)
+              .join(" · "),
+        view.equipment.length === 0 || sizing.warnings.length > 0,
+        <>
+          <EquipmentSection
+            tenderId={tenderId}
+            cited={cited}
+            details={(sheetId) => {
               const item = byId.get(sheetId);
-              return item ? (
-                <EquipmentDetail
-                  key={sheetId}
-                  tenderId={tenderId}
-                  item={item}
-                  planeModules={modules.length === 1 && modules[0] === item ? sizing.planeModules : null}
-                  onError={setError}
-                />
-              ) : null;
-            },
-          }}
-        />
-        {pv && <Sizing view={view} />}
-      </Fold>
+              const unit = item && unitOf(item);
+              return (
+                <>
+                  <td>{item?.quantity ? decimal.format(item.quantity) : <span className="muted">À renseigner</span>}</td>
+                  <td>{unit && item.unitPower !== null ? `${decimal.format(item.unitPower)} ${unit}` : <span className="muted">—</span>}</td>
+                  <td>{item?.note ?? <span className="muted">—</span>}</td>
+                  <td className="row-actions">
+                    <button type="button" className="secondary" disabled={!item} onClick={() => setDetailed(sheetId)}>
+                      Modifier
+                    </button>
+                  </td>
+                </>
+              );
+            }}
+          />
+          {detailedItem && (
+            <EquipmentDialog
+              tenderId={tenderId}
+              item={detailedItem}
+              planeModules={modules.length === 1 && modules[0] === detailedItem ? sizing.planeModules : null}
+              onClose={() => setDetailed(null)}
+            />
+          )}
+          {pv && <Sizing view={view} />}
+          <Choices tenderId={tenderId} view={view} title="Remarques" fields={[]} copied="notes" />
+        </>,
+      )}
 
-      <TechnicalItems tenderId={tenderId} title="3. Prestations du DPGF" />
+      <TechnicalItems tenderId={tenderId} title="Prestations du DPGF" />
 
-      <Fold
-        className="tech-part"
-        title="4. Exigences du DCE"
-        count={
-          view.requirements.length === 0 ? "aucune" : `${view.requirements.length} dont ${toCheck} à vérifier`
-        }
-      >
-        <p className="hint">
-          Dites pour chacune si votre matériel la respecte : la réponse sert au
-          mémoire et à la demande d&apos;agrément.
-        </p>
-        {lines("REQUIREMENT", view.requirements)}
-      </Fold>
+      {part(
+        "Exigences du DCE",
+        view.requirements.length === 0
+          ? "aucune"
+          : toCheck > 0
+            ? `${toCheck} à vérifier sur ${view.requirements.length}`
+            : `${view.requirements.length} vérifiée${view.requirements.length > 1 ? "s" : ""}`,
+        toCheck > 0,
+        <>
+          <p className="hint">Votre matériel la respecte ? L&apos;état et la réponse servent au mémoire et à la demande d&apos;agrément.</p>
+          {lines("REQUIREMENT", view.requirements)}
+        </>,
+      )}
 
-      <Fold
-        className="tech-part"
-        title="5. Chantier"
-        count={`${site.filter((field) => choices[field] !== null).length} rubrique(s) remplie(s) sur ${site.length}`}
-      >
-        <div className="tech-grid">
-          {choice("constraints", "Contraintes du projet", {
-            placeholder: "Site en exploitation, emplacement imposé, coupures…",
-          })}
-          {choice("siteAccess", "Site et accès", { placeholder: "Horaires, accès des véhicules, stockage…" })}
-          {choice("safety", "Sécurité et levage", {
-            placeholder: "Travaux en hauteur, ligne de vie, nacelle, consignation…",
-          })}
-          {choice("subcontracting", "Sous-traitance", {
-            placeholder: "Lots ou tâches sous-traités, qualifications exigées…",
-          })}
-          {choice("planning", "Hypothèses de planning", { placeholder: "Durées, période, phasage…" })}
-        </div>
-      </Fold>
+      {part(
+        "Chantier",
+        `${SITE.filter((field) => choices[field] !== null).length} sur ${SITE.length} renseignés`,
+        SITE.every((field) => choices[field] === null),
+        <Choices tenderId={tenderId} view={view} title="Organisation prévue par GPE" fields={SITE} copied="constraints" />,
+      )}
 
-      <Fold
-        className="tech-part"
-        title="6. Questions à l'acheteur"
-        count={view.questions.length === 0 ? "aucune" : `${toAsk} à poser`}
-      >
-        <p className="hint">À poser avant la date limite des questions ; notez la réponse reçue.</p>
-        {lines("QUESTION", view.questions)}
-      </Fold>
-
-      {view.saved && !view.validatedAt && (
-        <div className="form-actions">
-          <button type="button" className="primary" disabled={busy} onClick={validate}>
-            Valider les choix techniques
-          </button>
-        </div>
+      {part(
+        "Questions à l'acheteur",
+        view.questions.length === 0 ? "aucune" : toAsk > 0 ? `${toAsk} à poser` : `${view.questions.length} posée${view.questions.length > 1 ? "s" : ""}`,
+        toAsk > 0,
+        lines("QUESTION", view.questions),
       )}
     </div>
   );

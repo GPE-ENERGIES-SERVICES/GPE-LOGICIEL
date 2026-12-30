@@ -232,6 +232,11 @@ export type PricingSettings = FeeRates & {
   vatRate: number;
   /** Annual rate updating the prices of the library from their year: 0.03 for 3 % a year. */
   priceIndexRate: number;
+  /** The change of the prices at the aggressive and cautious levels: -0.1 for 10 % below. */
+  aggressiveRate: number;
+  cautiousRate: number;
+  /** Gross margin under which the aggressive level is refused. */
+  minMarginRate: number;
   coefficients: Record<ComponentType, number>;
   updatedBy: string | null;
   updatedAt: string;
@@ -390,12 +395,12 @@ export type OfferImport = {
 export type Suggestion = {
   id: number;
   itemId: number | null;
-  kind: "SUPPLY" | "LABOR" | "CHECK" | "PRICE";
+  kind: "SUPPLY" | "LABOR" | "CHECK" | "PRICE" | "COST";
   /** LABOR: the rate of GPE the hours per unit (quantity) are counted at. */
   rateCode?: string | null;
   offerId: number | null;
   quantity: number | null;
-  /** PRICE: the line of the price library and its price brought to this year. */
+  /** PRICE: the line of the price library and its price brought to this year. COST: its purchase price (hours in quantity). */
   libraryItemId?: number | null;
   price?: number | null;
   text: string;
@@ -404,6 +409,17 @@ export type Suggestion = {
   createdAt: string;
   decidedBy: string | null;
   decidedAt: string | null;
+};
+
+/** The estimate at a level of prices; its margin is null while no line has a known cost. */
+export type PriceStance = {
+  level: "AGGRESSIVE" | "NORMAL" | "CAUTIOUS" | "CUSTOM";
+  /** Against the normal level; null when the coefficients set by hand do not all move alike. */
+  rate: number | null;
+  totalHt: number;
+  marginRate: number | null;
+  belowMinimum: boolean;
+  current: boolean;
 };
 
 export type AssistantAvailability = { available: boolean; message: string };

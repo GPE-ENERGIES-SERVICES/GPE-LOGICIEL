@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import {
   COMPONENT_TYPE_LABELS,
@@ -18,6 +18,7 @@ import {
   percentInput,
   textOrNull,
 } from "@/lib/estimate";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { useAiRun } from "@/components/AiProgress";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -52,11 +53,14 @@ import type {
   SupplierPriceLine,
 } from "@/types/estimate";
 
+import { useSeesCosts } from "@/components/CostsOnly";
+
 import { AvailabilityLine } from "./ComponentsPanel";
 import { EstimateGrid } from "./EstimateGrid";
+import { EstimateSaleView } from "./EstimateSaleView";
 import { EstimateSummary } from "./EstimateSummary";
 
-type Panel = "import" | "settings" | "history" | "supplier" | null;
+type Panel = "prices" | "checks" | "import" | "settings" | "history" | "supplier" | null;
 
 /**
  * An estimate: its items as in the price schedule, the costs of each item,
@@ -65,31 +69,62 @@ type Panel = "import" | "settings" | "history" | "supplier" | null;
  */
 export function EstimateEditor({ id }: { id: number }) {
   const router = useRouter();
+  const seesCosts = useSeesCosts();
   const loaded = useLoader(() => getEstimate(id), String(id));
-  const rates = useLoader(() => getRates(), "rates");
+  const rates = useLoader(() => (seesCosts ? getRates() : Promise.resolve([])), "rates");
   const assistant = useLoader(() => getAssistant(), "assistant");
   const connectors = useLoader(
-    () => getSupplierConnectors(),
+    () => (seesCosts ? getSupplierConnectors() : Promise.resolve([])),
     "supplier-connectors",
   );
   // Bumped after each change: the journal and the proposals are read again.
   const [revision, setRevision] = useState(0);
-  const events = useLoader(() => getEstimateEvents(id), `${id}#${revision}`);
-  const suggestions = useLoader(() => getSuggestions(id), `${id}#${revision}`);
+  const events = useLoader(() => (seesCosts ? getEstimateEvents(id) : Promise.resolve([])), `${id}#${revision}`);
+  const suggestions = useLoader(() => (seesCosts ? getSuggestions(id) : Promise.resolve([])), `${id}#${revision}`);
   const [saved, setSaved] = useState<Estimate | null>(null);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
   const [revising, setRevising] = useState(false);
   const [extraCosts, setExtraCosts] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The table and its summary alone on the whole screen; Échap leaves it.
+  const [summaryHidden, setSummaryHidden] = useState(false);
+  const [fullScreen, setFullScreen] = useState(false);
+  useEffect(() => {
+    if (!fullScreen) {
+      return;
+    }
+    const left = () => {
+      if (!document.fullscreenElement) {
+        setFullScreen(false);
+      }
+    };
+    // Échap first closes a window opened over the table.
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
+        setFullScreen(false);
+      }
+    };
+    document.addEventListener("fullscreenchange", left);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("fullscreenchange", left);
+      document.removeEventListener("keydown", key);
+      if (document.fullscreenElement) {
+        document.exitFullscreen();
+      }
+    };
+  }, [fullScreen]);
   const libraryAi = useAiRun(
     "ESTIMATE_PRICE",
     "Thomas cherche les prix dans la bibliothèque…",
+    "Pré-chiffrage, prix de la bibliothèque",
   );
-  const reviewAi = useAiRun("ESTIMATE_REVIEW", "Thomas relit le chiffrage…");
+  const reviewAi = useAiRun("ESTIMATE_REVIEW", "Thomas relit le chiffrage…", "Relecture");
   const draftAi = useAiRun(
     "ESTIMATE_DRAFT",
     "Thomas chiffre les postes sans coût…",
+    "Pré-chiffrage, postes restants",
   );
   // The latest of what this screen saved and what was reloaded (a change made in the technical choices).
   const estimate =
@@ -104,6 +139,10 @@ export function EstimateEditor({ id }: { id: number }) {
   }
   if (!estimate) {
     return <p className="page-message">Chargement…</p>;
+  }
+
+  if (!seesCosts) {
+    return <EstimateSaleView estimate={estimate} />;
   }
 
   const editable = estimate.status === "DRAFT";
@@ -140,10 +179,17 @@ export function EstimateEditor({ id }: { id: number }) {
   );
   const prices = (suggestions.data ?? []).filter(
     (suggestion) =>
-      suggestion.kind === "PRICE" && suggestion.status === "PENDING",
+      (suggestion.kind === "PRICE" || suggestion.kind === "COST") &&
+      suggestion.status === "PENDING",
   );
-  const show = (name: Panel) =>
-    setPanel((current) => (current === name ? null : name));
+  const show = (name: Panel) => {
+    setError(null);
+    setPanel(name);
+  };
+
+  // A list of proposals closes with its last one.
+  const shown =
+    (panel === "prices" && prices.length === 0) || (panel === "checks" && checks.length === 0) ? null : panel;
 
   return (
     <article className="estimate-page">
@@ -206,14 +252,6 @@ export function EstimateEditor({ id }: { id: number }) {
             Nouvelle version
           </button>
         )}
-        {editable && (
-          <button type="button" onClick={() => setRevising(true)}>
-            Révision marge
-          </button>
-        )}
-        <button type="button" onClick={() => setExtraCosts(true)}>
-          Frais chantier
-        </button>
         {!DEMO_DATA && (
           <a className="button" href={estimateExportUrl(estimate.id)} download>
             Exporter Excel
@@ -223,7 +261,6 @@ export function EstimateEditor({ id }: { id: number }) {
         {editable && (
           <button
             type="button"
-            aria-pressed={panel === "import"}
             onClick={() => show("import")}
           >
             Importer un DPGF
@@ -232,42 +269,16 @@ export function EstimateEditor({ id }: { id: number }) {
         {editable && (
           <button
             type="button"
-            aria-pressed={panel === "settings"}
-            onClick={() => show("settings")}
-          >
-            TVA {formatRate(estimate.vatRate)}
-          </button>
-        )}
-        {editable &&
-          connectors.data?.some((connector) => connector.available) && (
-            <button
-              type="button"
-              aria-pressed={panel === "supplier"}
-              onClick={() => show("supplier")}
-            >
-              Actualiser les prix fournisseurs
-            </button>
-          )}
-        <button
-          type="button"
-          className="secondary"
-          aria-pressed={panel === "history"}
-          onClick={() => show("history")}
-        >
-          Historique
-        </button>
-        {editable && (
-          <button
-            type="button"
             className="primary"
             disabled={busy}
-            title="Thomas, le chiffreur : pour chaque ligne sans prix, le même ouvrage de la bibliothèque GPE (trouvé par le logiciel, l'IA pour les cas ambigus), puis les fournitures des catalogues et la main-d'œuvre aux taux GPE. Chaque proposition est à accepter ; les prix viennent de la bibliothèque, des catalogues et des taux, jamais de l'IA."
+            title="Thomas, le chiffreur : pour chaque ligne sans prix, ce qu'elle coûte d'habitude dans vos devis, ramené à la taille du chantier ; sinon le même ouvrage de la bibliothèque ; l'IA seulement pour le reste. Chaque proposition est à accepter, et l'IA ne donne jamais de prix."
             onClick={() =>
               run(async () => {
                 await libraryAi.track(() => suggestLibraryPrices(estimate.id));
                 if (aiAvailable) {
                   await draftAi.track(() => draftEstimateWithAi(estimate.id));
                 }
+                show("prices");
               })
             }
           >
@@ -290,6 +301,46 @@ export function EstimateEditor({ id }: { id: number }) {
             Relecture par Thomas
           </button>
         )}
+        <details
+          className="more-menu"
+          onClick={(event) => {
+            // A choice made closes it.
+            if ((event.target as HTMLElement).closest("button")) {
+              event.currentTarget.open = false;
+            }
+          }}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) {
+              event.currentTarget.open = false;
+            }
+          }}
+        >
+          <summary className="button">Plus</summary>
+          <div className="more-menu-list">
+        {editable && (
+          <button
+            type="button"
+            onClick={() => show("settings")}
+          >
+            TVA {formatRate(estimate.vatRate)}
+          </button>
+        )}
+        {editable &&
+          connectors.data?.some((connector) => connector.available) && (
+            <button
+              type="button"
+              onClick={() => show("supplier")}
+            >
+              Actualiser les prix fournisseurs
+            </button>
+          )}
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => show("history")}
+        >
+          Historique
+        </button>
         {editable && (
           <button
             type="button"
@@ -310,6 +361,8 @@ export function EstimateEditor({ id }: { id: number }) {
             Supprimer
           </button>
         )}
+          </div>
+        </details>
       </div>
       {editable &&
         rates.data &&
@@ -321,30 +374,50 @@ export function EstimateEditor({ id }: { id: number }) {
             <Link href="/estimate-settings">Paramètres du chiffrage</Link>.
           </p>
         )}
-      {draftAi.view}
-      {libraryAi.view}
-      {reviewAi.view}
+      <div className="sheet-ai">
+        {libraryAi.view}
+        {draftAi.view}
+        {reviewAi.view}
+      </div>
 
       {panel === "import" && editable && (
-        <div className="sheet-panel">
-          <ImportForm estimate={estimate} onImported={changed} />
-        </div>
+        <SettingsDialog title="Importer un DPGF" onClose={() => show(null)} wide>
+          <div className="settings-dialog-body">
+          <ImportForm
+            estimate={estimate}
+            onImported={(next) => {
+              changed(next);
+              setPanel(null);
+            }}
+          />
+          </div>
+        </SettingsDialog>
       )}
       {panel === "settings" && editable && (
-        <div className="sheet-panel">
-          <SettingsForm estimate={estimate} onSaved={changed} />
+        <SettingsDialog title="TVA et coefficients" onClose={() => show(null)} wide>
+          <div className="settings-dialog-body">
+          {error && <p className="banner error">{error}</p>}
+          <SettingsForm
+            estimate={estimate}
+            onSaved={(next) => {
+              changed(next);
+              setPanel(null);
+            }}
+          />
           <button
             type="button"
             className="secondary"
             disabled={busy}
-            onClick={() => run(() => copyRatesAgain(estimate.id))}
+            onClick={() => run(() => copyRatesAgain(estimate.id), () => setPanel(null))}
           >
             Recopier les taux GPE actuels dans le détail
           </button>
-        </div>
+          </div>
+        </SettingsDialog>
       )}
       {panel === "supplier" && editable && (
-        <div className="sheet-panel">
+        <SettingsDialog title="Prix des fournisseurs" onClose={() => show(null)} wide>
+          <div className="settings-dialog-body">
           <SupplierPricesPanel
             estimate={estimate}
             onCopied={(next) => {
@@ -352,10 +425,12 @@ export function EstimateEditor({ id }: { id: number }) {
               setPanel(null);
             }}
           />
-        </div>
+          </div>
+        </SettingsDialog>
       )}
       {panel === "history" && (
-        <div className="sheet-panel">
+        <SettingsDialog title="Historique" onClose={() => show(null)}>
+          <div className="settings-dialog-body">
           {events.data && events.data.length > 0 ? (
             <ul className="plain-list">
               {events.data.map((event) => (
@@ -372,35 +447,34 @@ export function EstimateEditor({ id }: { id: number }) {
           ) : (
             <p className="muted">Aucun événement.</p>
           )}
-        </div>
+          </div>
+        </SettingsDialog>
       )}
-      {error && <p className="banner error">{error}</p>}
+      {error && shown === null && <p className="banner error">{error}</p>}
 
-      {prices.length > 0 && (
-        <div className="sheet-panel">
-          <strong>
-            Prix proposés depuis la bibliothèque ({prices.length})
-          </strong>
-          <span className="muted">
-            {" "}
-            · rien n&apos;est appliqué sans votre accord
-          </span>
-          {editable && (
-            <button
-              type="button"
-              className="secondary"
-              disabled={busy}
-              onClick={async () => {
-                for (const proposal of prices) {
-                  if (!(await run(() => acceptSuggestion(proposal.id)))) {
-                    break;
+      {shown === "prices" && (
+        <SettingsDialog title="Prix proposés par Thomas" onClose={() => show(null)} wide>
+          <div className="settings-dialog-body">
+          {error && <p className="banner error">{error}</p>}
+          <p className="muted">
+            Rien n&apos;est appliqué sans votre accord.
+            {editable && (
+              <button
+                type="button"
+                className="primary"
+                disabled={busy}
+                onClick={async () => {
+                  for (const proposal of prices) {
+                    if (!(await run(() => acceptSuggestion(proposal.id)))) {
+                      break;
+                    }
                   }
-                }
-              }}
-            >
-              Tout accepter
-            </button>
-          )}
+                }}
+              >
+                Tout accepter ({prices.length})
+              </button>
+            )}
+          </p>
           <table>
             <tbody>
               {prices.map((proposal) => {
@@ -425,7 +499,23 @@ export function EstimateEditor({ id }: { id: number }) {
                       </div>
                     </td>
                     <td className="number nowrap">
-                      {formatMoney(proposal.price)}
+                      {proposal.kind === "COST" ? (
+                        <>
+                          {proposal.price === null
+                            ? "matériel à chiffrer"
+                            : `${formatMoney(proposal.price)} d'achat`}
+                          {proposal.quantity ? (
+                            <div className="small muted">
+                              {formatNumber(proposal.quantity)} h par unité
+                            </div>
+                          ) : null}
+                        </>
+                      ) : (
+                        <>
+                          {formatMoney(proposal.price)}
+                          <div className="small muted">prix de vente ancien</div>
+                        </>
+                      )}
                     </td>
                     <td className="row-actions">
                       {editable && (
@@ -458,57 +548,78 @@ export function EstimateEditor({ id }: { id: number }) {
               })}
             </tbody>
           </table>
-        </div>
+          </div>
+        </SettingsDialog>
+      )}
+      {shown === "checks" && (
+        <SettingsDialog title="Remarques de l'IA" onClose={() => show(null)} wide>
+          <div className="settings-dialog-body">
+          {error && <p className="banner error">{error}</p>}
+          <p className="muted">
+            Ce que l&apos;IA conseille de vérifier avant de rendre l&apos;offre. « Vu » retire la remarque ; aucun prix ne change.
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  for (const check of checks) {
+                    await acceptSuggestion(check.id);
+                  }
+                })
+              }
+            >
+              Tout marquer comme vu
+            </button>
+          </p>
+          <table>
+            <tbody>
+              {checks.map((check) => {
+                const item = estimate.items.find((candidate) => candidate.id === check.itemId);
+                return (
+                  <tr key={check.id}>
+                    <td>
+                      {item && <strong>{`${item.reference ?? `Ligne ${item.position}`} ${item.designation}`}</strong>}
+                      <div>{check.text}</div>
+                    </td>
+                    <td className="row-actions">
+                      <button
+                        type="button"
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() => run(() => acceptSuggestion(check.id))}
+                      >
+                        Vu
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          </div>
+        </SettingsDialog>
       )}
 
-      {checks.length > 0 && (
-        <div className="sheet-panel">
-          <strong>Points à vérifier signalés par l&apos;IA</strong>
-          <ul className="plain-list">
-            {checks.map((check) => {
-              const item = estimate.items.find(
-                (candidate) => candidate.id === check.itemId,
-              );
-              return (
-                <li key={check.id}>
-                  {item && (
-                    <strong>
-                      {item.reference ?? `Ligne ${item.position}`} :{" "}
-                    </strong>
-                  )}
-                  {check.text}{" "}
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => run(() => acceptSuggestion(check.id))}
-                  >
-                    Vu
-                  </button>
-                  <button
-                    type="button"
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() => run(() => rejectSuggestion(check.id))}
-                  >
-                    Sans objet
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      )}
-
-      {(estimate.incompleteItems > 0 || estimate.itemsToCheck > 0) && (
-        <p className="sheet-status">
-          {estimate.incompleteItems > 0 &&
-            `${estimate.incompleteItems} ligne(s) sans montant (prix ou quantité manquant). `}
-          {estimate.itemsToCheck > 0 &&
-            `${estimate.itemsToCheck} ligne(s) importée(s) à vérifier.`}
-        </p>
-      )}
-      <div className="estimate-layout">
+      <p className="sheet-status">
+        {estimate.incompleteItems > 0 && (
+          <span className="error">
+            {estimate.incompleteItems} ligne(s) sans montant (prix ou quantité manquant).
+          </span>
+        )}
+        {estimate.itemsToCheck > 0 && <span>{estimate.itemsToCheck} ligne(s) à vérifier.</span>}
+        {prices.length > 0 && (
+          <button type="button" className="primary" onClick={() => show("prices")}>
+            Voir les {prices.length} prix proposés
+          </button>
+        )}
+        {checks.length > 0 && (
+          <button type="button" className="secondary" onClick={() => show("checks")}>
+            Remarques de l&apos;IA ({checks.length})
+          </button>
+        )}
+      </p>
+      <div className={`estimate-layout${summaryHidden ? " summary-hidden" : ""}${fullScreen ? " full-screen" : ""}`}>
         <div className="estimate-main">
           <EstimateGrid
             estimate={estimate}
@@ -518,17 +629,38 @@ export function EstimateEditor({ id }: { id: number }) {
             suggestions={suggestions.data ?? []}
             onChanged={changed}
             onSuggestions={() => setRevision((value) => value + 1)}
+            actions={
+              <span className="estimate-view">
+                <button type="button" className="secondary" onClick={() => setSummaryHidden(!summaryHidden)}>
+                  {summaryHidden ? "Afficher le récapitulatif" : "Masquer le récapitulatif"}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => {
+                    setFullScreen(!fullScreen);
+                    if (!fullScreen) {
+                      // Refused by the browser, the table still fills its window.
+                      document.documentElement.requestFullscreen().catch(() => undefined);
+                    }
+                  }}
+                >
+                  {fullScreen ? "Quitter le plein écran" : "Plein écran"}
+                </button>
+              </span>
+            }
           />
         </div>
-        <EstimateSummary
+        {!summaryHidden && <EstimateSummary
           estimate={estimate}
           editable={editable}
           revising={revising}
           onRevising={setRevising}
+          onCoefficients={() => show("settings")}
           extraCosts={extraCosts}
           onExtraCosts={setExtraCosts}
           onChanged={changed}
-        />
+        />}
       </div>
 
     </article>
@@ -702,7 +834,7 @@ function SettingsForm({
   return (
     <form onSubmit={submit} key={estimate.updatedAt}>
       <div className="form-grid">
-        <label>
+        <label className="wide">
           Libellé
           <input
             name="label"
@@ -710,6 +842,8 @@ function SettingsForm({
             defaultValue={estimate.label ?? ""}
           />
         </label>
+      </div>
+      <div className="number-grid">
         <label>
           TVA (%)
           <input

@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import eu.gpefrance.tenders.notification.NotificationService.Choices;
-import eu.gpefrance.tenders.notification.NotificationService.Frequency;
 import eu.gpefrance.tenders.notification.NotificationService.Settings;
 import eu.gpefrance.tenders.user.AppUserPrincipal;
 import jakarta.validation.Valid;
@@ -31,8 +30,7 @@ public class NotificationController {
 		this.service = service;
 	}
 
-	public record Request(@Email @Size(max = 255) String email, @Min(1) @Max(365) Integer expiryDays,
-			Frequency alertFrequency) {
+	public record Request(@Email @Size(max = 255) String email, @Min(1) @Max(365) Integer expiryDays) {
 	}
 
 	@GetMapping("/settings")
@@ -42,7 +40,7 @@ public class NotificationController {
 
 	@PutMapping("/settings")
 	public Settings change(@Valid @RequestBody Request request, @AuthenticationPrincipal AppUserPrincipal user) {
-		return service.change(user.id(), new Choices(request.email(), request.expiryDays(), request.alertFrequency()));
+		return service.change(user.id(), new Choices(request.email(), request.expiryDays()));
 	}
 
 	@PostMapping("/test")

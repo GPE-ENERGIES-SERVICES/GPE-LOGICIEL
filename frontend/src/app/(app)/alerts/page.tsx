@@ -2,17 +2,20 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Fragment, Suspense, useState } from "react";
 
 import { AlertForm } from "@/components/AlertForm";
 import { ACTIVITY_LABELS, formatAmount, formatDateTime, MARKET_TYPE_LABELS } from "@/lib/format";
 import { alertResultsHref } from "@/lib/navigation";
+import { describeDepartments } from "@/lib/regions";
 import { NotConnected } from "@/components/NotConnected";
 import { useLoader } from "@/lib/useLoader";
-import { createAlert, deleteAlert, getAlerts, markAlertViewed, updateAlert } from "@/services/alertApi";
+import { createAlert, deleteAlert, getAlerts, markAlertViewed, setAlertMailDays, updateAlert } from "@/services/alertApi";
 import { available } from "@/services/http";
 import type { AlertInput, AlertSummary } from "@/types/alert";
 import type { MarketType } from "@/types/tender";
+
+const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 
 const EMPTY: AlertInput = {
   name: "",
@@ -82,7 +85,7 @@ function Criteria({ alert }: { alert: AlertSummary }) {
   const rows: [string, string | null][] = [
     ["Mots-clés", alert.keywords.join(", ")],
     ["Région", alert.region],
-    ["Départements", alert.departments.join(", ")],
+    ["Départements", describeDepartments(alert.departments)],
     ["Type de marché", alert.marketTypes.map((type) => MARKET_TYPE_LABELS[type]).join(", ")],
     ["Types de travaux", alert.activities.map((code) => ACTIVITY_LABELS[code] ?? code).join(", ")],
     ["Codes CPV", alert.cpvPrefixes.join(", ")],
@@ -105,7 +108,6 @@ function Criteria({ alert }: { alert: AlertSummary }) {
 function AlertItem({ alert, onEdit, onChanged }: { alert: AlertSummary; onEdit: () => void; onChanged: () => void }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const run = async (action: () => Promise<unknown>) => {
@@ -142,6 +144,12 @@ function AlertItem({ alert, onEdit, onChanged }: { alert: AlertSummary; onEdit: 
         <strong>{plural(alert.newCount, "nouvelle consultation", "nouvelles consultations")}</strong>
         {alert.lastViewedAt ? ` depuis votre dernière visite le ${formatDateTime(alert.lastViewedAt)}` : ""}
         <span className="muted"> · {plural(alert.matchCount, "consultation en cours", "consultations en cours")}</span>
+        {(alert.upcomingCount ?? 0) > 0 && (
+          <>
+            <span className="muted"> · </span>
+            <Link href={`/upcoming?outsideCriteria=true&alert=${alert.id}`}>{alert.upcomingCount} AO à venir</Link>
+          </>
+        )}
       </p>
       {(alert.indeterminateCount ?? 0) > 0 && (
         <p className="hint">
@@ -151,6 +159,32 @@ function AlertItem({ alert, onEdit, onChanged }: { alert: AlertSummary; onEdit: 
       )}
       {alert.evaluating && <p className="hint">Résultats en cours de recalcul après une modification.</p>}
       <Criteria alert={alert} />
+      {alert.active && (
+        <fieldset className="mail-days" disabled={busy}>
+          <legend>Recevoir les nouveautés par mail le</legend>
+          <div className="checkboxes">
+            {DAYS.map((day, index) => {
+              const days = alert.mailDays ?? [];
+              const value = index + 1;
+              return (
+                <label key={day} className="inline" title={day}>
+                  <input
+                    type="checkbox"
+                    checked={days.includes(value)}
+                    aria-label={day}
+                    onChange={(event) =>
+                      run(() =>
+                        setAlertMailDays(alert.id, event.target.checked ? [...days, value] : days.filter((other) => other !== value)),
+                      )
+                    }
+                  />
+                  {day.slice(0, 3)}.
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      )}
       {error && <p className="error">{error}</p>}
       <div className="form-actions">
         <button type="button" className="primary" onClick={openResults} disabled={busy}>
@@ -159,29 +193,6 @@ function AlertItem({ alert, onEdit, onChanged }: { alert: AlertSummary; onEdit: 
         <button type="button" onClick={onEdit} disabled={busy}>
           Modifier
         </button>
-        <button
-          type="button"
-          className="secondary"
-          disabled={busy}
-          onClick={() => run(() => updateAlert(alert.id, { ...inputOf(alert), active: !alert.active }))}
-        >
-          {alert.active ? "Désactiver" : "Activer"}
-        </button>
-        {confirming ? (
-          <>
-            <span>Supprimer cette veille ?</span>
-            <button className="primary danger" type="button" disabled={busy} onClick={() => run(() => deleteAlert(alert.id))}>
-              Supprimer
-            </button>
-            <button type="button" className="link-button" onClick={() => setConfirming(false)}>
-              Annuler
-            </button>
-          </>
-        ) : (
-          <button type="button" className="secondary danger" disabled={busy} onClick={() => setConfirming(true)}>
-            Supprimer
-          </button>
-        )}
       </div>
     </section>
   );
@@ -194,6 +205,23 @@ function AlertList() {
   const { data, error, loading, reload } = useLoader(getAlerts, "alerts");
   const [creating, setCreating] = useState(fromList);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const edit = (id: number | null) => {
+    setActionError(null);
+    setEditingId(id);
+  };
+
+  const change = async (action: () => Promise<unknown>) => {
+    setActionError(null);
+    try {
+      await action();
+      setEditingId(null);
+      reload();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Action impossible.");
+    }
+  };
 
   const closeCreation = () => {
     setCreating(false);
@@ -213,15 +241,13 @@ function AlertList() {
       <h1>Mes veilles</h1>
       <p className="muted">
         Recherches enregistrées : les consultations en cours qui correspondent, et les nouvelles depuis votre dernière visite.{" "}
-        <Link href="/settings/notifications">Les recevoir par mail</Link>
+        <Link href="/settings/notifications">Adresse et envoi des mails</Link>
       </p>
-      {!creating && (
         <p>
           <button type="button" className="primary" onClick={() => setCreating(true)}>
             Créer une veille
           </button>
         </p>
-      )}
       {creating && (
         <AlertForm
           title="Nouvelle veille"
@@ -231,17 +257,18 @@ function AlertList() {
           onCancel={closeCreation}
         />
       )}
-      {error && <p className="banner error">{error}</p>}
+      {(error || (actionError && editingId === null)) && <p className="banner error">{actionError ?? error}</p>}
       {loading && !data && <p className="page-message">Chargement…</p>}
       {data?.length === 0 && !creating && (
         <p className="page-message">
           Aucune veille. Créez-en une, ou enregistrez une recherche depuis la page Appels d&apos;offres.
         </p>
       )}
-      {data?.map((alert) =>
-        editingId === alert.id ? (
+      {data?.map((alert) => (
+        <Fragment key={alert.id}>
+          <AlertItem alert={alert} onEdit={() => edit(alert.id)} onChanged={reload} />
+          {editingId === alert.id && (
           <AlertForm
-            key={alert.id}
             title={`Modifier la veille « ${alert.name} »`}
             initial={inputOf(alert)}
             submitLabel="Enregistrer"
@@ -250,12 +277,34 @@ function AlertList() {
               setEditingId(null);
               reload();
             }}
-            onCancel={() => setEditingId(null)}
+            onCancel={() => edit(null)}
+            actions={
+              <>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => change(() => updateAlert(alert.id, { ...inputOf(alert), active: !alert.active }))}
+                >
+                  {alert.active ? "Désactiver" : "Activer"}
+                </button>
+                <button
+                  type="button"
+                  className="secondary danger"
+                  onClick={() => {
+                    if (window.confirm(`Supprimer la veille « ${alert.name} » ?`)) {
+                      change(() => deleteAlert(alert.id));
+                    }
+                  }}
+                >
+                  Supprimer
+                </button>
+                {actionError && <span className="error">{actionError}</span>}
+              </>
+            }
           />
-        ) : (
-          <AlertItem key={alert.id} alert={alert} onEdit={() => setEditingId(alert.id)} onChanged={reload} />
-        ),
-      )}
+          )}
+        </Fragment>
+      ))}
     </>
   );
 }

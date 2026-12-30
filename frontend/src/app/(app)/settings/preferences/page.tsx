@@ -7,7 +7,7 @@ import { Icon, type IconName } from "@/components/Icon";
 import { PageHead, SettingsCard } from "@/components/PageNav";
 import { chooseAskBox, readAskBox, subscribeAskBox } from "@/lib/askBox";
 import { chooseStartPage, readStartPage, START_PAGES, subscribeStartPage } from "@/lib/startPage";
-import { chooseTheme, readTheme, subscribeTheme, type Theme } from "@/components/ThemeToggle";
+import { chooseTheme, readTheme, subscribeTheme, type Theme } from "@/lib/theme";
 
 const THEMES: { value: Theme; label: string; hint: string; icon: IconName }[] = [
   { value: "light", label: "Clair", hint: "Fond blanc", icon: "sun" },

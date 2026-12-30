@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { usePaged } from "@/components/Pager";
 
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { formatDateTime, lotTitle } from "@/lib/format";
 import { MEMOIR_STATUS_LABELS } from "@/lib/memoir";
 import { useLoader } from "@/lib/useLoader";
@@ -20,6 +21,7 @@ export default function MemoirsPage() {
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<TenderSummary[] | null>(null);
   const [tender, setTender] = useState<TenderDetail | null>(null);
+  const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,89 +58,19 @@ export default function MemoirsPage() {
       <h1>Mémoires techniques</h1>
 
       <section className="card">
-        <h2>Nouveau mémoire</h2>
-        <form onSubmit={create}>
-          <div className="form-grid">
-            <label className="wide">
-              Appel d&apos;offres
-              {tender ? (
-                <span className="memoir-tender-chosen">
-                  {tender.title}{" "}
-                  <button type="button" className="secondary" onClick={() => setTender(null)}>
-                    Changer
-                  </button>
-                </span>
-              ) : (
-                <span className="inline-form memoir-tender-search">
-                  <input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Rechercher par mots de l'objet, acheteur, référence…"
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        search();
-                      }
-                    }}
-                  />
-                  <button type="button" onClick={search} disabled={query.trim().length < 2}>
-                    Chercher
-                  </button>
-                </span>
-              )}
-            </label>
-            {tender && tender.lots.length > 0 && (
-              <label>
-                Lot
-                <select name="lot" defaultValue="">
-                  <option value="">Tous lots</option>
-                  {tender.lots.map((lot) => (
-                    <option key={lot.number} value={lot.number}>
-                      Lot {lot.number}
-                      {lot.title ? ` – ${lotTitle(lot.number, lot.title)}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <label className="wide">
-              Titre
-              <input name="title" maxLength={300} placeholder={tender ? `Mémoire technique – ${tender.title}` : "Titre du mémoire"} />
-            </label>
-          </div>
-          {!tender && found && (
-            <ul className="plain-list memoir-tender-results">
-              {found.length === 0 && <li className="muted">Aucun appel d&apos;offres trouvé.</li>}
-              {found.map((candidate) => (
-                <li key={candidate.id}>
-                  <button
-                    type="button"
-                    className="link-button"
-                    onClick={async () => {
-                      setTender(await getTender(candidate.id));
-                      setFound(null);
-                    }}
-                  >
-                    {candidate.title}
-                  </button>
-                  <span className="muted"> · {candidate.buyer ?? "Acheteur non indiqué"}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="form-actions">
-            <button type="submit" className="primary" disabled={busy}>
-              {busy ? "Création…" : "Créer le mémoire"}
-            </button>
-            <span className="hint">
-              Associé à un appel d&apos;offres, le mémoire peut s&apos;appuyer sur son DCE pour proposer le sommaire.
-            </span>
-          </div>
-        </form>
-        {error && <p className="banner error">{error}</p>}
-      </section>
-
-      <section className="card">
+        <div className="card-head">
+          <h2>Tous les mémoires</h2>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              setError(null);
+              setCreating(true);
+            }}
+          >
+            Nouveau mémoire
+          </button>
+        </div>
         {memoirs.error && <p className="banner error">{memoirs.error}</p>}
         {memoirs.data && memoirs.data.length === 0 && <p className="muted">Aucun mémoire pour l&apos;instant.</p>}
         {memoirs.data && memoirs.data.length > 0 && (
@@ -189,6 +121,92 @@ export default function MemoirsPage() {
         )}
         {paged.pager}
       </section>
+
+      {creating && (
+        <SettingsDialog title="Nouveau mémoire" onClose={() => setCreating(false)} wide>
+          <div className="settings-dialog-body">
+            {error && <p className="banner error">{error}</p>}
+            <form onSubmit={create}>
+              <div className="form-grid">
+                <label className="wide">
+                  Appel d&apos;offres
+                  {tender ? (
+                    <span className="memoir-tender-chosen">
+                      {tender.title}{" "}
+                      <button type="button" className="secondary" onClick={() => setTender(null)}>
+                        Changer
+                      </button>
+                    </span>
+                  ) : (
+                    <span className="inline-form memoir-tender-search">
+                      <input
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        placeholder="Rechercher par mots de l'objet, acheteur, référence…"
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            search();
+                          }
+                        }}
+                      />
+                      <button type="button" onClick={search} disabled={query.trim().length < 2}>
+                        Chercher
+                      </button>
+                    </span>
+                  )}
+                </label>
+                {tender && tender.lots.length > 0 && (
+                  <label>
+                    Lot
+                    <select name="lot" defaultValue="">
+                      <option value="">Tous lots</option>
+                      {tender.lots.map((lot) => (
+                        <option key={lot.number} value={lot.number}>
+                          Lot {lot.number}
+                          {lot.title ? ` – ${lotTitle(lot.number, lot.title)}` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className="wide">
+                  Titre
+                  <input name="title" maxLength={300} placeholder={tender ? `Mémoire technique – ${tender.title}` : "Titre du mémoire"} />
+                </label>
+              </div>
+              {!tender && found && (
+                <ul className="plain-list memoir-tender-results">
+                  {found.length === 0 && <li className="muted">Aucun appel d&apos;offres trouvé.</li>}
+                  {found.map((candidate) => (
+                    <li key={candidate.id}>
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={async () => {
+                          setTender(await getTender(candidate.id));
+                          setFound(null);
+                        }}
+                      >
+                        {candidate.title}
+                      </button>
+                      <span className="muted"> · {candidate.buyer ?? "Acheteur non indiqué"}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="form-actions">
+                <button type="submit" className="primary" disabled={busy}>
+                  {busy ? "Création…" : "Créer le mémoire"}
+                </button>
+                <button type="button" className="secondary" onClick={() => setCreating(false)} disabled={busy}>
+                  Annuler
+                </button>
+              </div>
+            </form>
+          </div>
+        </SettingsDialog>
+      )}
     </div>
   );
 }

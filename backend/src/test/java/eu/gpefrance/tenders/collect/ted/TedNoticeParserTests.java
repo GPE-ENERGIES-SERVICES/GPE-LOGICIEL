@@ -138,15 +138,15 @@ class TedNoticeParserTests {
 
 	@Test
 	void findsTheDepartmentOfAPostCode() {
-		assertThat(TedNoticeParser.departmentOfPostCode("02100")).isEqualTo("02");
-		assertThat(TedNoticeParser.departmentOfPostCode("69269")).isEqualTo("69");
-		assertThat(TedNoticeParser.departmentOfPostCode("20090")).isEqualTo("2A");
-		assertThat(TedNoticeParser.departmentOfPostCode("20200")).isEqualTo("2B");
-		assertThat(TedNoticeParser.departmentOfPostCode("97400")).isEqualTo("974");
-		assertThat(TedNoticeParser.departmentOfPostCode("97500")).isNull();
-		assertThat(TedNoticeParser.departmentOfPostCode("98000")).isNull();
-		assertThat(TedNoticeParser.departmentOfPostCode("L-1234")).isNull();
-		assertThat(TedNoticeParser.departmentOfPostCode(null)).isNull();
+		assertThat(NutsDepartments.ofPostCode("02100")).isEqualTo("02");
+		assertThat(NutsDepartments.ofPostCode("69269")).isEqualTo("69");
+		assertThat(NutsDepartments.ofPostCode("20090")).isEqualTo("2A");
+		assertThat(NutsDepartments.ofPostCode("20200")).isEqualTo("2B");
+		assertThat(NutsDepartments.ofPostCode("97400")).isEqualTo("974");
+		assertThat(NutsDepartments.ofPostCode("97500")).isNull();
+		assertThat(NutsDepartments.ofPostCode("98000")).isNull();
+		assertThat(NutsDepartments.ofPostCode("L-1234")).isNull();
+		assertThat(NutsDepartments.ofPostCode(null)).isNull();
 	}
 
 	@Test

@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.hibernate.annotations.BatchSize;
@@ -420,6 +421,21 @@ public class Tender {
 	private void changeStatus(TenderStatus newStatus, Instant now) {
 		status = newStatus;
 		updatedAt = now;
+	}
+
+	/** What its consultation file says, already chosen against what it knew. */
+	public void completeFromDce(String buyer, Instant deadline, String location, List<String> departments, Instant now) {
+		List<String> read = departments == null ? List.of() : departments;
+		if (Objects.equals(buyer, this.buyer) && Objects.equals(deadline, this.deadline)
+				&& Objects.equals(location, this.location) && read.equals(this.departments)) {
+			return;
+		}
+		this.buyer = buyer;
+		this.deadline = deadline;
+		this.location = location;
+		this.departments = new ArrayList<>(read);
+		updatedAt = now;
+		reopenIfDeadlineToCome(now);
 	}
 
 	private static <T> T firstNonNull(T first, T second) {

@@ -7,6 +7,7 @@ import { Icon, type IconName } from "@/components/Icon";
 
 import { margins } from "./charges";
 import { ExtraCostsDialog } from "./ExtraCostsDialog";
+import { PriceLevels } from "./PriceLevels";
 import { reviseMargin } from "@/services/estimateApi";
 import type { Estimate, MarginTarget } from "@/types/estimate";
 
@@ -14,13 +15,19 @@ import type { Estimate, MarginTarget } from "@/types/estimate";
 const euros = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 
 function wholeEuros(value: number): string {
-  return euros.format(value);
+  // A margin of nothing is 0, never « -0 ».
+  return euros.format(Math.round(value) || 0);
 }
 
 const percent = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
 
+/** A rate of nothing is 0 %, never « -0 % ». */
+function rate(value: number | null): string {
+  return value === null ? "—" : percent.format(Math.round(value * 1000) / 1000 || 0);
+}
+
 function share(part: number, whole: number): string {
-  return whole > 0 ? percent.format(part / whole) : "—";
+  return rate(whole > 0 ? part / whole : null);
 }
 
 type Slice = { label: string; value: number; color: string };
@@ -72,10 +79,13 @@ export function EstimateSummary({
   onRevising,
   extraCosts,
   onExtraCosts,
+  onCoefficients,
   onChanged,
 }: {
   estimate: Estimate;
   editable: boolean;
+  /** Opens the VAT and the coefficients of the estimate. */
+  onCoefficients: () => void;
   /** Whether the margin revision is open, from here or from the toolbar. */
   revising: boolean;
   onRevising: (open: boolean) => void;
@@ -116,7 +126,7 @@ export function EstimateSummary({
     slices.push({ label: "Frais chantier", value: site, color: "var(--est-site)" });
   }
   const ratio = (value: number | null, of: number) =>
-    value === null ? "—" : `${formatMoney(value)} (${of > 0 ? percent.format(value / of) : "—"})`;
+    value === null ? "—" : `${formatMoney(value)} (${share(value, of)})`;
 
   return (
     <aside className="estimate-summary" aria-label="Récapitulatif du chiffrage">
@@ -167,7 +177,7 @@ export function EstimateSummary({
             <td>{wholeEuros(m.cost)}</td>
             <td>{wholeEuros(detailedSale)}</td>
             <td>{wholeEuros(m.gross)}</td>
-            <td>{grossRate === null ? "—" : percent.format(grossRate)}</td>
+            <td>{rate(grossRate)}</td>
           </tr>
           {b.undetailedSale > 0 && (
             <tr className="undetailed" title="Prix saisis directement : leur coût n'est pas connu, ils ne comptent pas dans la marge">
@@ -180,6 +190,14 @@ export function EstimateSummary({
           )}
         </tbody>
       </table>
+
+      <PriceLevels
+        estimate={estimate}
+        editable={editable}
+        onChanged={onChanged}
+        onMargin={() => setRevising(true)}
+        onCoefficients={onCoefficients}
+      />
 
       <dl className="estimate-indicators">
         <Indicator
@@ -355,9 +373,9 @@ function MarginDialog({
           <p>
             Total HT : <strong>{formatMoney(estimate.totalHt)}</strong>
             <br />
-            Marge brute : <strong>{grossRate === null ? "—" : percent.format(grossRate)}</strong>
+            Marge brute : <strong>{rate(grossRate)}</strong>
             <br />
-            Marge nette : <strong>{netRate === null ? "—" : percent.format(netRate)}</strong>
+            Marge nette : <strong>{rate(netRate)}</strong>
           </p>
         </fieldset>
         <fieldset>
