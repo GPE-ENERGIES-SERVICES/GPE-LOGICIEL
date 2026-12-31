@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { formatDateTime, lotTitle } from "@/lib/format";
 import { MEMOIR_STATUS_LABELS } from "@/lib/memoir";
 import { useLoader } from "@/lib/useLoader";
@@ -90,7 +91,7 @@ export function MemoirsSection({ tender }: { tender: TenderDetail }) {
         <button type="submit" className="primary" disabled={creating}>
           {creating ? "Création…" : "Nouveau mémoire technique"}
         </button>
-        {error && <span className="error">{error}</span>}
+        {error && <ActionError message={error} />}
       </form>
       <p className="hint">Le mémoire s&apos;appuie sur le DCE de cet appel d&apos;offres pour relever les exigences et proposer le sommaire.</p>
     </>

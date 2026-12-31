@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { Icon } from "@/components/Icon";
+import { ActionError } from "@/components/ActionError";
 import { useAiRun } from "@/components/AiProgress";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -131,6 +133,7 @@ function PieceWriter({
         </button>
         <button
           type="button"
+          className="ai-button"
           disabled={ai.running}
           aria-busy={ai.running}
           onClick={() => {
@@ -142,10 +145,16 @@ function PieceWriter({
             ) {
               return;
             }
-            setDirty(false);
-            run(() => ai.track(() => draftPiece(piece.id)));
+            run(() =>
+              ai.track(() => {
+                // Only once it starts: cancelled, the text typed stays.
+                setDirty(false);
+                return draftPiece(piece.id);
+              }),
+            );
           }}
         >
+          <Icon name="sparkle" size={15} />
           {ai.running
             ? "L'IA rédige…"
             : piece.content
@@ -466,7 +475,7 @@ export function ResponseSection({ tenderId }: { tenderId: number }) {
           </span>
         )}
       </div>
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
 
       {needed.length > 0 && (
         <p>

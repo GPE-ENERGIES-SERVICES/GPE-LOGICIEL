@@ -39,6 +39,9 @@ public class CostReferences {
 	/** The jobs closest in size a lump sum is read on. */
 	static final int CLOSEST = 5;
 
+	/** Counted by unit beyond this, a line is about pieces, not about switchboards or structures as a whole. */
+	private static final BigDecimal MAX_LUMPS = new BigDecimal(4);
+
 	private static final BigDecimal DEFAULT_WC = new BigDecimal("450");
 
 	private static final Pattern WC = Pattern.compile("(\\d{3})\\s*wc\\b");
@@ -182,7 +185,7 @@ public class CostReferences {
 				continue;
 			}
 			String unit = Designations.unit(item.getUnit());
-			boolean lump = !"ml".equals(unit) && !"m2".equals(unit);
+			boolean lump = !"ml".equals(unit) && !"m2".equals(unit) && !isPiece(item, unit);
 			if (lump && WorkFamily.isLaying(item.getDesignation())) {
 				layings.add(item);
 				continue;
@@ -229,6 +232,12 @@ public class CostReferences {
 					&& (toLay.contains(line.family()) || WorkFamily.isLaying(line.designation())))
 			.toList(), "Pose du matériel fourni sur les autres lignes", true, false, Scope.LABOR, layings, kwc, found);
 		return found;
+	}
+
+	/** « 124 connecteurs », « un disjoncteur »: pieces, whose price is not what a job spends on the whole family. */
+	private static boolean isPiece(EstimateItem item, String unit) {
+		return "u".equals(unit) && item.getQuantity() != null && item.getQuantity().compareTo(MAX_LUMPS) > 0
+				|| WorkFamily.isPart(item.getDesignation());
 	}
 
 	/** Modules, inverters or a structure may be given by the client: a job without their price says nothing of it. */

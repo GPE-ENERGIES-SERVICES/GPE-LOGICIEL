@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { usePaged } from "@/components/Pager";
 import { normalizeText, PIECE_TYPE_LABELS } from "@/lib/format";
 import { searchDocuments } from "@/services/documentApi";
@@ -61,7 +62,7 @@ export function DocumentSearch({ tenderId }: { tenderId: number }) {
         La recherche porte sur le texte lu dans les documents (PDF et Word) ; les tableurs et les plans scannés ne
         sont pas couverts.
       </p>
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
       {hits && hits.length === 0 && <p className="muted">Aucune page ne contient « {text} ».</p>}
       {hits && hits.length > 0 && (
         <>

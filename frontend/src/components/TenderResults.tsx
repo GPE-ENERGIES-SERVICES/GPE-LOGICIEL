@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { tenderHref } from "@/lib/navigation";
 import { available } from "@/services/http";
 import { updateFollowUp } from "@/services/tenderApi";
@@ -62,7 +63,7 @@ export function TenderResults({ data, loading, params, onNavigate, caption, empt
 
   return (
     <>
-      {actionError && <p className="banner error">{actionError}</p>}
+      {actionError && <ActionError message={actionError} />}
       <ListToolbar
         summary={
           <>

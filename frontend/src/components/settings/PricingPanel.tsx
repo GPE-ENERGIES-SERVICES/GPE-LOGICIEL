@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import {
   COMPONENT_TYPE_LABELS,
   COMPONENT_TYPES,
@@ -189,7 +190,7 @@ export function PricingPanel() {
       {settings.data && editing === "values" && (
         <SettingsDialog title="Valeurs d'un nouveau chiffrage" onClose={() => edit(null)} wide>
           <div className="settings-dialog-body">
-            {error && <p className="banner error">{error}</p>}
+            {error && <ActionError message={error} />}
             <form onSubmit={saveSettings}>
               <h3>Coefficients</h3>
               <div className="number-grid">
@@ -298,7 +299,7 @@ export function PricingPanel() {
       {(editing === "new" || edited) && (
         <SettingsDialog title={edited ? `Modifier le taux ${edited.code}` : "Ajouter un taux"} onClose={() => edit(null)} wide>
           <div className="settings-dialog-body">
-            {error && <p className="banner error">{error}</p>}
+            {error && <ActionError message={error} />}
             <RateForm
               rate={edited}
               onCancel={() => edit(null)}
@@ -323,7 +324,7 @@ export function PricingPanel() {
       )}
       </section>
       {((error && editing === null) || settings.error || rates.error) && (
-        <p className="banner error">{error ?? settings.error ?? rates.error}</p>
+        <ActionError message={error ?? settings.error ?? rates.error} />
       )}
     </>
   );
@@ -405,7 +406,7 @@ function RateForm({
             Supprimer
           </button>
         )}
-        {error && <span className="error">{error}</span>}
+        {error && <ActionError message={error} />}
       </div>
     </form>
   );

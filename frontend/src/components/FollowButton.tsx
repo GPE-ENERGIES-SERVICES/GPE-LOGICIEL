@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { setFollowed } from "@/services/tenderApi";
 
 import { Icon } from "./Icon";
@@ -50,7 +51,7 @@ export function FollowButton({ tenderId, followed: initial, onChanged }: Props) 
       >
         <Icon name="star" size={18} filled={followed} />
       </button>
-      {error && <span className="error small">{error}</span>}
+      {error && <ActionError message={error} />}
     </>
   );
 }

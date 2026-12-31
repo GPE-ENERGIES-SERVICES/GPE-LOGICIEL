@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { useLoader } from "@/lib/useLoader";
 
 import { addPiece, changePiece, getAdministrativeForms, getResponse, prepareResponse } from "@/services/responseApi";
@@ -54,7 +55,7 @@ function FormItem({
           {open ? "Fermer" : form.status === "TODO" ? "Remplir" : "Ouvrir"}
         </button>
       </div>
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
       {open && (
         <FormPanel
           pieceId={form.pieceId}
@@ -101,7 +102,7 @@ export function AdministrativeSection({ tenderId, lots }: { tenderId: number; lo
         l&apos;honneur restent à faire vous-même.
       </p>
       {forms.error && <p className="banner error">{forms.error}</p>}
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
       {forms.data && list.length > 0 && (
         <p>
           <span className={validated === list.length ? "badge verified" : "badge"}>
@@ -179,7 +180,7 @@ function CompanyDocuments({ tenderId }: { tenderId: number }) {
   return (
     <>
       <h3>Documents de l&apos;entreprise demandés</h3>
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
       <div className="table-scroll">
         <table>
           <thead>

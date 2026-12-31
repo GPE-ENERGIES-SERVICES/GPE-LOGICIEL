@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useState, type ReactNode } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { AnalysisSection } from "@/components/analysis/AnalysisSection";
 import { VerdictBadge } from "@/components/analysis/DecisionSection";
 import { FinancialSection } from "@/components/analysis/FinancialSection";
@@ -141,7 +142,7 @@ function DomainPicker({
           {DOMAIN_SOURCES[tender.activitiesSource]}
         </span>
       )}
-      {error && <span className="error"> {error}</span>}
+      {error && <ActionError message={error} />}
     </>
   );
 }

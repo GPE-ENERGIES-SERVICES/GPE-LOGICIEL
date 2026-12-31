@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 
+import { Icon } from "@/components/Icon";
+import { ActionError } from "@/components/ActionError";
 import { useAiRun } from "@/components/AiProgress";
 import { formatDateTime } from "@/lib/format";
 import { refreshData, useLoader } from "@/lib/useLoader";
@@ -268,7 +270,8 @@ export function FormPanel({
               </label>
             )}
             {!validated && (
-              <button type="button" className="primary" disabled={busy || !form.aiAvailable} onClick={() => start(true)}>
+              <button type="button" className="primary ai-button" disabled={busy || !form.aiAvailable} onClick={() => start(true)}>
+                <Icon name="sparkle" size={15} />
                 {busy ? "Patientez…" : form.started ? "Relancer l'IA" : "Déléguer à l'IA"}
               </button>
             )}
@@ -286,7 +289,7 @@ export function FormPanel({
           </p>
         </>
       )}
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
 
       {form.started && (
         <>

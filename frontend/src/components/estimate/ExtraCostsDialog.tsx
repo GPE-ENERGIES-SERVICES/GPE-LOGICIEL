@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { Icon } from "@/components/Icon";
 import { formatMoney, parseNumber } from "@/lib/estimate";
 import { saveExtraCosts } from "@/services/estimateApi";
@@ -262,7 +263,7 @@ export function ExtraCostsDialog({
           </p>
         </section>
 
-        {error && <p className="error">{error}</p>}
+        {error && <ActionError message={error} />}
         <div className="form-actions">
           {editable && (
             <button type="submit" className="primary" disabled={saving}>

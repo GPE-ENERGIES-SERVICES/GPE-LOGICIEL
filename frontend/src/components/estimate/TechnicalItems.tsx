@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 
+import { Icon } from "@/components/Icon";
+import { ActionError } from "@/components/ActionError";
 import { useAiRun } from "@/components/AiProgress";
 import { Fold } from "@/components/Fold";
 import { ReadText } from "@/components/ReadText";
@@ -89,7 +91,7 @@ export function TechnicalItems({ tenderId, title }: { tenderId: number; title: s
         Les prestations viennent du DPGF : créez le chiffrage, puis importez-le.
         Les choix faits ici sont ceux que le chiffrage calcule.
       </p>
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
       <button
         type="button"
         className="primary"
@@ -189,11 +191,12 @@ function ItemsWorkspace({
           </span>
           <button
             type="button"
-            className={studied ? "" : "primary"}
+            className={studied ? "ai-button" : "primary ai-button"}
             disabled={busy || !aiAvailable}
             title={aiAvailable ? undefined : assistant.data?.message}
             onClick={propose}
           >
+            <Icon name="sparkle" size={15} />
             {studied ? "Refaire l'étude avec l'IA" : "Étudier les prestations avec l'IA"}
           </button>
         </div>
@@ -213,7 +216,7 @@ function ItemsWorkspace({
           )}
         </div>
       )}
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
 
       <div className="tech-items">
         <ul className="tech-items-list" aria-label="Prestations du DPGF">
@@ -408,7 +411,7 @@ function ItemDetail({
           </label>
         </FormDialog>
       )}
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
       <div className="form-actions">
         {editable && !solution.validatedAt && (
           <button

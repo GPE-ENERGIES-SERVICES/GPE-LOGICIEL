@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 
 /** Asks before something that matters, saying what it changes; stays open with the reason when it fails. */
@@ -38,7 +39,7 @@ export function ConfirmDialog({
     <SettingsDialog title={title} onClose={onClose}>
       <div className="settings-dialog-body">
         {children}
-        {error && <p className="error">{error}</p>}
+        {error && <ActionError message={error} />}
       </div>
       <footer className="settings-card-foot">
         <button type="button" className="secondary" onClick={onClose}>

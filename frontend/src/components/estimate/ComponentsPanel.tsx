@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 
+import { Icon } from "@/components/Icon";
+import { ActionError } from "@/components/ActionError";
 import {
   COMPONENT_TYPE_LABELS,
   COMPONENT_TYPES,
@@ -124,7 +126,7 @@ function LibraryPricePicker({
           Fermer
         </button>
       </form>
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
       {results && results.length === 0 && (
         <p className="muted">
           Aucun ouvrage : raccourcissez la recherche (ex. « PC encastrée »).
@@ -364,7 +366,7 @@ export function ComponentsPanel({
       {editable && (editing === "new" || edited) && (
         <SettingsDialog title={edited ? "Modifier le coût" : "Ajouter un coût"} onClose={() => edit(null)} wide>
           <div className="settings-dialog-body">
-            {error && <p className="banner error">{error}</p>}
+            {error && <ActionError message={error} />}
             <ComponentForm
               component={edited}
               rates={rates}
@@ -391,7 +393,7 @@ export function ComponentsPanel({
             {aiAvailable && (
               <button
                 type="button"
-                className="secondary"
+                className="ai-button"
                 disabled={busy}
                 onClick={async () => {
                   if (
@@ -405,13 +407,14 @@ export function ComponentsPanel({
                   }
                 }}
               >
+                <Icon name="sparkle" size={15} />
                 {busy ? "Recherche…" : "Proposer des fournitures (IA)"}
               </button>
             )}
           </div>
         )}
       {supplyAi.view}
-      {error && editing === null && <p className="error">{error}</p>}
+      {error && editing === null && <ActionError message={error} />}
     </div>
   );
 }
@@ -799,7 +802,7 @@ function ComponentForm({
               >
                 Chercher
               </button>
-              {searchError && <span className="error">{searchError}</span>}
+              {searchError && <ActionError message={searchError} />}
             </div>
           )}
           {!offer && connector && (
@@ -953,7 +956,7 @@ function ComponentForm({
         >
           Annuler
         </button>
-        {error && <span className="error">{error}</span>}
+        {error && <ActionError message={error} />}
       </div>
     </form>
   );

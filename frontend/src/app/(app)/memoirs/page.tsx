@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { ActionError } from "@/components/ActionError";
 import { usePaged } from "@/components/Pager";
 
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
@@ -125,7 +126,7 @@ export default function MemoirsPage() {
       {creating && (
         <SettingsDialog title="Nouveau mémoire" onClose={() => setCreating(false)} wide>
           <div className="settings-dialog-body">
-            {error && <p className="banner error">{error}</p>}
+            {error && <ActionError message={error} />}
             <form onSubmit={create}>
               <div className="form-grid">
                 <label className="wide">

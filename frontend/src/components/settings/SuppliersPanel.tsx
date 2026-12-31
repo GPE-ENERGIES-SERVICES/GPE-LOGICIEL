@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { ActionError } from "@/components/ActionError";
 import { usePaged } from "@/components/Pager";
 
 import { formatDateTime } from "@/lib/format";
@@ -260,7 +261,7 @@ export function SuppliersPanel() {
       {open === "supplier" && (
         <SettingsDialog title="Ajouter un fournisseur" onClose={() => show(null)}>
           <div className="settings-dialog-body">
-            {error && <p className="banner error">{error}</p>}
+            {error && <ActionError message={error} />}
             <form onSubmit={create}>
               <div className="form-grid">
                 <label className="wide">
@@ -288,7 +289,7 @@ export function SuppliersPanel() {
       {open === "file" && suppliers.data && suppliers.data.length > 0 && (
         <SettingsDialog title="Importer un fichier de prix" onClose={() => show(null)}>
           <div className="settings-dialog-body">
-            {error && <p className="banner error">{error}</p>}
+            {error && <ActionError message={error} />}
             <form onSubmit={upload}>
               <div className="form-grid">
                 <label className="wide">
@@ -342,7 +343,7 @@ export function SuppliersPanel() {
         </p>
       )}
       {((error && open === null) || suppliers.error) && (
-        <p className="banner error">{error ?? suppliers.error}</p>
+        <ActionError message={error ?? suppliers.error} />
       )}
 
       {suppliers.data && (

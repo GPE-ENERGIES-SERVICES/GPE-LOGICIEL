@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { ActionError } from "@/components/ActionError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { SourceMark } from "@/components/SourceMark";
 
@@ -168,7 +169,7 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
         <div className="memoir-panel-block">
           <button
             type="button"
-            className="primary"
+            className="primary ai-button"
             disabled={
               busy || running || !ai.available || documents.length === 0
             }
@@ -191,6 +192,7 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
               }
             }}
           >
+            <Icon name="sparkle" size={15} />
             {running && job?.kind === "ANALYSIS"
               ? "Sommaire en préparation…"
               : "Proposer un sommaire avec l'IA"}
@@ -388,7 +390,7 @@ export function OutlinePanel({ workspace, onChanged, onError, onShow }: Props) {
               onClose={close}
             >
               <div className="settings-dialog-body">
-                {failure && <p className="banner error">{failure}</p>}
+                {failure && <ActionError message={failure} />}
                 <SectionForm
                   section={edited}
                   requirements={edited && requirements}

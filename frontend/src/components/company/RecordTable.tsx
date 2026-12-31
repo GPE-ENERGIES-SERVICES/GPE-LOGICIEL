@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
+import { ActionError } from "@/components/ActionError";
 import { usePaged } from "@/components/Pager";
 
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
@@ -231,14 +232,14 @@ export function RecordTable({ list, columns, fields, noun, empty, filter, fixed,
       {(editing === "new" || edited) && (
         <SettingsDialog title={`${edited ? "Modifier" : "Ajouter"} ${noun}`} onClose={() => open(null)} wide>
           <div className="settings-dialog-body">
-            {error && <p className="banner error">{error}</p>}
+            {error && <ActionError message={error} />}
             {form(edited)}
             {edited && edited.files !== null && <Files row={edited} busy={busy} run={run} list={list} />}
             {edited && detail?.(edited)}
           </div>
         </SettingsDialog>
       )}
-      {error && editing === null && <p className="banner error">{error}</p>}
+      {error && editing === null && <ActionError message={error} />}
       {rows.data && shown.length === 0 && (
         <p className="muted">{rows.data.length === 0 || fixed ? empty : "Aucune ligne ne correspond à ce filtre."}</p>
       )}

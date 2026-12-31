@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { formatMoney, formatRate } from "@/lib/estimate";
 import { formatDate } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -61,7 +62,7 @@ function ManualOfferForm({
 
   return (
     <form onSubmit={submit}>
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
       <div className="form-grid">
       <label>
         Fournisseur

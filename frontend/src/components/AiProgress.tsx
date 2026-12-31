@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { endRun, hideRun, startRun, type AiRun } from "@/lib/aiRuns";
 import { formatCost } from "@/lib/aiServices";
+import { launchAi } from "@/lib/launchAi";
 import { estimatedShare } from "@/lib/progress";
 import { FINISH_MS } from "@/lib/useFinishing";
 import { getAiCallSummary } from "@/services/aiApi";
@@ -186,11 +187,14 @@ export function AiProgress({
 /**
  * Follows a call to the AI the page waits for: wrap the call in track, and
  * show view beside its button. The answer is given once the bar is full.
+ * track leaves a few seconds to cancel first; follow does not, for the next
+ * call of a treatment already started.
  * @param name what the cost is of, where several are shown together
  */
 export function useAiRun(kind: string, label?: string, name?: string) {
   const [since, setSince] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [finished, setFinished] = useState(false);
   const page = usePathname();
   const mounted = useRef(false);
@@ -205,7 +209,7 @@ export function useAiRun(kind: string, label?: string, name?: string) {
       }
     };
   }, []);
-  const track = async <T,>(action: () => Promise<T>): Promise<T> => {
+  const follow = async <T,>(action: () => Promise<T>): Promise<T> => {
     setSince(new Date().toISOString());
     setRunning(true);
     const run = startRun(kind, page, mounted.current);
@@ -227,5 +231,16 @@ export function useAiRun(kind: string, label?: string, name?: string) {
       setFinished(false);
     }
   };
-  return { track, running, view: <AiProgress kind={kind} since={since} running={running} finished={finished} label={label} name={name} /> };
+  const track = async <T,>(action: () => Promise<T>): Promise<T> => {
+    setWaiting(true);
+    try {
+      return await launchAi(() => {
+        setWaiting(false);
+        return follow(action);
+      });
+    } finally {
+      setWaiting(false);
+    }
+  };
+  return { track, follow, running: running || waiting, view: <AiProgress kind={kind} since={since} running={running} finished={finished} label={label} name={name} /> };
 }

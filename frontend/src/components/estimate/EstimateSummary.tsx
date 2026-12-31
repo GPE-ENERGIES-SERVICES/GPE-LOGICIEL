@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { formatMoney, formatNumber, parseNumber } from "@/lib/estimate";
 import { Icon, type IconName } from "@/components/Icon";
 
 import { margins } from "./charges";
 import { ExtraCostsDialog } from "./ExtraCostsDialog";
-import { PriceLevels } from "./PriceLevels";
 import { reviseMargin } from "@/services/estimateApi";
 import type { Estimate, MarginTarget } from "@/types/estimate";
 
@@ -79,13 +79,10 @@ export function EstimateSummary({
   onRevising,
   extraCosts,
   onExtraCosts,
-  onCoefficients,
   onChanged,
 }: {
   estimate: Estimate;
   editable: boolean;
-  /** Opens the VAT and the coefficients of the estimate. */
-  onCoefficients: () => void;
   /** Whether the margin revision is open, from here or from the toolbar. */
   revising: boolean;
   onRevising: (open: boolean) => void;
@@ -190,14 +187,6 @@ export function EstimateSummary({
           )}
         </tbody>
       </table>
-
-      <PriceLevels
-        estimate={estimate}
-        editable={editable}
-        onChanged={onChanged}
-        onMargin={() => setRevising(true)}
-        onCoefficients={onCoefficients}
-      />
 
       <dl className="estimate-indicators">
         <Indicator
@@ -409,7 +398,7 @@ function MarginDialog({
           Le coefficient choisi devient le même sur toutes les lignes détaillées ; les coefficients propres à une ligne
           pour cette famille sont remplacés.
         </p>
-        {error && <p className="error">{error}</p>}
+        {error && <ActionError message={error} />}
         <div className="form-actions">
           <button type="submit" className="primary" disabled={saving}>
             Valider

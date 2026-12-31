@@ -7,11 +7,15 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -83,7 +87,8 @@ public class DpgfFillService {
 		Path file = storage.resolve(document.getStoragePath());
 		try (InputStream in = Files.newInputStream(file); Workbook workbook = WorkbookFactory.create(in);
 				ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-			Map<String, Optional<FillColumns>> columns = columns(file, extension);
+			Spreadsheet frame = spreadsheets.read(file, extension);
+			Map<String, Optional<FillColumns>> columns = columns(frame);
 			// A frame whose price column is not found is never filled halfway, quantities without prices.
 			estimate.getItems()
 				.stream()
@@ -95,8 +100,7 @@ public class DpgfFillService {
 					.orElse(true))
 				.findFirst()
 				.ifPresent(sheet -> {
-					throw EstimateRuleException.invalid("Colonne du prix unitaire non reconnue dans la feuille « " + sheet
-							+ " » de « " + document.getFileName() + " » : le DPGF n'est pas rempli.");
+					throw EstimateRuleException.invalid(missingPrice(frame, sheet) + " Le DPGF n'est pas rempli.");
 				});
 			int written = 0;
 			java.util.Map<EstimateItem, BigDecimal> prices = estimate.saleUnitPrices();
@@ -162,8 +166,8 @@ public class DpgfFillService {
 				check.issues()
 					.stream()
 					.filter(issue -> CHECKED.contains(issue.kind()))
-					.forEach(issue -> problems.add(check.sheet() + (issue.ref() == null ? "" : " " + issue.ref()) + " : "
-							+ issue.message()));
+					.forEach(issue -> problems.add((issue.ref() == null ? "" : "Case " + issue.ref() + ", ") + "feuille « "
+							+ check.sheet() + " » : " + issue.message()));
 			}
 			return new Checked(List.copyOf(problems), total);
 		}
@@ -182,10 +186,46 @@ public class DpgfFillService {
 		}
 	}
 
+	/** Where the unit price should be and is not: the row of the titles, those read, and the cells without one. */
+	static String missingPrice(Spreadsheet frame, String name) {
+		Spreadsheet.Sheet sheet = frame.sheets().stream().filter(each -> each.name().equals(name)).findFirst().orElse(null);
+		if (sheet == null) {
+			return "La feuille « " + name + " » n'est plus dans le fichier.";
+		}
+		PriceCheck check = PriceScheduleChecker.check(null, null, new Spreadsheet(List.of(sheet), List.of())).getFirst();
+		if (check.headerRow() == null) {
+			return "Feuille « " + name + " » : aucune ligne de titres (désignation, quantité, prix unitaire) n'est reconnue.";
+		}
+		int row = check.headerRow();
+		Set<Integer> titled = new TreeSet<>();
+		Set<Integer> numbers = new TreeSet<>();
+		for (Spreadsheet.Row each : sheet.rows()) {
+			for (Spreadsheet.Cell cell : each.cells()) {
+				if (each.number() == row && cell.text() != null && !cell.text().isBlank()) {
+					titled.add(cell.column());
+				}
+				else if (each.number() > row && cell.type() != Spreadsheet.CellType.TEXT) {
+					numbers.add(cell.column());
+				}
+			}
+		}
+		int last = numbers.stream().mapToInt(Integer::intValue).max().orElse(-1);
+		String empty = IntStream.rangeClosed(titled.stream().mapToInt(Integer::intValue).max().orElse(0) + 1, last)
+			.mapToObj(column -> Spreadsheet.columnName(column) + row)
+			.collect(Collectors.joining(", "));
+		String read = check.columns()
+			.stream()
+			.sorted(Comparator.comparing(PriceCheck.Column::ref))
+			.map(column -> column.ref() + " « " + column.header().strip() + " »")
+			.collect(Collectors.joining(", "));
+		return "Feuille « " + name + " », ligne " + row + " : il manque le titre de la colonne du prix unitaire. "
+				+ (empty.isEmpty() ? "" : "Cases sans titre : " + empty + ". ") + "Titres lus : " + read + ".";
+	}
+
 	/** The columns of each sheet, found as the import found them. */
-	private Map<String, Optional<FillColumns>> columns(Path file, String extension) throws IOException {
+	private static Map<String, Optional<FillColumns>> columns(Spreadsheet frame) {
 		Map<String, Optional<FillColumns>> columns = new HashMap<>();
-		for (Spreadsheet.Sheet sheet : spreadsheets.read(file, extension).sheets()) {
+		for (Spreadsheet.Sheet sheet : frame.sheets()) {
 			columns.put(sheet.name(), PriceScheduleChecker.fillColumns(sheet));
 		}
 		return columns;

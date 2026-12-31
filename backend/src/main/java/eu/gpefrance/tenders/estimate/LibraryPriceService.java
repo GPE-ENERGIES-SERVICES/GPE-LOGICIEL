@@ -116,8 +116,8 @@ public class LibraryPriceService {
 			boolean comparable = !isLumpSum(item.getUnit()) && !Designations.isProjectReference(item.getDesignation());
 			String key = Designations.key(item.getDesignation());
 			// The code alone decides only a precise designation; a generic one (« Coffret de chantier ») goes to the AI.
-			Item match = !comparable || !Designations.isPrecise(key) ? null
-					: same.get(key + "|" + Designations.unit(item.getUnit()));
+			Item twin = comparable ? same.get(key + "|" + Designations.unit(item.getUnit())) : null;
+			Item match = Designations.isPrecise(key) ? twin : null;
 			CostReferences.Cost habit = usual.get(item.getId());
 			if (match != null && match.hasCost()) {
 				saved.add(cost(estimateId, item, match, rate, year, "Même ouvrage, même unité : trouvé par le logiciel.",
@@ -137,6 +137,12 @@ public class LibraryPriceService {
 				continue;
 			}
 			if (!comparable) {
+				continue;
+			}
+			// The same words in one of our quotes: its cost, without paying the AI to choose it.
+			if (twin != null && twin.hasCost()) {
+				saved.add(cost(estimateId, item, twin, rate, year, "Mêmes mots, même unité : trouvé par le logiciel.",
+						null));
 				continue;
 			}
 			if (match != null) {

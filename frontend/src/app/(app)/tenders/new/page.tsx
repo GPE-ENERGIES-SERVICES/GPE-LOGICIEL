@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { createManualTender } from "@/services/tenderApi";
 
 /** Adds a tender absent from the sources followed: it then goes the way of any other. */
@@ -58,7 +59,7 @@ export default function NewTenderPage() {
             </button>
           </div>
         </form>
-        {error && <p className="banner error">{error}</p>}
+        {error && <ActionError message={error} />}
       </section>
     </div>
   );

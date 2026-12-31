@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { DepartmentPicker } from "@/components/DepartmentPicker";
 import { RecordTable } from "@/components/company/RecordTable";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
@@ -153,7 +154,7 @@ export default function CompanyIdentityPage() {
             </div>
           </div>
         </div>
-        {error && !editing && <p className="banner error">{error}</p>}
+        {error && !editing && <ActionError message={error} />}
         {profile.error && <p className="banner error">{profile.error}</p>}
 
         {data && (
@@ -180,7 +181,7 @@ export default function CompanyIdentityPage() {
         {data && editing && (
           <SettingsDialog title="Modifier l'identité" onClose={() => edit(false)} wide>
             <div className="settings-dialog-body">
-              {error && <p className="banner error">{error}</p>}
+              {error && <ActionError message={error} />}
           <form onSubmit={save}>
             {GROUPS.map((group) => (
               <fieldset key={group.title}>

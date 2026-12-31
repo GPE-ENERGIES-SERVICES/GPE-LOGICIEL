@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { DepartmentPicker } from "@/components/DepartmentPicker";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { ACTIVITY_LABELS, MARKET_TYPE_LABELS } from "@/lib/format";
@@ -138,7 +139,7 @@ export function AlertForm({ title, initial, submitLabel, onSubmit, onCancel, act
           ))}
         </div>
       </fieldset>
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
       <div className="form-actions">
         <button type="submit" className="primary" disabled={saving}>
           {saving ? "Enregistrement…" : submitLabel}

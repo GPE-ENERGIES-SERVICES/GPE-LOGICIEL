@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { followUpChoices, FOLLOW_UP_LABELS, formatDateTime } from "@/lib/format";
 import { updateFollowUp } from "@/services/tenderApi";
 import type { FollowUpStatus, TenderDetail } from "@/types/tender";
@@ -50,7 +51,7 @@ export function FollowUpForm({ tender, onSaved }: Props) {
         Commentaire
         <textarea rows={3} maxLength={2000} value={comment} onChange={(e) => setComment(e.target.value)} />
       </label>
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
       <div className="form-actions">
         <button type="submit" className="primary" disabled={saving}>
           {saving ? "Enregistrement…" : "Enregistrer"}

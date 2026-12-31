@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { useSeesCosts } from "@/components/CostsOnly";
 import { DomainFilter } from "@/components/DomainFilter";
 import { LibraryCost } from "@/components/LibraryCost";
@@ -103,7 +104,7 @@ export default function PriceLibraryPage() {
   return (
     <div>
       <h1>Bibliothèque de prix</h1>
-      {((error && !adding) || imports.error) && <p className="banner error">{error ?? imports.error}</p>}
+      {((error && !adding) || imports.error) && <ActionError message={error ?? imports.error} />}
 
       <section className="card">
         <h2>Rechercher un prix</h2>
@@ -240,7 +241,7 @@ export default function PriceLibraryPage() {
       {adding && (
         <SettingsDialog title="Ajouter des DPGF ou des devis" onClose={() => setAdding(false)}>
           <div className="settings-dialog-body">
-            {error && <p className="banner error">{error}</p>}
+            {error && <ActionError message={error} />}
             <form onSubmit={add}>
               <div className="form-grid">
               <label className="wide">

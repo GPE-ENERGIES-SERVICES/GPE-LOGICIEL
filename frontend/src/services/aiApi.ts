@@ -1,3 +1,4 @@
+import { launchAi } from "@/lib/launchAi";
 import type { AiWork } from "@/types/aiWork";
 
 import { api, fromPage } from "./http";
@@ -9,7 +10,7 @@ export function getAiWorks(): Promise<AiWork[]> {
 
 /** Takes up a work where it was cut. */
 export function resumeAiWork(work: AiWork): Promise<unknown> {
-  return fromPage(work.page.split("#")[0], () => api(work.resumePath!, { method: "POST" }));
+  return launchAi(() => fromPage(work.page.split("#")[0], () => api(work.resumePath!, { method: "POST" })));
 }
 
 /**

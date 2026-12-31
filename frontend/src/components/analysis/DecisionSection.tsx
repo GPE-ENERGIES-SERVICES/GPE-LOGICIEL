@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { Fold } from "@/components/Fold";
 import { formatDateTime } from "@/lib/format";
 import { refreshData, useLoader } from "@/lib/useLoader";
@@ -345,7 +346,7 @@ export function Choice({
           </button>
         </>
       )}
-      {error && <span className="banner error">{error}</span>}
+      {error && <ActionError message={error} />}
     </div>
   );
 }

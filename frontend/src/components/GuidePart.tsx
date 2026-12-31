@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 
 /** A field of a part of a guide; a list has one entry per line. */
@@ -68,7 +69,7 @@ export function GuidePart({
           <SettingsDialog title="Modifier le guide" onClose={() => setEditing(false)} wide>
             <div className="settings-dialog-body">
     <form onSubmit={save}>
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
       <div className="form-grid">
         {fields.map((field) => (
           <label key={field.name} className="span-all">

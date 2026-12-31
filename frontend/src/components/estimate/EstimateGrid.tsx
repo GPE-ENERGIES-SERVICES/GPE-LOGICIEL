@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { formatMoney, formatNumber, formatRate, numberInput, parseNumber, textOrNull } from "@/lib/estimate";
+import { byChapter, workTotals } from "@/lib/estimateWork";
 import {
   addComponent,
   addItem,
@@ -41,7 +42,7 @@ type Field = "reference" | "designation" | "quantity" | "unit" | "price";
 /** The cells of the split of a line: the supplies (every cost but labour) and the labour, for one unit. */
 type SplitField = "supplyUnitCost" | "supplyCoefficient" | "laborHours" | "laborCoefficient" | "laborRate";
 
-type Computed = "supplyAmount" | "laborTotal" | "laborAmount" | "amount" | "vat";
+type Computed = "supplyAmount" | "laborTotal" | "laborAmount" | "amount" | "vat" | "totalCost" | "gain" | "gainRate";
 
 type Column =
   | { kind: "item"; field: Field; label: string; className: string }
@@ -67,6 +68,13 @@ const COLUMNS: Column[] = [
   { kind: "computed", field: "vat", label: "TVA", className: "col-number" },
 ];
 
+/** Shown on demand, beside the sale price: what a line costs in all, and what it leaves. */
+const GAIN_COLUMNS: Column[] = [
+  { kind: "computed", field: "totalCost", label: "Coût total", className: "col-number col-gain" },
+  { kind: "computed", field: "gain", label: "Gain", className: "col-number col-gain" },
+  { kind: "computed", field: "gainRate", label: "Marge %", className: "col-number col-gain" },
+];
+
 /** The columns a new line is typed into: those of a price schedule. */
 const ITEM_COLUMNS = COLUMNS.filter((column): column is Extract<Column, { kind: "item" }> => column.kind === "item");
 
@@ -75,6 +83,25 @@ const LEVEL_LABELS: Record<PriceLevel, string> = {
   ORANGE: "Prix estimé, ancien ou à vérifier",
   RED: "Sans prix",
 };
+
+const share = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
+
+/** What is left of a sale, in share of it. */
+function gainRate(gain: number | null, sale: number | null): string {
+  return gain === null || !sale ? "—" : share.format(gain / sale);
+}
+
+/** The cost and the gain of a chapter, on its lines whose cost is known. */
+function ChapterGain({ items }: { items: EstimateItem[] }) {
+  const { cost, sale, gain } = workTotals(items);
+  return (
+    <>
+      <td className="col-number">{formatMoney(cost)}</td>
+      <td className="col-number">{formatMoney(gain)}</td>
+      <td className="col-number">{gainRate(gain, sale)}</td>
+    </>
+  );
+}
 
 const isLabor = (component: EstimateComponent) => component.type === "LABOR";
 
@@ -132,6 +159,8 @@ type Props = {
   suggestions: Suggestion[];
   onChanged: (estimate: Estimate) => void;
   onSuggestions: () => void;
+  /** Whether the cost and the gain of each line and chapter show. */
+  gains: boolean;
   /** Buttons beside the legend: how the table is shown. */
   actions?: ReactNode;
 };
@@ -229,7 +258,9 @@ const NEW_ITEM: ItemInput = {
  * adds a line, and lines copied from Excel are pasted at once. The detail of
  * a line (supplies, labour…) is optional, behind « Détail ».
  */
-export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestions, onChanged, onSuggestions, actions }: Props) {
+export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestions, onChanged, onSuggestions, gains, actions }: Props) {
+  const typed = ITEM_COLUMNS.length;
+  const columns = gains ? [...COLUMNS.slice(0, typed), ...GAIN_COLUMNS, ...COLUMNS.slice(typed)] : COLUMNS;
   const table = useRef<HTMLTableElement>(null);
   // Saves are sent one after the other: each answer holds the whole estimate.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -386,7 +417,7 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
       event.preventDefault();
       focusCell(row - 1, column);
     } else if (event.key === "Escape" && item) {
-      const target = COLUMNS[column];
+      const target = columns[column];
       event.currentTarget.value =
         target.kind === "item" ? shown(item, target.field) : target.kind === "split" ? splitShown(item, target.field) : "";
       event.currentTarget.blur();
@@ -448,7 +479,9 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
       return next;
     });
 
-  const columnCount = COLUMNS.length + 2;
+  const columnCount = columns.length + 2;
+  // By the first line of each chapter, where its heading is.
+  const chapters = new Map(byChapter(items).map((chapter) => [chapter.items[0].id, chapter.items]));
   // The lines keep their own price; the site costs are spread over the prices sent, shown apart here.
   const siteTotals: [string, number, boolean][] =
     estimate.siteCostsHt > 0
@@ -482,13 +515,25 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
         return item.amount === null ? (item.priceMode === "TEXT" ? item.textPrice ?? "" : "—") : formatMoney(item.amount);
       case "vat":
         return formatRate(estimate.vatRate);
+      case "totalCost":
+        return formatMoney(item.totalCost);
+      case "gain":
+        return formatMoney(item.gain);
+      case "gainRate":
+        return gainRate(item.gain, item.amount);
     }
   };
 
   const cell = (item: EstimateItem, column: Column, index: number, columnIndex: number) => {
     if (column.kind === "computed") {
       return (
-        <td key={column.field} className={column.field === "amount" && item.amount === null && item.priceMode !== "TEXT" ? `${column.className} missing` : column.className}>
+        <td key={column.field} className={
+            column.field === "amount" && item.amount === null && item.priceMode !== "TEXT"
+              ? `${column.className} missing`
+              : column.className === GAIN_COLUMNS[0].className && item.gain !== null && item.gain < 0
+                ? `${column.className} gain-loss`
+                : column.className
+          }>
           {computed(item, column.field)}
         </td>
       );
@@ -553,7 +598,7 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
         <thead>
           <tr>
             <th className="col-row" aria-label="Ligne" />
-            {COLUMNS.map((column) => (
+            {columns.map((column) => (
               <th key={column.field} className={column.className}>
                 {column.label}
               </th>
@@ -568,14 +613,22 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
               <Fragment key={item.id}>
                 {heading && (
                   <tr className="estimate-chapter">
-                    <td colSpan={columnCount}>{item.chapter}</td>
+                    {gains ? (
+                      <>
+                        <td colSpan={typed + 1}>{item.chapter}</td>
+                        <ChapterGain items={chapters.get(item.id) ?? []} />
+                        <td colSpan={columnCount - typed - 1 - GAIN_COLUMNS.length} />
+                      </>
+                    ) : (
+                      <td colSpan={columnCount}>{item.chapter}</td>
+                    )}
                   </tr>
                 )}
                 <tr className={`level-${item.priceLevel.toLowerCase()}${item.option ? " row-muted" : ""}`}>
                   <td className="col-row" title={LEVEL_LABELS[item.priceLevel]}>
                     {index + 1}
                   </td>
-                  {COLUMNS.map((column, columnIndex) => cell(item, column, index, columnIndex))}
+                  {columns.map((column, columnIndex) => cell(item, column, index, columnIndex))}
                   <td className="col-actions">
                     {item.option && <span className="badge">Option</span>}
                     {editable && item.toCheck && item.amount !== null && (
@@ -667,7 +720,7 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
           {editable && (
             <tr className="estimate-new-line">
               <td className="col-row" title="Nouvelle ligne">+</td>
-              {COLUMNS.map((column, columnIndex) =>
+              {columns.map((column, columnIndex) =>
                 column.kind === "item" ? (
                   <td key={column.field} className={column.className}>
                     <input
@@ -694,7 +747,7 @@ export function EstimateGrid({ estimate, editable, rates, aiAvailable, suggestio
         <tfoot>
           {totals.map(([label, value, strong]) => (
             <tr key={String(label)} className={strong ? "total-strong" : undefined}>
-              <td colSpan={COLUMNS.length - 1} className="col-total-label">
+              <td colSpan={columns.length - 1} className="col-total-label">
                 {label}
               </td>
               <td className="col-number">{formatMoney(value)}</td>

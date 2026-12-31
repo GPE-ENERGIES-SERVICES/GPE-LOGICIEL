@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { numberInput, parseNumber, PRICE_MODE_LABELS, textOrNull } from "@/lib/estimate";
 import type { EstimateItem, ItemInput, PriceMode } from "@/types/estimate";
 
@@ -118,7 +119,7 @@ export function ItemForm({
             Annuler
           </button>
         )}
-        {error && <span className="error">{error}</span>}
+        {error && <ActionError message={error} />}
       </div>
     </form>
   );

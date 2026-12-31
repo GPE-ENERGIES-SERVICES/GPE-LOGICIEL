@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { Icon } from "@/components/Icon";
 import { useFullScreen } from "@/components/FullScreen";
 import { MEMOIR_STATUS_LABELS } from "@/lib/memoir";
 import { useLoader } from "@/lib/useLoader";
@@ -138,7 +139,7 @@ export function MemoirWorkspaceView({ id }: { id: number }) {
           Le dernier travail de l&apos;IA s&apos;est arrêté : {workspace.job.message}{" "}
           <button
             type="button"
-            className="link-button"
+            className="ai-button"
             disabled={!workspace.ai.available}
             title={workspace.ai.available ? undefined : workspace.ai.message}
             onClick={async () => {
@@ -150,6 +151,7 @@ export function MemoirWorkspaceView({ id }: { id: number }) {
               }
             }}
           >
+            <Icon name="sparkle" size={15} />
             Reprendre où il en était
           </button>
         </p>

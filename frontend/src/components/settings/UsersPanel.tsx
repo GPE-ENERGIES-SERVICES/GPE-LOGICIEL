@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { useAuth } from "@/components/AuthProvider";
 import { usePaged } from "@/components/Pager";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
@@ -130,7 +131,7 @@ function NewUserDialog({ onClose }: { onClose: () => void }) {
     <SettingsDialog title={created ? "Compte créé" : "Ajouter un utilisateur"} onClose={onClose}>
       {created ? (
         <>
-          {error && <p className="banner error">{error}</p>}
+          {error && <ActionError message={error} />}
           <PasswordGiven user={created.displayName} password={password} onClose={onClose} />
         </>
       ) : (
@@ -152,7 +153,7 @@ function NewUserDialog({ onClose }: { onClose: () => void }) {
             </label>
             <RoleChoice role={role} onChange={setRole} />
             <BudgetField value={budget} onChange={setBudget} />
-            {error && <p className="error">{error}</p>}
+            {error && <ActionError message={error} />}
           </div>
           <footer className="settings-card-foot">
             <button type="button" className="secondary" onClick={onClose}>
@@ -260,7 +261,7 @@ function UserDialog({
               <p className="hint">Cette personne sera déconnectée et devra se reconnecter avec ses nouveaux droits.</p>
             )}
             <BudgetField value={budget} onChange={setBudget} />
-            {error && <p className="error">{error}</p>}
+            {error && <ActionError message={error} />}
             {!self && (
               <ul className="setting-lines">
                 <li>
@@ -310,7 +311,7 @@ function UserDialog({
               déconnecté partout. Un mot de passe provisoire vous sera affiché.
               {user.secondFactor && " Sa double vérification sera aussi désactivée : la personne pourra la remettre."}
             </p>
-            {error && <p className="error">{error}</p>}
+            {error && <ActionError message={error} />}
           </div>
           <footer className="settings-card-foot">
             {back}
@@ -335,7 +336,7 @@ function UserDialog({
                 ? `Le compte de ${user.displayName} sera fermé tout de suite, partout. Son travail est gardé, et le compte peut être réactivé.`
                 : `${user.displayName} pourra de nouveau se connecter avec son mot de passe.`}
             </p>
-            {error && <p className="error">{error}</p>}
+            {error && <ActionError message={error} />}
           </div>
           <footer className="settings-card-foot">
             {back}
@@ -367,7 +368,7 @@ export function UsersPanel() {
 
   return (
     <>
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
       {people.error && <p className="error">{people.error}</p>}
       <div className="form-actions settings-add">
         <button type="button" className="primary" onClick={() => setOpen("new")}>

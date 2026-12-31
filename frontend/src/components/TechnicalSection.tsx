@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { EquipmentSection } from "@/components/EquipmentSection";
 import { Fold } from "@/components/Fold";
 import { usePaged } from "@/components/Pager";
@@ -657,7 +658,7 @@ export function TechnicalSection({ tenderId }: { tenderId: number }) {
       </div>
       {!view.hasFile && <p className="banner info">Pas de DCE déposé : renseignez les choix à la main.</p>}
       {notice && <p className="banner info">{notice}</p>}
-      {error && <p className="banner error">{error}</p>}
+      {error && <ActionError message={error} />}
 
       {part(
         pv ? "Installation et quantités" : "Quantités clés",

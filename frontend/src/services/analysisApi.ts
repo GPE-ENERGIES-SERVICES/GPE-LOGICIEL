@@ -1,4 +1,5 @@
 import { followed } from "@/lib/aiRuns";
+import { launchAi } from "@/lib/launchAi";
 import type {
   AnalysisConfiguration,
   AnalysisJournalEntry,
@@ -16,7 +17,7 @@ export function getTenderAnalysis(tenderId: number): Promise<TenderAnalysis> {
 
 /** Starts the analysis of a dossier; force analyses again content already analysed. */
 export function startAnalysis(dossierId: number, force: boolean): Promise<void> {
-  return followed(api(`/api/dossiers/${dossierId}/analyses?force=${force}`, { method: "POST" }));
+  return followed(launchAi(() => api(`/api/dossiers/${dossierId}/analyses?force=${force}`, { method: "POST" })));
 }
 
 export function getFinancialAnalysis(tenderId: number): Promise<FinancialAnalysis> {
@@ -25,12 +26,14 @@ export function getFinancialAnalysis(tenderId: number): Promise<FinancialAnalysi
 
 /** Starts the analysis of the price schedules of a dossier, on request only; force analyses them again. */
 export function startFinancialAnalysis(dossierId: number, force: boolean): Promise<void> {
-  return followed(api(`/api/dossiers/${dossierId}/financial-analyses?force=${force}`, { method: "POST" }));
+  return followed(
+    launchAi(() => api(`/api/dossiers/${dossierId}/financial-analyses?force=${force}`, { method: "POST" })),
+  );
 }
 
 /** Sends at once an analysis waiting to be sent. */
 export function sendAnalysisNow(analysisId: number): Promise<TenderAnalysis> {
-  return followed(api(`/api/analyses/${analysisId}/send-now`, { method: "POST" }));
+  return followed(launchAi(() => api(`/api/analyses/${analysisId}/send-now`, { method: "POST" })));
 }
 
 /** Cancels an analysis not sent to the provider yet. */

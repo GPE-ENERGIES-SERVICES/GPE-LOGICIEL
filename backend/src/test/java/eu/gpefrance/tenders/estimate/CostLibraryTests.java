@@ -182,6 +182,25 @@ class CostLibraryTests {
 	}
 
 	@Test
+	void takesTheCostOfTheSameWordsAndCountsPiecesApart() throws Exception {
+		assertThat(upload(quote("900011", List.of(new Object[] { "Noyau informatique", "u", 10, 0, 0.3, 12 },
+				new Object[] { "m de R2V 3G2,5mm² CU", "ml", 100, 0, 0.05, 2 })))).hasStatus(HttpStatus.CREATED);
+		assertThat(post("/api/tenders/1/estimates", "{}", TestUsers.user())).hasStatus(HttpStatus.CREATED);
+		item("Fourniture des modules photovoltaïques", "u", 200);
+		item("NOYAU INFORMATIQUE", "U", 5);
+		item("Tirage 3G2,5 FR-N1", "U", 500);
+		item("Plots de structure", "u", 120);
+		assertThat(post("/api/estimates/1/library-price-suggestions", "", TestUsers.user())).hasStatusOk();
+
+		assertThat(jdbc.queryForObject("SELECT quantity FROM estimate_suggestion WHERE item_id = 2", BigDecimal.class))
+			.isEqualByComparingTo("0.3");
+		assertThat(jdbc.queryForObject("SELECT quantity FROM estimate_suggestion WHERE item_id = 3", BigDecimal.class))
+			.isEqualByComparingTo("0.05");
+		// 120 pieces: never the structure of the whole job, 9 000 €, shared between them.
+		assertThat(jdbc.queryForList("SELECT 1 FROM estimate_suggestion WHERE item_id = 4 AND kind = 'COST'")).isEmpty();
+	}
+
+	@Test
 	void putsAnEstimateAtALevelOfPricesAboveTheMinimumMargin() throws Exception {
 		estimate();
 		post("/api/estimates/1/library-price-suggestions", "", TestUsers.user());
@@ -269,6 +288,9 @@ class CostLibraryTests {
 		assertThat(WorkFamily.of("Liaison AC onduleur / TGBT en câble R2V")).isEqualTo(WorkFamily.CABLE_AC);
 		assertThat(WorkFamily.of("· D.O.E.")).isEqualTo(WorkFamily.STUDIES);
 		assertThat(WorkFamily.of("Tests avant réception")).isEqualTo(WorkFamily.TESTS);
+		assertThat(WorkFamily.of("Fourniture, pose et raccordement de l'armoire AC")).isEqualTo(WorkFamily.SWITCHBOARD);
+		assertThat(WorkFamily.isPart("Disjoncteur NSX400F 400A")).isTrue();
+		assertThat(WorkFamily.isPart("Coffret AC avec disjoncteurs")).isFalse();
 		assertThat(WorkFamily.of("Peinture des portes")).isNull();
 		assertThat(WorkFamily.of("Dispositif de sécurisation d’accès aux onduleurs et coffrets AC")).isNull();
 		assertThat(WorkFamily.of("Sécurisation de toiture et moyens d'accès")).isEqualTo(WorkFamily.ACCESS);

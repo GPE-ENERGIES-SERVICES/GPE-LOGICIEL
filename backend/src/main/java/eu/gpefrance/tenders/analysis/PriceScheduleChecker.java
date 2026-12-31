@@ -95,6 +95,7 @@ public final class PriceScheduleChecker {
 		BigDecimal section = null;
 		List<Total> totals = new ArrayList<>();
 		BigDecimal lastHt = null;
+		List<Total> parts = new ArrayList<>();
 		// A line is checked with the quantity of the company when the frame has one (« Quant. Entreprise »).
 		Integer companyColumn = fillColumns(sheet).map(FillColumns::companyQuantity).orElse(null);
 		BigDecimal lastVat = null;
@@ -113,6 +114,12 @@ public final class PriceScheduleChecker {
 								"« " + label + " » : " + plain(total.declared()) + " écrit, "
 										+ plain(total.computed()) + " calculé",
 								total.ref(), row.number()));
+					}
+					if (total.kind().equals("HT") && Boolean.FALSE.equals(total.consistent())) {
+						parts.add(total);
+						if (addUp(parts)) {
+							settle(parts, totals, issues);
+						}
 					}
 					switch (total.kind()) {
 						case "HT" -> {
@@ -136,6 +143,7 @@ public final class PriceScheduleChecker {
 				continue;
 			}
 			items++;
+			parts.clear();
 			BigDecimal q = value(quantity);
 			BigDecimal pu = value(unitPrice);
 			BigDecimal amt = value(amount);
@@ -319,6 +327,25 @@ public final class PriceScheduleChecker {
 			}
 		}
 		return new Total("HT", label, cell.ref(), row.number(), declared, computed, consistent);
+	}
+
+	/**
+	 * Totals that follow one another with no line between them, each of a part of
+	 * the sheet (« construction », then « maintenance »): right when together they
+	 * make what the lines add up to.
+	 */
+	private static boolean addUp(List<Total> parts) {
+		return parts.size() > 1 && close(parts.stream().map(Total::declared).reduce(BigDecimal.ZERO, BigDecimal::add),
+				parts.getFirst().computed());
+	}
+
+	private static void settle(List<Total> parts, List<Total> totals, Issues issues) {
+		for (Total part : parts) {
+			totals.set(totals.indexOf(part), new Total(part.kind(), part.label(), part.ref(), part.row(),
+					part.declared(), part.declared(), true));
+			issues.list.removeIf(issue -> issue.kind().equals("TOTAL_MISMATCH") && part.ref().equals(issue.ref()));
+		}
+		parts.clear();
 	}
 
 	/** Two amounts agree to the cent, or to one euro per 100 000 euros. */

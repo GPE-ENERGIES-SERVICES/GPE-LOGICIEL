@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { FOLLOW_UP_LABELS, formatDate, formatDateTime, NOTICE_KIND_LABELS, STATUS_LABELS } from "@/lib/format";
 import { usePaged } from "@/components/Pager";
 import { useLoader } from "@/lib/useLoader";
@@ -153,7 +154,7 @@ function GroupView({ group, onDecided }: { group: DuplicateGroup; onDecided: () 
           )}
         </div>
       ))}
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
     </details>
   );
 }
@@ -230,7 +231,7 @@ function BatchMerge({ onDone }: { onDone: () => void }) {
           </div>
         </>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
     </div>
   );
 }
@@ -279,7 +280,7 @@ export function DuplicatesPanel() {
       ))}
       {pagedGroups.pager}
       <h3>Décisions</h3>
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
       {decisions.data && decisions.data.length === 0 && <p className="muted">Aucune décision pour l&apos;instant.</p>}
       {decisions.data && decisions.data.length > 0 && (
         <table>

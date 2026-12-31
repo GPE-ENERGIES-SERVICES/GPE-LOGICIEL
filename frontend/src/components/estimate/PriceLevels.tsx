@@ -3,127 +3,114 @@
 import { useState } from "react";
 
 import { FormDialog } from "@/components/settings/FormDialog";
+import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { parsePercent, percentInput } from "@/lib/estimate";
-import { useLoader } from "@/lib/useLoader";
-import { applyPriceLevel, getPriceLevels } from "@/services/estimateApi";
+import { applyPriceLevel } from "@/services/estimateApi";
 import type { Estimate, PriceStance } from "@/types/estimate";
 
-const LABELS: Record<PriceStance["level"], string> = { AGGRESSIVE: "Agressif", NORMAL: "Normal", CAUTIOUS: "Prudent", CUSTOM: "À la main" };
+type Level = PriceStance["level"];
 
-const euros = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
-const signed = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1, signDisplay: "always" });
+export const LEVEL_LABELS: Record<Level, string> = {
+  AGGRESSIVE: "Agressif",
+  NORMAL: "Normal",
+  CAUTIOUS: "Prudent",
+  CUSTOM: "À la main",
+};
+
+const euros = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const percent = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
 
-/** The estimate at three levels of prices, side by side, and the choice of one, or of another by hand. */
-export function PriceLevels({
+/** The level of prices of the estimate, chosen in a window among three, or set by hand. */
+export function PriceLevelsDialog({
   estimate,
+  levels,
   editable,
+  onClose,
   onChanged,
   onMargin,
   onCoefficients,
 }: {
   estimate: Estimate;
+  levels: PriceStance[];
   editable: boolean;
+  onClose: () => void;
+  onChanged: (estimate: Estimate) => void;
   /** The other ways to set the prices by hand: a margin to reach, or each coefficient. */
   onMargin: () => void;
   onCoefficients: () => void;
-  onChanged: (estimate: Estimate) => void;
 }) {
-  const levels = useLoader(() => getPriceLevels(estimate.id), `${estimate.id}#${estimate.updatedAt}`);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [byHand, setByHand] = useState(false);
+  const current = levels.find((level) => level.current)?.level ?? "CUSTOM";
+  const [picked, setPicked] = useState<Level>(current);
+  const custom = levels.find((level) => level.level === "CUSTOM");
 
-  const apply = async (level: PriceStance["level"]) => {
-    setBusy(true);
-    setError(null);
-    try {
-      onChanged(await applyPriceLevel(estimate.id, level));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Changement impossible.");
-    } finally {
-      setBusy(false);
-    }
+  const choice = (level: Level, stance?: PriceStance) => {
+    // The server refuses only this one: the others are the choice of the user.
+    const refused = level === "AGGRESSIVE" && stance?.belowMinimum;
+    return (
+      <label key={level} className="price-level">
+        <input
+          type="radio"
+          name="level"
+          value={level}
+          checked={picked === level}
+          disabled={!editable || refused}
+          onChange={() => setPicked(level)}
+        />
+        <span>
+          <strong>{LEVEL_LABELS[level]}</strong>
+          {level === current && <span className="badge verified">Actuel</span>}
+          {refused && <small>Impossible : sous votre marge minimale</small>}
+        </span>
+        {stance && (
+          <span className="price-level-figures">
+            <strong>{euros.format(stance.totalHt)} HT</strong>
+            <small className={stance.belowMinimum ? "error" : undefined}>
+              {stance.marginRate !== null && `marge ${percent.format(stance.marginRate)}`}
+            </small>
+          </span>
+        )}
+      </label>
+    );
   };
+  const choices = (
+    <div className="price-levels wide" role="radiogroup" aria-label="Niveau de prix">
+      {levels.filter((level) => level.level !== "CUSTOM").map((level) => choice(level.level, level))}
+      {(editable || custom) && choice("CUSTOM", custom)}
+    </div>
+  );
 
-  // Without a line whose cost is known, the three levels would be the same.
-  if (levels.error || !levels.data?.some((level) => level.marginRate !== null)) {
-    return null;
+  if (!editable) {
+    return (
+      <SettingsDialog title="Niveau de prix" onClose={onClose}>
+        <div className="settings-dialog-body">
+          <p className="hint">Ce chiffrage est validé : créez une nouvelle version pour changer de niveau.</p>
+          {choices}
+        </div>
+      </SettingsDialog>
+    );
   }
-  const custom = levels.data.find((level) => level.level === "CUSTOM");
-  const openInstead = (open: () => void) => {
-    setByHand(false);
-    open();
-  };
   return (
-    <section aria-label="Niveau de prix">
-      <table className="estimate-summary-table price-levels">
-        <thead>
-          <tr>
-            <th>Niveau de prix</th>
-            <th>Total HT €</th>
-            <th>Marge</th>
-            <th aria-label="Choix" />
-          </tr>
-        </thead>
-        <tbody>
-          {levels.data.map((level) => (
-            <tr key={level.level}>
-              <th>
-                {LABELS[level.level]}
-                {level.level === "CUSTOM" && level.rate !== null && (
-                  <span className="muted"> {signed.format(level.rate)}</span>
-                )}
-              </th>
-              <td>{euros.format(level.totalHt)}</td>
-              <td
-                className={level.belowMinimum ? "error" : undefined}
-                title={level.belowMinimum ? "Sous la marge minimale des paramètres du chiffrage" : undefined}
-              >
-                {level.marginRate === null ? "—" : percent.format(level.marginRate)}
-              </td>
-              <td>
-                {level.level === "CUSTOM" && editable ? (
-                  <button type="button" className="secondary" onClick={() => setByHand(true)}>
-                    Modifier
-                  </button>
-                ) : level.current ? (
-                  <span className="badge verified">Actuel</span>
-                ) : (
-                  editable && (
-                    <button type="button" className="secondary" disabled={busy || level.belowMinimum} onClick={() => apply(level.level)}>
-                      Choisir
-                    </button>
-                  )
-                )}
-              </td>
-            </tr>
-          ))}
-          {!custom && editable && (
-            <tr>
-              <th colSpan={3}>{LABELS.CUSTOM}</th>
-              <td>
-                <button type="button" className="secondary" onClick={() => setByHand(true)}>
-                  Régler
-                </button>
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
-      {error && <p className="error">{error}</p>}
-      {byHand && (
-        <FormDialog
-          title="Régler les prix à la main"
-          onClose={() => setByHand(false)}
-          onSave={async (form) => {
-            const rate = parsePercent(String(form.get("rate") ?? "").replace("−", "-").replace(/^\s*\+/, ""));
-            if (rate === null || Number.isNaN(rate) || rate < -0.5 || rate > 1) {
-              throw new Error("Saisissez un écart entre -50 et 100 %.");
-            }
-            onChanged(await applyPriceLevel(estimate.id, "CUSTOM", Math.round(rate * 1000) / 1000));
-          }}
-        >
+    <FormDialog
+      title="Niveau de prix"
+      saveLabel="Appliquer"
+      onClose={onClose}
+      onSave={async (form) => {
+        if (picked !== "CUSTOM") {
+          if (picked !== current) {
+            onChanged(await applyPriceLevel(estimate.id, picked));
+          }
+          return;
+        }
+        const rate = parsePercent(String(form.get("rate") ?? "").replace("−", "-").replace(/^\s*\+/, ""));
+        if (rate === null || Number.isNaN(rate) || rate < -0.5 || rate > 1) {
+          throw new Error("Saisissez un écart entre -50 et 100 %.");
+        }
+        onChanged(await applyPriceLevel(estimate.id, "CUSTOM", Math.round(rate * 1000) / 1000));
+      }}
+    >
+      {choices}
+      {picked === "CUSTOM" && (
+        <>
           <label className="wide">
             Écart avec le prix normal (%)
             <input
@@ -137,17 +124,17 @@ export function PriceLevels({
           </label>
           <p className="hint wide">
             Ou bien{" "}
-            <button type="button" className="link-button" onClick={() => openInstead(onMargin)}>
+            <button type="button" className="link-button" onClick={onMargin}>
               viser une marge
             </button>{" "}
             ou{" "}
-            <button type="button" className="link-button" onClick={() => openInstead(onCoefficients)}>
+            <button type="button" className="link-button" onClick={onCoefficients}>
               régler chaque coefficient
             </button>
             .
           </p>
-        </FormDialog>
+        </>
       )}
-    </section>
+    </FormDialog>
   );
 }

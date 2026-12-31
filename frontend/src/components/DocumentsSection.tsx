@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import {
   DOCUMENT_STATE_LABELS,
   DOSSIER_STATUS_LABELS,
@@ -80,7 +81,7 @@ function AiCell({ document, onChanged }: { document: DocumentInfo; onChanged: ()
           )}
         </div>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
     </>
   );
 }
@@ -122,7 +123,7 @@ function DocumentRow({ document, onChanged }: { document: DocumentInfo; onChange
             </option>
           ))}
         </select>
-        {error && <p className="error">{error}</p>}
+        {error && <ActionError message={error} />}
       </td>
       <td>
         <span className={analysed ? "badge" : "badge urgent"}>{DOCUMENT_STATE_LABELS[document.state]}</span>
@@ -230,7 +231,7 @@ function DossierView({ dossier, onChanged }: { dossier: Dossier; onChanged: () =
         )}
       </p>
       {dossier.errorMessage && <p className="error">{dossier.errorMessage}</p>}
-      {removeError && <p className="error">{removeError}</p>}
+      {removeError && <ActionError message={removeError} />}
       {notAnalysed > 0 && (
         <p className="hint">
           {notAnalysed} document{notAnalysed > 1 ? "s" : ""} non analysé{notAnalysed > 1 ? "s" : ""} : les
@@ -369,10 +370,10 @@ export function DocumentsSection({ tenderId, manual = false }: { tenderId: numbe
             {uploading ? "Dépôt en cours…" : "Déposer le dossier"}
           </button>
         </div>
-        {uploadError && <p className="error">{uploadError}</p>}
+        {uploadError && <ActionError message={uploadError} />}
       </form>
       <h3>Dossier déposé et ses fichiers</h3>
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
       {data && data.length === 0 && <p className="muted">Aucun dossier déposé.</p>}
       {data?.[0]?.status === "DONE" && available("documentSearch") && <DocumentSearch tenderId={tenderId} />}
       {data?.map((dossier, index) =>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { DomainFilter } from "@/components/DomainFilter";
 import { usePaged } from "@/components/Pager";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
@@ -67,7 +68,7 @@ export default function MemoirLibraryPage() {
   return (
     <div>
       <h1>Bibliothèque des mémoires</h1>
-      {((error && !adding) || library.error) && <p className="banner error">{error ?? library.error}</p>}
+      {((error && !adding) || library.error) && <ActionError message={error ?? library.error} />}
 
       <section className="card">
         <div className="card-head">
@@ -173,7 +174,7 @@ export default function MemoirLibraryPage() {
       {adding && (
         <SettingsDialog title="Ajouter un mémoire" onClose={() => setAdding(false)} wide>
           <div className="settings-dialog-body">
-            {error && <p className="banner error">{error}</p>}
+            {error && <ActionError message={error} />}
             <form onSubmit={submit}>
               <div className="form-grid">
                 <label className="wide">

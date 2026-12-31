@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import {
   DECISION_LABELS,
   effectiveValue,
@@ -180,7 +181,7 @@ export function useFieldCheck({ field, analysis, grid, readable, onChanged, fill
               )}
             </div>
           )}
-          {error && <p className="error">{error}</p>}
+          {error && <ActionError message={error} />}
         </div>
       )}
     </>

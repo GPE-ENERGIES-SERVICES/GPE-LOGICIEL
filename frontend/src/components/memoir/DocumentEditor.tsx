@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { Icon } from "@/components/Icon";
 import { AiProgress, useAiRun } from "@/components/AiProgress";
 import { useFinishing } from "@/lib/useFinishing";
 import { formatDateTime } from "@/lib/format";
@@ -324,6 +325,7 @@ export function DocumentEditor({
             {visible.length > 0 && (
               <button
                 type="button"
+                className="ai-button"
                 disabled={
                   !ai.available || !memoir.outlineValidatedAt || empty === 0
                 }
@@ -336,6 +338,7 @@ export function DocumentEditor({
                 }
                 onClick={() => run(() => startWriting(memoir.id))}
               >
+                <Icon name="sparkle" size={15} />
                 Rédiger les {empty} section(s) vide(s) avec l&apos;IA
               </button>
             )}

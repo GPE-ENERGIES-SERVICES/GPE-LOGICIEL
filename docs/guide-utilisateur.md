@@ -154,6 +154,8 @@ Elle se masque dans Paramètres › Préférences, pour ce navigateur seulement.
 
 ## Suivre un travail de l'IA
 
+Chaque fois que vous lancez l'IA, elle attend 3 secondes : « Annuler » l'arrête avant tout envoi, sans aucun coût.
+
 Un travail lancé continue sur le serveur quand on change de page. En bas à gauche de l'écran, une barre montre où il en
 est, puis « terminé » avec un lien vers le résultat. Rien ne s'affiche sur la page qui montre déjà ce travail.
 
@@ -359,8 +361,8 @@ Pour alimenter Thomas, dans « Bibliothèque de prix », « Ajouter des fichiers
 exportés d'Esabora d'un coup ; un devis déjà présent est refusé. « Paramètres › Guides › Chiffrage »
 contient le guide, modifiable, et les coûts habituels calculés sur ces devis.
 
-**Trois niveaux de prix** (agressif, normal, prudent) sont affichés côte à côte dans le récapitulatif ;
-« Choisir » applique un niveau. Le niveau agressif est refusé sous la marge minimale. Les pourcentages
+**Trois niveaux de prix** (agressif, normal, prudent) se choisissent par le bouton
+« Niveau de prix », qui affiche le niveau actuel : cochez-en un, puis « Appliquer ». Le niveau agressif est refusé sous la marge minimale. Les pourcentages
 se règlent dans les paramètres du chiffrage. **« À la main »** règle ce chiffrage seul : un écart avec le prix
 normal (-5 pour baisser de 5 %), une marge à atteindre ou chaque coefficient. Rien n'est alors bloqué ; une marge
 sous le minimum s'affiche en rouge.
@@ -372,10 +374,11 @@ Les **paramètres de chiffrage** (TVA et coefficients par défaut, coûts horair
 « Chiffrage › Paramètres du chiffrage », bouton « Modifier » ; les **fournisseurs** (création, import d'un fichier de prix CSV ou XLSX) dans
 « Chiffrage › Tarifs fournisseurs ».
 
-**Notre travail.** À côté de l'onglet « Chiffrage », « Notre travail » montre le même marché pour vous : ce qu'il faut
-acheter et poser pour chaque ligne, le fournisseur, le coût, la vente et le gain, en euros et en pourcentage, par ligne,
-par chapitre et au total. Une ligne vendue à perte est en rouge. Il ne se modifie pas ici : les prix se changent dans
-« Chiffrage ». « Exporter notre travail » en donne l'Excel interne, à ne jamais envoyer à l'acheteur.
+**Afficher les gains** ajoute au tableau le coût total, le gain et la marge de chaque ligne et de chaque chapitre ;
+le même bouton les masque. Une ligne vendue à perte est en rouge.
+
+**Deux exports.** « Exporter DPGF » donne le fichier du maître d'œuvre rempli, à rendre.
+« Exporter les coûts » donne l'Excel de vos achats, heures, coefficients et marges : à ne jamais envoyer.
 
 ## Le mémoire technique
 

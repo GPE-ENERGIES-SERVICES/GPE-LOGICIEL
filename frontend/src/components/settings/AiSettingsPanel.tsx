@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { SettingsCard } from "@/components/PageNav";
 import { ConfirmDialog } from "@/components/settings/ConfirmDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
@@ -66,7 +67,7 @@ function BudgetDialog({ configuration, onClose }: { configuration: AnalysisConfi
           {value !== "" && Number(value) <= spent && (
             <p className="hint">Avec ce plafond, l&apos;IA s&apos;arrête tout de suite, jusqu&apos;au 1er du mois.</p>
           )}
-          {error && <p className="error">{error}</p>}
+          {error && <ActionError message={error} />}
         </div>
         <footer className="settings-card-foot">
           <button type="button" className="secondary" onClick={onClose}>

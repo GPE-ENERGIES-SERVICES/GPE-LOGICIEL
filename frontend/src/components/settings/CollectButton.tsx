@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { refreshData, useLoader } from "@/lib/useLoader";
 import { getCollectJournal, startCollect } from "@/services/settingsApi";
 
@@ -43,7 +44,7 @@ export function CollectButton() {
       <button type="button" className="primary" onClick={start} disabled={running} aria-busy={running}>
         {running ? "Collecte en cours…" : "Lancer une collecte"}
       </button>
-      {error && <span className="error">{error}</span>}
+      {error && <ActionError message={error} />}
     </div>
   );
 }

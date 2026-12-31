@@ -1,4 +1,5 @@
 import { followed } from "@/lib/aiRuns";
+import { launchAi } from "@/lib/launchAi";
 import type {
   AiAction,
   CompanyBlock,
@@ -188,7 +189,7 @@ export function askAi(
 // Work of the AI, followed by reading the workspace again.
 
 export function startAnalysis(id: number): Promise<MemoirWorkspace> {
-  return followed(api(`/api/memoirs/${id}/analysis`, { method: "POST" }));
+  return followed(launchAi(() => api(`/api/memoirs/${id}/analysis`, { method: "POST" })));
 }
 
 export function startWriting(
@@ -196,16 +197,18 @@ export function startWriting(
   sectionIds: number[] = [],
 ): Promise<MemoirWorkspace> {
   return followed(
-    api(`/api/memoirs/${id}/writing`, {
-      method: "POST",
-      body: { sectionIds },
-    }),
+    launchAi(() =>
+      api(`/api/memoirs/${id}/writing`, {
+        method: "POST",
+        body: { sectionIds },
+      }),
+    ),
   );
 }
 
 /** Takes up the last work of the AI: only the sections still missing are written. */
 export function resumeJob(id: number): Promise<MemoirWorkspace> {
-  return followed(api(`/api/memoirs/${id}/job/resumption`, { method: "POST" }));
+  return followed(launchAi(() => api(`/api/memoirs/${id}/job/resumption`, { method: "POST" })));
 }
 
 export function cancelJob(id: number): Promise<MemoirWorkspace> {
@@ -271,7 +274,7 @@ export function getMemoirGuide(): Promise<MemoirGuideStatus> {
 
 /** Reads once the former memoirs not read yet and builds the writing guide again, in the background. */
 export function updateMemoirGuide(): Promise<MemoirGuideStatus> {
-  return followed(api("/api/memoir-library/guide", { method: "POST" }));
+  return followed(launchAi(() => api("/api/memoir-library/guide", { method: "POST" })));
 }
 
 /** GPE corrects the writing guide of a domain: the AI uses it at once, for free. */

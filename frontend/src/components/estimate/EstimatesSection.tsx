@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { ESTIMATE_STATUS_LABELS, formatMoney } from "@/lib/estimate";
 import { formatDateTime, lotTitle } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -114,7 +115,7 @@ export function EstimatesSection({ tender }: { tender: TenderDetail }) {
         <button type="submit" className="primary" disabled={creating}>
           {creating ? "Création…" : "Nouveau chiffrage"}
         </button>
-        {error && <span className="error">{error}</span>}
+        {error && <ActionError message={error} />}
       </form>
       <p className="hint">
         Un nouveau chiffrage reprend le taux de TVA et les coefficients des paramètres de GPE. Les montants sont calculés par le

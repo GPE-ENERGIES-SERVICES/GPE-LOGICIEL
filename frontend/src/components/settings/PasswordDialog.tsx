@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { NewPasswordFields, newPasswordValid } from "@/components/settings/NewPasswordFields";
 import { PasswordField } from "@/components/settings/PasswordField";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
@@ -39,7 +40,7 @@ export function PasswordDialog({ onClose, onChanged }: { onClose: () => void; on
           <div className="settings-dialog-body">
             <p className="muted">Étape 1 sur 2 : confirmez que c&apos;est bien vous.</p>
             <PasswordField label="Mot de passe actuel" value={current} onChange={setCurrent} current />
-            {error && <p className="error">{error}</p>}
+            {error && <ActionError message={error} />}
             <p className="hint">Oublié ? Déconnectez-vous, puis « Mot de passe oublié ? ».</p>
           </div>
           <footer className="settings-card-foot">
@@ -74,7 +75,7 @@ export function PasswordDialog({ onClose, onChanged }: { onClose: () => void; on
               onConfirmation={setConfirmation}
               current={current}
             />
-            {error && <p className="error">{error}</p>}
+            {error && <ActionError message={error} />}
           </div>
           <footer className="settings-card-foot">
             <button type="button" className="secondary" onClick={onClose}>

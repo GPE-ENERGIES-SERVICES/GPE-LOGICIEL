@@ -3075,6 +3075,11 @@ th.number {
   padding: 0.25rem 0.75rem;
 }
 
+/* What ends the work, apart from the tools. */
+.sheet-toolbar .toolbar-end {
+  margin-left: auto;
+}
+
 .sheet-toolbar [aria-pressed="true"] {
   border-color: var(--primary);
 }
@@ -6699,6 +6704,7 @@ a.key-link:hover {
   background: #e4e0f3;
 }
 
+.estimate-grid td.col-gain,
 .estimate-grid td.col-total {
   font-weight: 700;
 }
@@ -6810,13 +6816,61 @@ a.key-link:hover {
   font-weight: 650;
 }
 
-.price-levels :is(th, td) {
-  vertical-align: middle;
+/* The levels of prices: the whole line is the choice. */
+.price-levels {
+  display: grid;
+  gap: 0.5rem;
 }
 
-.price-levels button {
-  margin: 0;
-  padding: 0.1rem 0.4rem;
+.price-levels .price-level {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.price-level:hover {
+  border-color: var(--border-strong);
+}
+
+.price-levels .price-level:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.price-levels .price-level:has(input:disabled) {
+  cursor: default;
+}
+
+.price-level input {
+  flex: none;
+}
+
+.price-level > span:first-of-type {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.6rem;
+}
+
+.price-level small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.price-level small.error {
+  color: var(--danger);
+}
+
+.price-level-figures {
+  display: grid;
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
 }
 
 /* The colours of the families, those of the ring, filling their cells as in a costing sheet. */
@@ -6856,10 +6910,6 @@ a.key-link:hover {
   border-radius: 2px;
 }
 
-.estimate-summary-table thead th {
-  background: var(--surface-2);
-}
-
 .estimate-summary-table td[class^="fill-"] {
   color: var(--est-fill-text);
   font-weight: 600;
@@ -6873,7 +6923,6 @@ a.key-link:hover {
 
 .estimate-summary-table tr.total th,
 .estimate-summary-table tr.total td {
-  background: var(--surface-2);
   font-weight: 700;
 }
 
@@ -7704,6 +7753,79 @@ details.hero-more > summary {
 }
 
 /* What the costing sheet is doing, kept in view at the bottom of the screen. */
+/* An action refused: over the page, nothing moves under it. */
+.action-error {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0.75rem 0.7rem 1rem;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius);
+  background: linear-gradient(var(--danger-soft), var(--danger-soft)) var(--surface);
+  color: var(--danger);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: left;
+  white-space: normal;
+}
+
+.action-error > span {
+  flex: 1;
+}
+
+.action-error .icon-button {
+  flex: none;
+  color: inherit;
+}
+
+.action-error[popover] {
+  position: fixed;
+  inset: auto auto 1.5rem 50%;
+  width: max-content;
+  max-width: min(40rem, calc(100vw - 2rem));
+  margin: 0;
+  transform: translateX(-50%);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Before the AI starts: over the page, with what cancels it. */
+.ai-countdown {
+  position: fixed;
+  inset: auto auto 1.5rem 50%;
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+  margin: 0;
+  padding: 0.7rem 0.75rem 0.7rem 1rem;
+  transform: translateX(-50%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--foreground);
+  box-shadow: var(--shadow-lg);
+}
+
+.ai-countdown:popover-open {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.ai-countdown strong {
+  min-width: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* In a window: a line of its own, never between two buttons. */
+dialog .action-error {
+  flex: 1 0 100%;
+  grid-column: 1 / -1;
+}
+
+/* The window has its own cross. */
+dialog .action-error .icon-button {
+  display: none;
+}
+
 .estimate-status {
   position: fixed;
   right: 1.5rem;
@@ -7778,9 +7900,7 @@ details.hero-more > summary {
 
 .extra-costs-table th {
   padding: 0.45rem 0.5rem;
-  background: var(--primary-soft);
-  color: var(--accent);
-  font-weight: 650;
+  border-bottom: 1px solid var(--border);
   text-align: left;
 }
 
@@ -7943,11 +8063,6 @@ details.hero-more > summary {
 .estimate-summary-table td {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-/* Only there to be hidden: its table is laid out as if it were not. */
-.estimate-sheet:not([hidden]) {
-  display: contents;
 }
 
 /*
@@ -8236,6 +8351,37 @@ button[aria-busy="true"]::before {
 }
 
 /* An icon alone gives its place to the ring. */
+/* What launches the AI: a golden sparkle, outline and tint; a main button stays blue. */
+button.ai-button,
+button.ai-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, #e0ac35 75%, transparent);
+  box-shadow: none;
+}
+
+button.ai-button:not(.primary) {
+  background: color-mix(in srgb, #e0ac35 16%, var(--surface));
+}
+
+button.ai-button:not(.primary):hover:not(:disabled) {
+  background: color-mix(in srgb, #e0ac35 28%, var(--surface));
+}
+
+button.ai-button > svg {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  color: light-dark(#a87408, #f2c75c);
+}
+
+button.primary.ai-button > svg {
+  color: #ffd876;
+}
+
+button.ai-button[data-working] > svg,
+button.ai-button[aria-busy="true"] > svg {
+  display: none;
+}
+
 button[data-working]:has(> svg:only-child) > svg {
   display: none;
 }
@@ -8868,7 +9014,7 @@ body:has(.full-screen) {
 /* Our own reading of an estimate: the lines stand out, their costs below them are quieter. */
 .estimate-work {
   width: 100%;
-  min-width: 68rem;
+  min-width: 46rem;
   font-size: 0.86rem;
   font-variant-numeric: tabular-nums;
 }
@@ -8890,15 +9036,6 @@ body:has(.full-screen) {
   font-weight: 600;
 }
 
-.estimate-work .work-cost > td {
-  padding-block: 0.25rem;
-  color: var(--muted);
-}
-
-.estimate-work .work-cost > td:nth-child(2) {
-  padding-left: 1.75rem;
-}
-
 .estimate-work tfoot th {
   text-align: left;
 }
@@ -8911,6 +9048,7 @@ body:has(.full-screen) {
   text-align: right;
 }
 
+.estimate-grid td.gain-loss,
 .estimate-work td.gain-loss {
   color: var(--danger);
 }
@@ -9020,6 +9158,11 @@ body:has(.full-screen) {
     padding: 0;
     justify-content: center;
     border-radius: 50%;
+  }
+
+  .ai-countdown,
+  .action-error[popover] {
+    bottom: calc(var(--phone-bar-height) + 0.75rem);
   }
 
   .ask-launcher-label {
@@ -9280,11 +9423,6 @@ body:has(.full-screen) {
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
-  }
-
-  /* What makes up each price: on a larger screen. */
-  table[data-cards][data-cards] > tbody > .work-cost {
-    display: none;
   }
 
   table[data-cards][data-cards] > :is(tbody, tfoot) > tr > :is(td, th) {

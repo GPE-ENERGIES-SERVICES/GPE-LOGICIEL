@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { usePaged } from "@/components/Pager";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { normalizeText } from "@/lib/format";
@@ -96,7 +97,7 @@ function SheetDialog({
           </label>
         </div>
         <footer className="settings-card-foot">
-          {error && <p className="error">{error}</p>}
+          {error && <ActionError message={error} />}
           <button
             type="button"
             className="secondary danger"
@@ -196,7 +197,7 @@ export default function EquipmentSheetsPage() {
     <div>
       <h1>Fiches techniques</h1>
       {((error && !adding) || sheets.error) && (
-        <p className="banner error">{error ?? sheets.error}</p>
+        <ActionError message={error ?? sheets.error} />
       )}
 
       <section className="card">
@@ -241,7 +242,7 @@ export default function EquipmentSheetsPage() {
         {adding && (
           <SettingsDialog title="Ajouter des fiches" onClose={() => setAdding(false)}>
             <div className="settings-dialog-body">
-              {error && <p className="banner error">{error}</p>}
+              {error && <ActionError message={error} />}
               {addForm}
             </div>
           </SettingsDialog>

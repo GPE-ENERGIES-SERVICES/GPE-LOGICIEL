@@ -178,7 +178,8 @@ export function AiWorksPanel() {
               {(isOver(work) || work.resumePath) && (
                 <div className="ai-work-actions">
                   {work.resumePath && (
-                    <button type="button" className="primary" disabled={resuming !== null} onClick={() => resume(work)}>
+                    <button type="button" className="primary ai-button" disabled={resuming !== null} onClick={() => resume(work)}>
+                      <Icon name="sparkle" size={15} />
                       Reprendre
                     </button>
                   )}

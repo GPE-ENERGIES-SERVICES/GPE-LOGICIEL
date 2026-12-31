@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { Icon } from "@/components/Icon";
+import { ActionError } from "@/components/ActionError";
 import { AiCostHint } from "@/components/AiProgress";
 import { GuideNote } from "@/components/GuideNote";
 import { GuidePart } from "@/components/GuidePart";
@@ -53,7 +55,7 @@ export function WritingGuidePanel({
           </>
         }
       >
-        {(error || progress.error) && !progress.running && <p className="banner error">{error ?? progress.error}</p>}
+        {(error || progress.error) && !progress.running && <ActionError message={error ?? progress.error} />}
         <p>
           {domain.memoirs} mémoire{domain.memoirs > 1 ? "s" : ""}
           {domain.builtAt && ` · lus le ${formatDate(domain.builtAt)}`}
@@ -70,7 +72,7 @@ export function WritingGuidePanel({
           <div className="form-actions">
             <button
               type="button"
-              className="primary"
+              className="primary ai-button"
               disabled={progress.running}
               aria-busy={progress.running}
               onClick={async () => {
@@ -83,6 +85,7 @@ export function WritingGuidePanel({
                 }
               }}
             >
+              <Icon name="sparkle" size={15} />
               {progress.running
                 ? "Lecture en cours…"
                 : domain.toRead > 0

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { Fold } from "@/components/Fold";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { normalizeText } from "@/lib/format";
@@ -99,7 +100,7 @@ function NewSheet({ onAdded }: { onAdded: (sheet: EquipmentSheet) => void }) {
           {busy ? "Ajout…" : "Ajouter"}
         </button>
       </form>
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
     </Fold>
   );
 }
@@ -144,7 +145,7 @@ function Chooser({
   return (
     <SettingsDialog title="Matériel retenu" onClose={onCancel} wide>
       <div className="settings-dialog-body">
-        {error && <p className="banner error">{error}</p>}
+        {error && <ActionError message={error} />}
         <input
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
@@ -255,7 +256,7 @@ export function EquipmentSection({
 
   return (
     <div>
-      {error && !choosing && <p className="banner error">{error}</p>}
+      {error && !choosing && <ActionError message={error} />}
       {equipment.data && chosen.length === 0 && (
         <p className="muted">Aucun matériel retenu pour l&apos;instant.</p>
       )}

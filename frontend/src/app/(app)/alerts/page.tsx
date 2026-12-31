@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, useState } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { AlertForm } from "@/components/AlertForm";
 import { ACTIVITY_LABELS, formatAmount, formatDateTime, MARKET_TYPE_LABELS } from "@/lib/format";
 import { alertResultsHref } from "@/lib/navigation";
@@ -186,7 +187,7 @@ function AlertItem({ alert, onEdit, onChanged }: { alert: AlertSummary; onEdit: 
           </div>
         </fieldset>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
       <div className="form-actions">
         <button type="button" className="primary" onClick={openResults} disabled={busy}>
           Voir les résultats
@@ -259,7 +260,7 @@ function AlertList() {
           onCancel={closeCreation}
         />
       )}
-      {(error || (actionError && editingId === null)) && <p className="banner error">{actionError ?? error}</p>}
+      {(error || (actionError && editingId === null)) && <ActionError message={actionError ?? error} />}
       {loading && !data && <p className="page-message">Chargement…</p>}
       {data?.length === 0 && !creating && (
         <p className="page-message">
@@ -300,7 +301,7 @@ function AlertList() {
                 >
                   Supprimer
                 </button>
-                {actionError && <span className="error">{actionError}</span>}
+                {actionError && <ActionError message={actionError} />}
               </>
             }
           />

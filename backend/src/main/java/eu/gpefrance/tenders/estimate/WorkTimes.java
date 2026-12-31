@@ -136,7 +136,9 @@ public class WorkTimes {
 	}
 
 	private static Time time(List<Line> lines, String designation, String unit) {
-		Work work = "u".equals(unit) || "ml".equals(unit) ? Work.of(designation, unit) : null;
+		// « Tirage 3G2,5 » is counted in metres, even when the price schedule writes « U ».
+		String counted = "u".equals(unit) && WorkFamily.plain(designation).startsWith("tirage") ? "ml" : unit;
+		Work work = "u".equals(counted) || "ml".equals(counted) ? Work.of(designation, counted) : null;
 		if (work == null || work == Work.WORKSTATION) {
 			return null;
 		}

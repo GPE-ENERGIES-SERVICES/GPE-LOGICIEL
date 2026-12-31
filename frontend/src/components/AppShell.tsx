@@ -19,6 +19,7 @@ import { getIncidents, INCIDENTS } from "@/services/incidentApi";
 import { getAdministrativeForms } from "@/services/responseApi";
 import { available } from "@/services/http";
 
+import { AiCountdown } from "./AiCountdown";
 import { AiWorksPanel } from "./AiWorksPanel";
 import { AskBox } from "./AskBox";
 import { useAuth } from "./AuthProvider";
@@ -525,6 +526,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Suspense>
       <PhoneTables />
       <AiWorksPanel />
+      <AiCountdown />
       <AskBox />
     </div>
   );

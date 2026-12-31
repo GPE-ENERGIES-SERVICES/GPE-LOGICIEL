@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { Fold } from "@/components/Fold";
 import { formatCost } from "@/lib/aiServices";
 import { ANALYSIS_STATUS_LABELS } from "@/lib/analysis";
@@ -341,7 +342,8 @@ export function FinancialSection({ tenderId }: { tenderId: number }) {
       )}
       {data.configured && readable.length > 0 && latestDossier?.status === "DONE" && !running && (
         <div className="form-actions">
-          <button type="button" className={analysis ? "secondary" : "primary"} onClick={start} disabled={starting}>
+          <button type="button" className={analysis ? "ai-button" : "primary ai-button"} onClick={start} disabled={starting}>
+            <Icon name="sparkle" size={15} />
             {analysis?.status === "FAILED"
               ? "Reprendre l'analyse financière"
               : analysis
@@ -360,7 +362,7 @@ export function FinancialSection({ tenderId }: { tenderId: number }) {
           label={analysis.startedAt ? "L'IA lit les pièces de prix…" : "Analyse financière en attente d'envoi…"}
         />
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
 
       {analysis?.status === "DONE" && !finishing && data.result && <Result result={data.result} documents={analysis.documents} />}
     </div>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { AiCostHint } from "@/components/AiProgress";
 import { DceProgress, isAnalysing } from "@/components/analysis/DceProgress";
 import { Arguments, Choice, Conclusion, ToSettle, type FollowUp } from "@/components/analysis/DecisionSection";
@@ -559,7 +560,8 @@ export function AnalysisSection({
               </>
             ))}
           {canStart && (
-            <button type="button" className={analysis && analysis.status !== "FAILED" ? "secondary" : "primary"} onClick={start} disabled={starting}>
+            <button type="button" className={analysis && analysis.status !== "FAILED" ? "ai-button" : "primary ai-button"} onClick={start} disabled={starting}>
+              <Icon name="sparkle" size={15} />
               {analysis?.status === "FAILED" ? "Reprendre l'analyse" : analysis ? "Relancer l'analyse" : "Lancer l'analyse"}
             </button>
           )}
@@ -575,7 +577,7 @@ export function AnalysisSection({
           )}
         </div>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
       {!data.configured && (
         <p className="banner info">
           Analyse par IA indisponible :{" "}
@@ -654,7 +656,7 @@ export function AnalysisSection({
             new Date(analysis.nextAttemptAt).getTime() > now && (
               <button
                 type="button"
-                className="primary"
+                className="primary ai-button"
                 onClick={async () => {
                   setStartError(null);
                   try {
@@ -667,6 +669,7 @@ export function AnalysisSection({
                   }
                 }}
               >
+                <Icon name="sparkle" size={15} />
                 Lancer maintenant
               </button>
             )}
@@ -684,7 +687,7 @@ export function AnalysisSection({
       {canStart && analysis && analysis.dossierId !== latestDossier?.id && (
         <p className="hint">Une version plus récente du dossier a été déposée.</p>
       )}
-      {startError && <p className="error">{startError}</p>}
+      {startError && <ActionError message={startError} />}
 
       {analysis?.status === "DONE" && !finishing && (
         <SummarySheet

@@ -2,6 +2,7 @@
 
 import { Fragment, useState, type FormEvent } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { DepartmentPicker } from "@/components/DepartmentPicker";
 import { ConfirmDialog } from "@/components/settings/ConfirmDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
@@ -146,7 +147,7 @@ function CriteriaFields({ criteria, onSaved, onCancel }: { criteria: FilterCrite
         </label>
       </fieldset>
 
-      {error && <p className="error">{error}</p>}
+      {error && <ActionError message={error} />}
       <div className="form-actions">
         <button type="button" className="secondary" onClick={onCancel}>
           Annuler

@@ -22,7 +22,7 @@ enum WorkFamily {
 	CABLE_TRAY("Chemins de câbles", true,
 			"(supports? des? )?chemins? de cables?|\\bcdc\\b|\\bgaines?\\b|\\bconduits?\\b|\\bconduites?\\b|cheminements?|goulottes?"),
 	CABLE_AC("Câbles AC", true,
-			"(cabl|canalisation|liaison|raccordement|reseau).*?(\\bac\\b|\\bca\\b|courant alternatif|tgbt|r2v|enedis|point de livraison)"),
+			"(cabl|canalisation|liaison|raccordement(?! (de |des |du )?(l'|la |le |les )?(armoires?|coffrets?|tableaux?|tgbt)\\b)|reseau).*?(\\bac\\b|\\bca\\b|courant alternatif|tgbt|\\btds?\\b|r2v|enedis|point de livraison)"),
 	CABLE_DC("Câbles DC et connecteurs", true,
 			"(cabl|canalisation|liaison|connecteur|chaine|reseau).*?(\\bdc\\b|\\bcc\\b|continu|solaire|photovolt|modules?|strings?|h1z2|jonction)|connecteurs?|\\bmc4\\b|\\bstrings?\\b|petit materiel"),
 	EARTHING("Mise à la terre", true,
@@ -60,6 +60,11 @@ enum WorkFamily {
 
 	/** What comes just before one more thing in a list; « des » would only say what the first one is for. */
 	private static final Pattern LISTED = Pattern.compile("(^[^a-z]*|[,;+/:(-] ?|\\bet |y ?compris |\\byc |\\bavec )(les? |la |l')?$");
+
+	private static final Pattern PART = Pattern.compile("\\bdisjoncteurs?\\b|\\bparafoudres?\\b|\\bsectionneurs?\\b");
+
+	private static final Pattern BOARD = Pattern.compile(
+			"\\btgbt\\b|\\bcoffrets?\\b|\\barmoires?\\b|\\btableaux?\\b|\\btds?\\b|\\bprotections?\\b|\\bagcp\\b");
 
 	/** « Pose de la centrale photovoltaïque »: the labour of everything supplied on other lines. */
 	private static final Pattern LAYING = Pattern.compile(
@@ -127,6 +132,12 @@ enum WorkFamily {
 			named.add(CABLE_DC);
 		}
 		return named.size() < 2 ? EnumSet.noneOf(WorkFamily.class) : named;
+	}
+
+	/** A breaker alone is not the switchboards of a job. */
+	static boolean isPart(String designation) {
+		String text = plain(designation);
+		return PART.matcher(text).find() && !BOARD.matcher(text).find();
 	}
 
 	static boolean isLaying(String designation) {

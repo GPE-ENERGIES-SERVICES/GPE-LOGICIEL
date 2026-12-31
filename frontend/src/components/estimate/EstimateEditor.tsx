@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { Icon } from "@/components/Icon";
+import { ActionError } from "@/components/ActionError";
 import {
   COMPONENT_TYPE_LABELS,
   COMPONENT_TYPES,
@@ -22,6 +24,7 @@ import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { useFullScreen } from "@/components/FullScreen";
 import { usePhone } from "@/lib/usePhone";
 import { EstimatePhone } from "./EstimatePhone";
+import { LEVEL_LABELS, PriceLevelsDialog } from "./PriceLevels";
 import { usePaged } from "@/components/Pager";
 import { useAiRun } from "@/components/AiProgress";
 import { formatDateTime } from "@/lib/format";
@@ -38,6 +41,7 @@ import {
   getAssistant,
   getEstimate,
   getEstimateEvents,
+  getPriceLevels,
   getRates,
   getSuggestions,
   getSupplierConnectors,
@@ -63,9 +67,8 @@ import { AvailabilityLine } from "./ComponentsPanel";
 import { EstimateGrid } from "./EstimateGrid";
 import { EstimateSaleView } from "./EstimateSaleView";
 import { EstimateSummary } from "./EstimateSummary";
-import { EstimateWork } from "./EstimateWork";
 
-type Panel = "prices" | "checks" | "import" | "settings" | "history" | "supplier" | null;
+type Panel = "prices" | "checks" | "import" | "levels" | "settings" | "history" | "supplier" | null;
 
 /**
  * An estimate: its items as in the price schedule, the costs of each item,
@@ -95,10 +98,10 @@ export function EstimateEditor({ id }: { id: number }) {
   const [error, setError] = useState<string | null>(null);
   // The table and its summary alone on the whole screen; Échap leaves it.
   const [summaryHidden, setSummaryHidden] = useState(false);
+  // The cost and the gain of each line, only when asked for.
+  const [gains, setGains] = useState(false);
   const fullScreen = useFullScreen();
   const phone = usePhone();
-  // The costing sheet, or what the job costs and leaves us line by line.
-  const [view, setView] = useState<"sheet" | "work">("sheet");
   const libraryAi = useAiRun(
     "ESTIMATE_PRICE",
     "Thomas cherche les prix dans la bibliothèque…",
@@ -117,6 +120,10 @@ export function EstimateEditor({ id }: { id: number }) {
     (!loaded.data || saved.updatedAt >= loaded.data.updatedAt)
       ? saved
       : loaded.data;
+  const levels = useLoader(
+    () => (seesCosts && estimate ? getPriceLevels(id) : Promise.resolve([])),
+    `${id}#${estimate?.updatedAt}#levels`,
+  );
 
   if (loaded.error) {
     return <p className="banner error">{loaded.error}</p>;
@@ -180,11 +187,12 @@ export function EstimateEditor({ id }: { id: number }) {
 
   const viewActions = (
     <span className="estimate-view">
-      {view === "sheet" && (
-        <button type="button" className="secondary" onClick={() => setSummaryHidden(!summaryHidden)}>
-          {summaryHidden ? "Afficher le récapitulatif" : "Masquer le récapitulatif"}
-        </button>
-      )}
+      <button type="button" className="secondary" aria-pressed={gains} onClick={() => setGains(!gains)}>
+        {gains ? "Masquer les gains" : "Afficher les gains"}
+      </button>
+      <button type="button" className="secondary" onClick={() => setSummaryHidden(!summaryHidden)}>
+        {summaryHidden ? "Afficher le récapitulatif" : "Masquer le récapitulatif"}
+      </button>
       {fullScreen.button}
     </span>
   );
@@ -218,24 +226,7 @@ export function EstimateEditor({ id }: { id: number }) {
         role="toolbar"
         aria-label="Actions du chiffrage"
       >
-        {editable ? (
-          <button
-            type="button"
-            className="primary"
-            disabled={busy}
-            onClick={() => {
-              if (
-                window.confirm(
-                  "Valider ce chiffrage ? Il sera figé ; une modification passera par une nouvelle version.",
-                )
-              ) {
-                run(() => validateEstimate(estimate.id));
-              }
-            }}
-          >
-            Valider
-          </button>
-        ) : (
+        {!editable && (
           <button
             type="button"
             className="primary"
@@ -250,6 +241,13 @@ export function EstimateEditor({ id }: { id: number }) {
             Nouvelle version
           </button>
         )}
+        {/* Without a line whose cost is known, the levels would all be the same. */}
+        {levels.data?.some((level) => level.marginRate !== null) && (
+          <button type="button" onClick={() => show("levels")}>
+            Niveau de prix : {LEVEL_LABELS[levels.data.find((level) => level.current)?.level ?? "CUSTOM"]}
+          </button>
+        )}
+        {!DEMO_DATA && <FilledScheduleLinks estimate={estimate} />}
         {!DEMO_DATA && (
           <a
             className="button"
@@ -257,10 +255,9 @@ export function EstimateEditor({ id }: { id: number }) {
             download
             title="Coûts, coefficients et marges : à garder dans l'entreprise, jamais à envoyer à l'acheteur"
           >
-            Exporter notre travail
+            Exporter les coûts
           </a>
         )}
-        {!DEMO_DATA && <FilledScheduleLinks estimate={estimate} />}
         {editable && (
           <button
             type="button"
@@ -272,27 +269,29 @@ export function EstimateEditor({ id }: { id: number }) {
         {editable && (
           <button
             type="button"
-            className="primary"
+            className="primary ai-button"
             disabled={busy}
             title="Thomas, le chiffreur : pour chaque ligne sans prix, ce qu'elle coûte d'habitude dans vos devis, ramené à la taille du chantier ; sinon le même ouvrage de la bibliothèque ; l'IA seulement pour le reste. Chaque proposition est à accepter, et l'IA ne donne jamais de prix."
             onClick={() =>
               run(async () => {
                 await libraryAi.track(() => suggestLibraryPrices(estimate.id));
                 if (aiAvailable) {
-                  await draftAi.track(() => draftEstimateWithAi(estimate.id));
+                  await draftAi.follow(() => draftEstimateWithAi(estimate.id));
                 }
                 show("prices");
               })
             }
           >
+            <Icon name="sparkle" size={15} />
             Pré-chiffrer avec Thomas
           </button>
         )}
         {aiAvailable && (
           <button
             type="button"
-            className="secondary"
+            className="ai-button"
             disabled={busy}
+            title="L'IA relit votre chiffrage : prix bizarres, oublis. À faire avant de valider."
             onClick={() =>
               run(() =>
                 reviewAi
@@ -301,6 +300,7 @@ export function EstimateEditor({ id }: { id: number }) {
               )
             }
           >
+            <Icon name="sparkle" size={15} />
             Relecture par Thomas
           </button>
         )}
@@ -366,6 +366,24 @@ export function EstimateEditor({ id }: { id: number }) {
         )}
           </div>
         </details>
+        {editable && (
+          <button
+            type="button"
+            className="primary toolbar-end"
+            disabled={busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Valider ce chiffrage ? Il sera figé ; une modification passera par une nouvelle version.",
+                )
+              ) {
+                run(() => validateEstimate(estimate.id));
+              }
+            }}
+          >
+            Valider
+          </button>
+        )}
       </div>
       {editable &&
         rates.data &&
@@ -396,10 +414,25 @@ export function EstimateEditor({ id }: { id: number }) {
           </div>
         </SettingsDialog>
       )}
+      {panel === "levels" && levels.data && (
+        <PriceLevelsDialog
+          estimate={estimate}
+          levels={levels.data}
+          editable={editable}
+          onClose={() => show(null)}
+          onChanged={changed}
+          onMargin={() => {
+            show(null);
+            setSummaryHidden(false);
+            setRevising(true);
+          }}
+          onCoefficients={() => show("settings")}
+        />
+      )}
       {panel === "settings" && editable && (
         <SettingsDialog title="TVA et coefficients" onClose={() => show(null)} wide>
           <div className="settings-dialog-body">
-          {error && <p className="banner error">{error}</p>}
+          {error && <ActionError message={error} />}
           <SettingsForm
             estimate={estimate}
             onSaved={(next) => {
@@ -454,12 +487,12 @@ export function EstimateEditor({ id }: { id: number }) {
           </div>
         </SettingsDialog>
       )}
-      {error && shown === null && <p className="banner error">{error}</p>}
+      {error && shown === null && <ActionError message={error} />}
 
       {shown === "prices" && (
         <SettingsDialog title="Prix proposés par Thomas" onClose={() => show(null)} wide>
           <div className="settings-dialog-body">
-          {error && <p className="banner error">{error}</p>}
+          {error && <ActionError message={error} />}
           <p className="muted">
             Rien n&apos;est appliqué sans votre accord.
             {editable && (
@@ -558,7 +591,7 @@ export function EstimateEditor({ id }: { id: number }) {
       {shown === "checks" && (
         <SettingsDialog title="Remarques de l'IA" onClose={() => show(null)} wide>
           <div className="settings-dialog-body">
-          {error && <p className="banner error">{error}</p>}
+          {error && <ActionError message={error} />}
           <p className="muted">
             Ce que l&apos;IA conseille de vérifier avant de rendre l&apos;offre. « Vu » retire la remarque ; aucun prix ne change.
             <button
@@ -623,24 +656,8 @@ export function EstimateEditor({ id }: { id: number }) {
           </button>
         )}
       </p>
-      <div className={`estimate-layout${summaryHidden || view === "work" ? " summary-hidden" : ""}${fullScreen.className}`}>
+      <div className={`estimate-layout${summaryHidden ? " summary-hidden" : ""}${fullScreen.className}`}>
         <div className="estimate-main">
-          <div className="tabs" role="tablist" aria-label="Tableaux du chiffrage">
-            {(["sheet", "work"] as const).map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                className={view === name ? "tab active" : "tab"}
-                aria-selected={view === name}
-                onClick={() => setView(name)}
-              >
-                {name === "sheet" ? "Chiffrage" : "Notre travail"}
-              </button>
-            ))}
-          </div>
-          {/* Hidden, not removed: a cell being saved still says if it was refused. */}
-          <div className="estimate-sheet" hidden={view !== "sheet"}>
           <EstimateGrid
             estimate={estimate}
             editable={editable}
@@ -649,18 +666,15 @@ export function EstimateEditor({ id }: { id: number }) {
             suggestions={suggestions.data ?? []}
             onChanged={changed}
             onSuggestions={() => setRevision((value) => value + 1)}
+            gains={gains}
             actions={viewActions}
           />
-          </div>
-          {view === "work" && <EstimateWork estimate={estimate} actions={viewActions} />}
         </div>
-        {/* The work has its own totals: it takes the whole width, its gains in view. */}
-        {!summaryHidden && view === "sheet" && <EstimateSummary
+        {!summaryHidden && <EstimateSummary
           estimate={estimate}
           editable={editable}
           revising={revising}
           onRevising={setRevising}
-          onCoefficients={() => show("settings")}
           extraCosts={extraCosts}
           onExtraCosts={setExtraCosts}
           onChanged={changed}
@@ -784,7 +798,7 @@ function SupplierPricesPanel({
             ? "Aucun écart"
             : `Recopier ${changes.length} prix dans le chiffrage`}
         </button>
-        {error && <span className="error">{error}</span>}
+        {error && <ActionError message={error} />}
       </div>
     </>
   );
@@ -879,7 +893,7 @@ function SettingsForm({
         <button type="submit" className="primary" disabled={saving}>
           {saving ? "Enregistrement…" : "Enregistrer et recalculer"}
         </button>
-        {error && <span className="error">{error}</span>}
+        {error && <ActionError message={error} />}
       </div>
     </form>
   );
@@ -958,9 +972,9 @@ function FilledSchedule({
         className="button"
         href={href}
         download
-        title={`« ${document.fileName} » rempli avec les quantités et les prix de ce chiffrage`}
+        title={`« ${document.fileName} » rempli avec les quantités et les prix de ce chiffrage : le fichier à rendre à l'acheteur`}
       >
-        {many ? `DPGF rempli : ${document.fileName}` : "DPGF du MOE rempli"}
+        {many ? `Exporter DPGF : ${document.fileName}` : "Exporter DPGF"}
       </a>
       <button
         type="button"
@@ -968,37 +982,50 @@ function FilledSchedule({
         disabled={checking}
         onClick={check}
       >
-        {checking ? "Contrôle…" : "Contrôler le DPGF rempli"}
+        {checking ? "Contrôle…" : "Contrôler le DPGF"}
       </button>
-      {error && <span className="error">{error}</span>}
-      {result && (
-        <div
-          className={
-            result.problems.length > 0 ? "banner warning" : "banner info"
-          }
+      {/* In a window: among the buttons, it pushed them away. */}
+      {(error || result) && (
+        <SettingsDialog
+          title="Contrôle du DPGF"
+          onClose={() => {
+            setError(null);
+            setResult(null);
+          }}
         >
-          {result.problems.length === 0 ? (
-            <>
-              Totaux, TVA et montants cohérents
-              {result.total !== null &&
-                ` · total des lignes ${formatMoney(result.total)} HT`}
-              .
-            </>
-          ) : (
-            <>
-              <strong>
-                {result.problems.length} point(s) à vérifier avant l&apos;envoi
-              </strong>
-              {result.total !== null &&
-                ` · total des lignes ${formatMoney(result.total)} HT`}
-              <ul className="plain-list">
-                {result.problems.map((problem) => (
-                  <li key={problem}>{problem}</li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
+          <div className="settings-dialog-body">
+            {error && <ActionError message={error} />}
+            {result && (
+              <div
+                className={
+                  result.problems.length > 0 ? "banner warning" : "banner info"
+                }
+              >
+                {result.problems.length === 0 ? (
+                  <>
+                    Totaux, TVA et montants cohérents
+                    {result.total !== null &&
+                      ` · total des lignes ${formatMoney(result.total)} HT`}
+                    .
+                  </>
+                ) : (
+                  <>
+                    <strong>
+                      {result.problems.length} point(s) à vérifier avant l&apos;envoi
+                    </strong>
+                    {result.total !== null &&
+                      ` · total des lignes ${formatMoney(result.total)} HT`}
+                    <ul className="plain-list">
+                      {result.problems.map((problem) => (
+                        <li key={problem}>{problem}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </SettingsDialog>
       )}
     </>
   );
@@ -1069,7 +1096,7 @@ export function ImportForm({
       <button type="submit" disabled={importing || documents.length === 0}>
         {importing ? "Import…" : "Importer les lignes"}
       </button>
-      {error && <span className="error">{error}</span>}
+      {error && <ActionError message={error} />}
       {dossiers.data && !documents.some((document) => isSchedule(document.pieceType)) && (
         <p className="banner warning">
           Le DCE déposé ne contient aucun DPGF, BPU ni DQE : il n&apos;y a pas de lignes de prix à importer.

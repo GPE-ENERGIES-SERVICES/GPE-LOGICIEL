@@ -2,12 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 
+import { ActionError } from "@/components/ActionError";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 
 /** A form in a window: kept with « Enregistrer », closed once saved, its error shown inside. */
 export function FormDialog({
   title,
   wide,
+  saveLabel = "Enregistrer",
   onClose,
   onSave,
   onDelete,
@@ -15,6 +17,7 @@ export function FormDialog({
 }: {
   title: string;
   wide?: boolean;
+  saveLabel?: string;
   onClose: () => void;
   /** Throws an Error whose message is shown when the values cannot be kept. */
   onSave: (form: FormData) => Promise<unknown>;
@@ -37,7 +40,7 @@ export function FormDialog({
   return (
     <SettingsDialog title={title} onClose={onClose} wide={wide}>
       <div className="settings-dialog-body">
-        {error && <p className="banner error">{error}</p>}
+        {error && <ActionError message={error} />}
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -48,7 +51,7 @@ export function FormDialog({
           <div className="form-grid">{children}</div>
           <div className="form-actions">
             <button type="submit" className="primary" disabled={busy}>
-              Enregistrer
+              {saveLabel}
             </button>
             <button type="button" className="secondary" onClick={onClose} disabled={busy}>
               Annuler

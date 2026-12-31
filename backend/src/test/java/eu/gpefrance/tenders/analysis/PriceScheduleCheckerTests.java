@@ -138,6 +138,24 @@ class PriceScheduleCheckerTests {
 		assertThat(check.issues().getFirst().message()).isEqualTo("« Total HT » : 3600,00 écrit, 3501,00 calculé");
 	}
 
+	/** As the frame of Eyragues: the works, then the maintenance, each with its total at the end of the sheet. */
+	@Test
+	void acceptsFinalTotalsThatMakeTheWholeTogetherAndStillReportsAWrongOne() {
+		for (String maintenance : List.of("3000", "2900")) {
+			Sheet sheet = sheet(row(1, text("A1", "Désignation"), text("B1", "Quantité"), text("C1", "Montant")),
+					row(2, text("A2", "Pose"), number("B2", "1"), number("C2", "100000")),
+					row(3, text("A3", "Sous-total travaux"), number("C3", "100000")),
+					row(4, text("A4", "Contrat"), number("B4", "1"), number("C4", "3000")),
+					row(5, text("A5", "Sous-total maintenance"), number("C5", "3000")),
+					row(6, text("A6", "Total HT construction"), number("C6", "100000")),
+					row(7, text("A7", "TVA"), number("C7", "20000")),
+					row(8, text("A8", "Total HT maintenance"), number("C8", maintenance)));
+
+			assertThat(PriceScheduleChecker.check(1L, "DPGF.xlsx", sheet).issues()).extracting(Issue::ref)
+				.isEqualTo(maintenance.equals("3000") ? List.of() : List.of("C6", "C8"));
+		}
+	}
+
 	@Test
 	void recognisesAScheduleToBeFilledInWhoseAmountsAreFormulasWorthZero() {
 		Sheet sheet = sheet(row(1, text("A1", "Désignation"), text("B1", "Qté"), text("C1", "PU €"), text("D1", "TOTAL €")),
