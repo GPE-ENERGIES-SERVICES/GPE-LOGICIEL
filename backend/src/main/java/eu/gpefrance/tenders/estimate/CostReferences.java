@@ -156,7 +156,7 @@ public class CostReferences {
 
 	/** The usual cost of each item of a photovoltaic estimate the quotes of GPE know, by item id. */
 	Map<Long, Cost> of(Estimate estimate) {
-		List<EstimateItem> items = photovoltaic(estimate.getItems());
+		List<EstimateItem> items = photovoltaic(estimate.itemsToPrice());
 		if (items.isEmpty()) {
 			return Map.of();
 		}
@@ -181,9 +181,6 @@ public class CostReferences {
 		Set<WorkFamily> paid = EnumSet.noneOf(WorkFamily.class);
 		Set<WorkFamily> laid = EnumSet.noneOf(WorkFamily.class);
 		for (EstimateItem item : items) {
-			if (item.getPriceMode() == PriceMode.TEXT) {
-				continue;
-			}
 			String unit = Designations.unit(item.getUnit());
 			boolean lump = !"ml".equals(unit) && !"m2".equals(unit) && !isPiece(item, unit);
 			if (lump && WorkFamily.isLaying(item.getDesignation())) {

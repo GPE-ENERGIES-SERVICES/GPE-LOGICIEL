@@ -182,13 +182,20 @@ public class EstimateAssistant {
 			.filter(suggestion -> suggestion.getKind() != Kind.COST || suggestion.getPrice() != null)
 			.map(EstimateSuggestion::getItemId)
 			.collect(Collectors.toSet());
-		List<EstimateItem> items = estimate.getItems()
+		List<EstimateItem> items = estimate.itemsToPrice()
 			.stream()
 			.filter(item -> !proposed.contains(item.getId()))
 			.filter(item -> item.getComponents().isEmpty() && (item.getPriceMode() == PriceMode.COMPOSED
 					|| (item.getPriceMode() == PriceMode.FIXED && item.getFixedUnitPrice() == null)))
-			.limit(MAX_DRAFTED_ITEMS)
 			.toList();
+		// Those the AI already looked at and only commented come back once all the others were seen.
+		Set<Long> seen = suggestions.findByEstimateIdOrderByIdAsc(estimateId)
+			.stream()
+			.filter(suggestion -> suggestion.getStatus() == Status.PENDING && suggestion.getKind() == Kind.CHECK)
+			.map(EstimateSuggestion::getItemId)
+			.collect(Collectors.toSet());
+		List<EstimateItem> unseen = items.stream().filter(item -> !seen.contains(item.getId())).toList();
+		items = (unseen.isEmpty() ? items : unseen).stream().limit(MAX_DRAFTED_ITEMS).toList();
 		if (items.isEmpty() && !proposed.isEmpty()) {
 			return List.of();
 		}

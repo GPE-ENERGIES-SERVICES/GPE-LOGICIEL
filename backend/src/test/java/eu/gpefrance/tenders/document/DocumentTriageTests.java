@@ -129,6 +129,30 @@ class DocumentTriageTests {
 		assertThat(List.of(prevention, cctp, notice, asked)).noneMatch(DocumentTriage::drawingByName);
 	}
 
+	@Test
+	void leavesTheLotsOfOtherTradesAndPutsOurCctpFirst() {
+		Document common = text("CCTP LOT 00 GEN.pdf", PieceType.CCTP, "a", 90_000, 30);
+		Document ours = text("NOTE-5.10- CCTP LOT 10 PV-03.2026.pdf", PieceType.CCTP, "b", 80_000, 30);
+		Document garden = text("CCTP LOT12-ESPACES VERTS.pdf", PieceType.CCTP, "c", 90_000, 30);
+		Document prices = text("DPGF_Lot 8-07-26.xlsx", PieceType.DPGF, "d", 9_000, 1);
+		Document several = text("CCAP Lots 1 à 12.pdf", PieceType.CCAP, "e", 90_000, 30);
+		Document asked = text("CCTP lot n°8.pdf", PieceType.CCTP, "f", 9_000, 3);
+		asked.chooseForAi(AiChoice.INCLUDE);
+		OurLots lots = OurLots.of(List.of(new Object[] { "LOT-0008", "Plomberie, Chauffage CVC" },
+				new Object[] { "10", "Photovoltaïque" }, new Object[] { "12", "Espaces Verts" }),
+				documents.stream().map(Document::getFileName).toList(), List.of(), List.of());
+
+		Map<Long, Decision> decisions = DocumentTriage.keepOurLots(documents, DocumentTriage.decide(documents, stats),
+				lots);
+
+		assertThat(List.of(garden, prices)).extracting(document -> decisions.get(document.getId()).use())
+			.containsOnly(Use.EXCLUDED);
+		assertThat(decisions.get(garden.getId()).reason()).isEqualTo("Lot 12 (Espaces Verts) : pas dans vos métiers");
+		assertThat(List.of(common, ours, several, asked)).extracting(document -> decisions.get(document.getId()).use())
+			.containsOnly(Use.SUMMARY);
+		assertThat(decisions.get(ours.getId()).rank()).isLessThan(decisions.get(common.getId()).rank());
+	}
+
 	private Document text(String fileName, PieceType type, String content, long characters, int pages) {
 		Document document = new Document(null, fileName, "files/" + fileName, 1000, content, type);
 		ReflectionTestUtils.setField(document, "id", (long) documents.size() + 1);

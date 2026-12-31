@@ -82,16 +82,6 @@ public class DocumentService {
 	}
 
 	/**
-	 * Lets the analysis of a dossier start by itself once read, or not.
-	 */
-	@Transactional
-	public DossierResponse allowAutoAnalysis(Long dossierId, boolean allowed) {
-		Dossier dossier = findDossier(dossierId);
-		dossier.allowAutoAnalysis(allowed);
-		return response(dossier);
-	}
-
-	/**
 	 * Puts the documents that could not be read back in the queue.
 	 * @return whether there was anything to read again
 	 */

@@ -37,8 +37,6 @@ export type Dossier = {
   uploadedBy: string | null;
   uploadedAt: string;
   processedAt: string | null;
-  /** Whether its analysis may start by itself once read; absent in the demonstration data. */
-  autoAnalysis?: boolean;
   documents: DocumentInfo[];
 };
 

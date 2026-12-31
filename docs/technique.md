@@ -36,10 +36,10 @@ Le même chemin pour tout dossier, quelle que soit son origine (dépôt manuel, 
 automatique) : seule compte la pièce, son empreinte et son texte. L'origine reste dans
 `dossier.origin` sans changer l'analyse.
 
-1. La lecture d'un dossier se termine (`DocumentProcessor`) et publie `DossierReadEvent`. Le
+1. La lecture d'un dossier se termine (`DocumentProcessor`). Le
    texte est extrait ici et nulle part ailleurs : l'IA ne lit jamais les fichiers.
-2. Si l'analyse est autorisée (`AnalysisGate`, voir « Analyse par IA ») et que l'appel d'offres
-   est retenu par le filtre (RM8), ou sur demande d'un utilisateur, `AnalysisService` choisit
+2. Si l'analyse est autorisée (`AnalysisGate`, voir « Analyse par IA »), et seulement
+   sur demande d'un utilisateur, `AnalysisService` choisit
    les pièces : RC, avis, acte d'engagement, CCAP, CCTP puis autres pièces, dans la limite de
    `analysis.max-characters` et de `analysis.max-documents-per-tender`. Une pièce qui ne tient
    pas est laissée de côté entière (jamais coupée) et signalée « non analysée ».
@@ -318,7 +318,7 @@ les consultations ; il n'y a donc pas de cloisonnement par équipe à préserver
    `docker compose up -d backend`. Le journal affiche `AI analysis: READY`, Paramètres →
    Analyses par IA indique « Disponible ».
 5. **Essayer sur un dossier** (bouton « Lancer l'analyse »), vérifier la fiche, le coût et le
-   journal avant de laisser l'analyse automatique (RM8) traiter les appels d'offres retenus.
+   journal.
    Revenir en arrière : `ANALYSIS_ENABLED=false` et redémarrer.
 
 ### Limites actuelles

@@ -167,7 +167,7 @@ function Chooser({
                   checked={ticked.has(sheet.id)}
                   onChange={() => toggle(sheet.id)}
                 />{" "}
-                {sheet.brand && <strong>{sheet.brand} </strong>}
+                {sheet.brand && !sheet.reference.toLowerCase().startsWith(sheet.brand.toLowerCase()) && <strong>{sheet.brand} </strong>}
                 {sheet.reference}
               </label>
             ))}

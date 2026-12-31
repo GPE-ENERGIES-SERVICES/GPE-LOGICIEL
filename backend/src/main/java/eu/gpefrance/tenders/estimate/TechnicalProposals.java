@@ -77,9 +77,9 @@ public class TechnicalProposals {
 		if (!estimate.isDraft()) {
 			throw EstimateRuleException.conflict("Ce chiffrage est figé : créez-en une nouvelle version.");
 		}
-		List<EstimateItem> items = estimate.getItems()
+		List<EstimateItem> items = estimate.itemsToPrice()
 			.stream()
-			.filter(item -> item.getPriceMode() != PriceMode.TEXT && !item.technicalDecided())
+			.filter(item -> !item.technicalDecided())
 			.limit(MAX_ITEMS)
 			.toList();
 		if (items.isEmpty()) {

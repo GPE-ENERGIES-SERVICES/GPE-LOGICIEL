@@ -6,11 +6,8 @@ import java.util.Map;
 
 import eu.gpefrance.tenders.document.DocumentTriage.Decision;
 
-/**
- * @param autoAnalysis whether its analysis may start by itself once read
- */
 public record DossierResponse(Long id, int version, DossierOrigin origin, Long dceLinkId, DossierStatus status,
-		String errorMessage, String uploadedBy, Instant uploadedAt, Instant processedAt, boolean autoAnalysis,
+		String errorMessage, String uploadedBy, Instant uploadedAt, Instant processedAt,
 		List<DocumentResponse> documents) {
 
 	/**
@@ -19,7 +16,7 @@ public record DossierResponse(Long id, int version, DossierOrigin origin, Long d
 	static DossierResponse from(Dossier dossier, Map<Long, Decision> decisions) {
 		return new DossierResponse(dossier.getId(), dossier.getVersion(), dossier.getOrigin(),
 				dossier.getDceLinkId(), dossier.getStatus(), dossier.getErrorMessage(), dossier.getUploadedBy(),
-				dossier.getUploadedAt(), dossier.getProcessedAt(), dossier.isAutoAnalysis(), dossier.getDocuments()
+				dossier.getUploadedAt(), dossier.getProcessedAt(), dossier.getDocuments()
 					.stream()
 					.map(document -> DocumentResponse.from(document, decisions.get(document.getId())))
 					.toList());

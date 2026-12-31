@@ -362,6 +362,21 @@ public class Estimate {
 		return validatedAt;
 	}
 
+	/**
+	 * The lines that ask for a price: neither « PM » nor the titles a schedule holds between its lines (without unit
+	 * nor quantity where the other lines have some). Sent to the AI, they would be paid for nothing.
+	 */
+	List<EstimateItem> itemsToPrice() {
+		boolean measured = getItems().stream()
+			.filter(item -> item.getUnit() != null || item.getQuantity() != null)
+			.count() * 2 >= getItems().size();
+		return getItems().stream()
+			.filter(item -> item.getPriceMode() != PriceMode.TEXT)
+			.filter(item -> item.getUnit() == null ? !measured || item.getQuantity() != null
+					: !item.getUnit().strip().matches("(?i)p\\.?\\s?m\\.?"))
+			.toList();
+	}
+
 	public List<EstimateItem> getItems() {
 		return List.copyOf(items);
 	}

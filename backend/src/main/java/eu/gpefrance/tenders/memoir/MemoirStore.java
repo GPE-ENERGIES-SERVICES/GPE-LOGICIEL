@@ -518,7 +518,7 @@ class MemoirStore {
 				SELECT s.category, s.brand, s.reference FROM tender_equipment e JOIN equipment_sheet s ON s.id = e.sheet_id
 				WHERE e.tender_id = ? ORDER BY s.category, s.reference""",
 				(row, n) -> eu.gpefrance.tenders.equipment.EquipmentService.TABLE_LABELS.get(row.getString("category")) + " : "
-						+ (row.getString("brand") == null ? "" : row.getString("brand") + " ") + row.getString("reference"),
+						+ eu.gpefrance.tenders.equipment.EquipmentService.name(row.getString("brand"), row.getString("reference")),
 				tenderId);
 	}
 

@@ -68,6 +68,12 @@ public class EquipmentService {
 			String uploadedBy, Instant uploadedAt) {
 	}
 
+	/** « Huawei SUN2000-100KTL », the brand said once even when the reference repeats it. */
+	public static String name(String brand, String reference) {
+		return brand == null || reference.regionMatches(true, 0, brand, 0, brand.length()) ? reference
+				: brand + " " + reference;
+	}
+
 	/** What a file name says of its equipment, before a user corrects it. */
 	public record Guess(String category, String brand, String reference) {
 	}

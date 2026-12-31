@@ -1,8 +1,6 @@
 package eu.gpefrance.tenders.analysis;
 
 import java.sql.Timestamp;
-import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,16 +14,10 @@ import eu.gpefrance.tenders.analysis.AiWork.State;
 @Component
 class AiWorks implements AiWork.Source {
 
-	/** Once a file is read, its analysis is queued within this time: the reading is not said to be over before. */
-	private static final Duration THEN_ANALYSED = Duration.ofSeconds(10);
-
 	private final JdbcTemplate jdbc;
 
-	private final Clock clock;
-
-	AiWorks(JdbcTemplate jdbc, Clock clock) {
+	AiWorks(JdbcTemplate jdbc) {
 		this.jdbc = jdbc;
-		this.clock = clock;
 	}
 
 	@Override
@@ -38,7 +30,6 @@ class AiWorks implements AiWork.Source {
 
 	/** The file given last for a tender, as long as no analysis has taken over from its reading. */
 	private List<AiWork> readings(String user, Instant since) {
-		Timestamp settled = Timestamp.from(clock.instant().minus(THEN_ANALYSED));
 		return jdbc.query("""
 				SELECT * FROM (
 				    SELECT DISTINCT ON (d.tender_id) d.*, t.title,
@@ -50,7 +41,7 @@ class AiWorks implements AiWork.Source {
 				ORDER BY id""", (row, n) -> {
 			String status = row.getString("status");
 			State state = "FAILED".equals(status) ? State.FAILED
-					: "DONE".equals(status) && !row.getTimestamp("processed_at").after(settled) ? State.DONE : State.RUNNING;
+					: "DONE".equals(status) ? State.DONE : State.RUNNING;
 			return new AiWork("reading-" + row.getLong("id"), "DCE_READING", state, row.getString("title"),
 					"/tenders/" + row.getLong("tender_id") + "#dce", row.getTimestamp("uploaded_at").toInstant(),
 					row.getInt("done"), row.getInt("total"),
@@ -64,7 +55,7 @@ class AiWorks implements AiWork.Source {
 		return jdbc.query("""
 				SELECT * FROM (
 				    SELECT DISTINCT ON (a.tender_id, a.kind) a.id, a.kind, a.status, a.tender_id, a.dossier_id,
-				           a.error_message, a.created_at, a.next_attempt_at, coalesce(a.started_at, a.created_at) AS started, a.finished_at,
+				           a.error_message, a.created_at, coalesce(a.started_at, a.created_at) AS started, a.finished_at,
 				           coalesce(a.requested_by, d.uploaded_by) AS person, t.title
 				    FROM analysis a JOIN dossier d ON d.id = a.dossier_id JOIN tender t ON t.id = a.tender_id
 				    ORDER BY a.tender_id, a.kind, a.id DESC) last
@@ -89,9 +80,7 @@ class AiWorks implements AiWork.Source {
 			return new AiWork("analysis-" + id, row.getString("kind"), state, row.getString("title"),
 					"/tenders/" + row.getLong("tender_id") + (financial ? "#chiffrage" : "#fiche"),
 					row.getTimestamp("started").toInstant(), null, null,
-					"PENDING".equals(status) && row.getTimestamp("next_attempt_at") != null
-							&& row.getTimestamp("next_attempt_at").toInstant().isAfter(clock.instant())
-									? "Elle part toute seule dans moins de deux minutes." : row.getString("error_message"),
+					row.getString("error_message"),
 					resume);
 		}, user, Timestamp.from(since), Timestamp.from(since));
 	}

@@ -107,9 +107,9 @@ public class LibraryPriceService {
 		List<EstimateSuggestion> saved = new ArrayList<>();
 		Map<Long, Map<Long, Item>> candidates = new HashMap<>();
 		List<ObjectNode> postes = new ArrayList<>();
-		for (EstimateItem item : estimate.getItems()) {
-			if (saved.size() + candidates.size() >= MAX_TOTAL || item.getPriceMode() == PriceMode.TEXT
-					|| item.getUnitPrice() != null || !item.getComponents().isEmpty()) {
+		for (EstimateItem item : estimate.itemsToPrice()) {
+			if (saved.size() + candidates.size() >= MAX_TOTAL || item.getUnitPrice() != null
+					 || !item.getComponents().isEmpty()) {
 				continue;
 			}
 			// The price of another job says nothing of a lump sum nor of a reference of the project.

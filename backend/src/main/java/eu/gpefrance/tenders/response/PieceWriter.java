@@ -89,8 +89,7 @@ class PieceWriter {
 		equipment.chosen(tender.getId())
 			.forEach((chosen) -> content.withArray("materiel_retenu")
 				.add(EquipmentService.TABLE_LABELS.getOrDefault(chosen.sheet().category(), chosen.sheet().category())
-						+ " : " + (chosen.sheet().brand() == null ? "" : chosen.sheet().brand() + " ")
-						+ chosen.sheet().reference()
+						+ " : " + EquipmentService.name(chosen.sheet().brand(), chosen.sheet().reference())
 						+ (chosen.quantity() == null ? "" : " (quantité " + chosen.quantity().stripTrailingZeros()
 							.toPlainString() + ")")));
 		content.set("entreprise", JSON.valueToTree(company.snapshot(LocalDate.now(clock))));

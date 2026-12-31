@@ -33,7 +33,7 @@ import {
   startAnalysis,
   validateAnalysis,
 } from "@/services/analysisApi";
-import { allowAutoAnalysis, getDossiers } from "@/services/documentApi";
+import { getDossiers } from "@/services/documentApi";
 import type {
   Analysis,
   ExtractedField,
@@ -431,12 +431,10 @@ function SummarySheet({
  */
 export function AnalysisSection({
   tenderId,
-  retained,
   followUp,
 }: {
   tenderId: number;
   /** Within the criteria of the company: its file is analysed by itself once read. */
-  retained: boolean;
   followUp: FollowUp;
 }) {
   const loaded = useLoader(() => getTenderAnalysis(tenderId), String(tenderId));
@@ -592,29 +590,6 @@ export function AnalysisSection({
         </p>
       )}
       {readingNow && <ProgressBar {...readingNow} />}
-      {reading && latestDossier && retained && data.configured && (
-        <p className="hint">
-          {latestDossier.autoAnalysis !== false
-            ? "L'analyse partira toute seule 2 minutes après la lecture ; vous pourrez encore l'annuler. "
-            : "Lancement automatique arrêté : vous lancerez l'analyse ici, une fois la lecture finie. "}
-          <button
-            type="button"
-            className="link-button"
-            onClick={async () => {
-              setStartError(null);
-              try {
-                await allowAutoAnalysis(latestDossier.id, latestDossier.autoAnalysis === false);
-                refreshData(String(tenderId));
-              } catch (err) {
-                setStartError(err instanceof Error ? err.message : "Changement impossible.");
-              }
-            }}
-          >
-            {latestDossier.autoAnalysis !== false ? "Ne pas lancer automatiquement" : "Relancer automatiquement"}
-          </button>
-        </p>
-      )}
-
       {analysis && (
         <p className="analysis-meta">
           <span

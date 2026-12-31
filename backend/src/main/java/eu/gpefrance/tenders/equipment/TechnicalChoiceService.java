@@ -254,12 +254,30 @@ public class TechnicalChoiceService {
 	@EventListener
 	public void onAnalysisDone(DceAnalysisDone done) {
 		try {
+			forgetProposals(done.tenderId());
 			prefill(done.tenderId(), "Analyse IA");
 		}
 		catch (RuntimeException ex) {
 			// The analysis stays done: the choices can be filled again from the page.
 			log.warn("Technical choices of tender {} not prefilled: {}", done.tenderId(), ex.getClass().getSimpleName());
 		}
+	}
+
+	/** The columns the analysis may fill, by the name of their source. */
+	private static final Map<String, String> PROPOSED = Map.of("valorisation", "valorisation", "roof", "roof",
+			"requestedKwc", "requested_kwc", "yieldKwhKwc", "yield_kwh_kwc", "productionMwh", "production_mwh",
+			"constraints", "constraints", "notes", "notes");
+
+	/** What a former analysis proposed and nobody changed nor validated leaves its place to the new one. */
+	private void forgetProposals(Long tenderId) {
+		View before = view(tenderId);
+		if (before.validatedAt() != null) {
+			return;
+		}
+		before.aiSources().keySet().stream().map(PROPOSED::get).filter(Objects::nonNull)
+			.forEach((column) -> jdbc.update("UPDATE technical_choice SET " + column + " = NULL WHERE tender_id = ?", tenderId));
+		jdbc.update("UPDATE technical_choice SET ai_sources = '{}' WHERE tender_id = ?", tenderId);
+		jdbc.update("DELETE FROM technical_line WHERE tender_id = ? AND origin = 'AI'", tenderId);
 	}
 
 	private record Read(String key, String value, Long documentId, String fileName, Integer page, String quote) {
@@ -460,8 +478,7 @@ public class TechnicalChoiceService {
 		}
 		for (EquipmentService.Chosen item : view.equipment()) {
 			if (item.quantity() != null) {
-				lines.add("Quantité : " + french(item.quantity()) + " × " + (item.sheet().brand() == null ? ""
-						: item.sheet().brand() + " ") + item.sheet().reference());
+				lines.add("Quantité : " + french(item.quantity()) + " × " + EquipmentService.name(item.sheet().brand(), item.sheet().reference()));
 			}
 		}
 		for (Line plane : view.planes()) {

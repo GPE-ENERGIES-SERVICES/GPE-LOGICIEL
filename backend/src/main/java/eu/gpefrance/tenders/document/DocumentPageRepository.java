@@ -38,6 +38,15 @@ public interface DocumentPageRepository extends JpaRepository<DocumentPage, Long
 
 	}
 
+	/** The lots of the tender of a dossier: their number and title. */
+	@Query("select l.number, l.title from Lot l, Dossier d where d.id = :dossierId and l.tender.id = d.tenderId")
+	List<Object[]> lots(Long dossierId);
+
+	/** The pages of the rules of the consultation of a dossier. */
+	@Query("select p.text from DocumentPage p, Document d where d.id = p.documentId and d.dossier.id = :dossierId "
+			+ "and d.pieceType = eu.gpefrance.tenders.document.PieceType.RC order by p.documentId, p.pageNumber")
+	List<String> rules(Long dossierId);
+
 	@Modifying
 	@Query("delete from DocumentPage p where p.documentId = :documentId")
 	void deleteByDocumentId(Long documentId);

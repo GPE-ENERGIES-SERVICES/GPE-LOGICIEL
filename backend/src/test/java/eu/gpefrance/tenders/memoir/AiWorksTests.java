@@ -102,8 +102,8 @@ class AiWorksTests {
 	@Test
 	void followsTheAnalysesAndTheCallsOfThePersonOnly() {
 		jdbc.update("""
-				INSERT INTO dossier (tender_id, version, status, auto_analysis, uploaded_by, uploaded_at)
-				VALUES (?, 1, 'DONE', true, 'Marie Durand', now())""", tenderId);
+				INSERT INTO dossier (tender_id, version, status, uploaded_by, uploaded_at)
+				VALUES (?, 1, 'DONE', 'Marie Durand', now())""", tenderId);
 		for (String status : List.of("FAILED", "RETRY_WAITING")) {
 			jdbc.update("""
 					INSERT INTO analysis (tender_id, dossier_id, kind, status, provider, model, prompt_version,
@@ -114,7 +114,7 @@ class AiWorksTests {
 		call("Marie Durand", "ESTIMATE_REVIEW", "/estimates/4", "RUNNING");
 		call("Autre Personne", "ESTIMATE_REVIEW", "/estimates/5", "RUNNING");
 
-		// The analysis that replaced the failed one, though started by itself from her file.
+		// The analysis that replaced the failed one.
 		assertThat(works()).hasStatusOk().bodyJson().isLenientlyEqualTo("""
 				[{"id": "analysis-2", "state": "WAITING", "resumePath": "/api/analyses/2/send-now"},
 				 {"id": "call-1", "state": "FAILED", "page": "/estimates/4", "resumePath": "/api/x"},
@@ -126,15 +126,12 @@ class AiWorksTests {
 	@Test
 	void showsTheReadingOfAFileThenItsAnalysis() {
 		jdbc.update("""
-				INSERT INTO dossier (tender_id, version, status, auto_analysis, uploaded_by, uploaded_at)
-				VALUES (?, 1, 'PROCESSING', true, 'Marie Durand', now())""", tenderId);
+				INSERT INTO dossier (tender_id, version, status, uploaded_by, uploaded_at)
+				VALUES (?, 1, 'PROCESSING', 'Marie Durand', now())""", tenderId);
 		assertThat(works()).hasStatusOk().bodyJson().isLenientlyEqualTo("""
 				[{"id": "reading-1", "kind": "DCE_READING", "state": "RUNNING", "done": 0, "total": 0}]""");
 
-		// Just read: its analysis may still be queued, nothing is said to be over.
 		jdbc.update("UPDATE dossier SET status = 'DONE', processed_at = now()");
-		assertThat(works()).bodyJson().extractingPath("$[0].state").isEqualTo("RUNNING");
-		jdbc.update("UPDATE dossier SET processed_at = now() - interval '1 minute'");
 		assertThat(works()).bodyJson().extractingPath("$[0].state").isEqualTo("DONE");
 
 		jdbc.update("""
@@ -142,7 +139,6 @@ class AiWorksTests {
 				    input_fingerprint, created_at, next_attempt_at)
 				VALUES (?, 1, 'DCE_SUMMARY', 'PENDING', 'test', 'm', 'v', 'f', now(), now() + interval '2 minutes')""", tenderId);
 		assertThat(works()).bodyJson().extractingPath("$.length()").isEqualTo(1);
-		assertThat(works()).bodyJson().extractingPath("$[0].message").isEqualTo("Elle part toute seule dans moins de deux minutes.");
 	}
 
 	private void call(String user, String kind, String page, String status) {
@@ -154,8 +150,8 @@ class AiWorksTests {
 
 	@Test
 	void neverPaysTheSameRequestTwiceAtOnce() {
-		jdbc.update("INSERT INTO estimate (tender_id, version, status, vat_rate, created_by, created_at, updated_at) "
-				+ "VALUES (?, 1, 'DRAFT', 0.2, 'Marie Durand', now(), now())", tenderId);
+		jdbc.update("INSERT INTO estimate (tender_id, version, status, vat_rate, created_by, created_at, updated_at, "
+				+ "technical_seen_at) VALUES (?, 1, 'DRAFT', 0.2, 'Marie Durand', now(), now(), now())", tenderId);
 		jdbc.update("INSERT INTO estimate_item (estimate_id, position, designation, price_mode) VALUES (1, 1, 'Coffret', 'COMPOSED')");
 		given(client.complete(any())).willReturn(new ModelAnswer("{\"points\": []}", 10, 10));
 

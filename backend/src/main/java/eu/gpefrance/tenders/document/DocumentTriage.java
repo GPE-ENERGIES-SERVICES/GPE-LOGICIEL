@@ -119,7 +119,28 @@ public final class DocumentTriage {
 						(int) withText, withText > 0 && byOcr == withText));
 			}
 		}
-		return decide(documents, stats);
+		return keepOurLots(documents, decide(documents, stats), OurLots.of(documents, pages));
+	}
+
+	/** What is written for other trades is not sent, and the CCTP of our lots goes before the common one. */
+	static Map<Long, Decision> keepOurLots(List<Document> documents, Map<Long, Decision> decisions, OurLots lots) {
+		if (!lots.oursKnown()) {
+			return decisions;
+		}
+		for (Document document : documents) {
+			Decision decision = decisions.get(document.getId());
+			if (decision.use() == Use.EXCLUDED || document.getAiChoice() == AiChoice.INCLUDE) {
+				continue;
+			}
+			OurLots.Trade trade = lots.tradeOf(document.getFileName(), document.getPieceType());
+			if (trade == OurLots.Trade.OTHER) {
+				decisions.put(document.getId(), new Decision(Use.EXCLUDED, 99, lots.reason(document.getFileName())));
+			}
+			else if (trade == OurLots.Trade.UNKNOWN && document.getPieceType() == PieceType.CCTP) {
+				decisions.put(document.getId(), new Decision(decision.use(), decision.rank() + 1, decision.reason()));
+			}
+		}
+		return decisions;
 	}
 
 	static Decision decide(Document document, TextStats stats) {

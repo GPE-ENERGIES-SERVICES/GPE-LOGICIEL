@@ -119,11 +119,6 @@ class FinancialAnalysisTests {
 		Tender tender = tender(true);
 		upload(tender);
 
-		// The summary starts by itself for a tender kept by the filter, the prices never.
-		for (int attempt = 0; attempt < 100 && summaries(tender).isEmpty(); attempt++) {
-			Thread.sleep(100);
-		}
-		assertThat(summaries(tender)).hasSize(1);
 		assertThat(analyses.findByTenderIdAndKindOrderByIdDesc(tender.getId(), AnalysisKind.FINANCIAL)).isEmpty();
 		assertThat(mvc.get().uri("/api/tenders/{id}/financial-analysis", tender.getId()).with(TestUsers.user()))
 			.bodyJson()
@@ -286,10 +281,6 @@ class FinancialAnalysisTests {
 				 "points": [{"text": "Évacuation : montant différent de la quantité × prix", "document_id": %1$s,
 				   "page": 1, "row": 6, "quote": "Évacuation des déblais"}],
 				 "limits": ["Aucun prix n'est proposé pour le BPU."]}""".formatted(documentId), 3000, 400);
-	}
-
-	private List<Analysis> summaries(Tender tender) {
-		return analyses.findByTenderIdAndKindOrderByIdDesc(tender.getId(), AnalysisKind.DCE_SUMMARY);
 	}
 
 	private Tender tender(boolean retained) {

@@ -58,6 +58,9 @@ class ResponseTests {
 	private MockMvcTester mvc;
 
 	@Autowired
+	private org.springframework.context.ApplicationEventPublisher events;
+
+	@Autowired
 	private ResponseService service;
 
 	@Autowired
@@ -237,6 +240,16 @@ class ResponseTests {
 			.extractingPath("$.aiSources")
 			.asMap()
 			.containsOnlyKeys("yieldKwhKwc");
+
+		// A new analysis takes the place of what the former proposed, never of what a user wrote.
+		jdbc.update("UPDATE extracted_field SET value = '1400 kWh/kWc/an' WHERE field_key = 'tech_yield'");
+		jdbc.update("UPDATE extracted_field SET value = 'Modules : 420 Wc' WHERE field_key = 'tech_requirements'");
+		jdbc.update("UPDATE technical_line SET origin = 'USER' WHERE kind = 'PLANE'");
+		events.publishEvent(new eu.gpefrance.tenders.analysis.DceAnalysisDone(tender, 0L));
+		assertThat(mvc.get().uri("/api/tenders/{id}/technical-choices", tender).with(TestUsers.user())).bodyJson()
+			.isLenientlyEqualTo("""
+					{"choices": {"valorisation": "SELF_TOTAL", "roof": "Ma toiture", "yieldKwhKwc": 1400},
+					 "requirements": [{"text": "Modules : 420 Wc"}], "planes": [{"text": "Pan Sud"}]}""");
 	}
 
 	@Test

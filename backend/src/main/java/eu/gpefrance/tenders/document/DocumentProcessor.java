@@ -27,7 +27,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
@@ -104,8 +103,6 @@ public class DocumentProcessor {
 
 	private final TaskExecutor taskExecutor;
 
-	private final ApplicationEventPublisher events;
-
 	private final Clock clock;
 
 	/** Documents of a dossier read at the same time. */
@@ -118,7 +115,7 @@ public class DocumentProcessor {
 			FileStorage storage, PdfTextExtractor pdfExtractor, OfficeConverter officeConverter,
 			TextFileExtractor textExtractor, SpreadsheetExtractor spreadsheetExtractor, OcrEngine ocr,
 			ImageConverter images, TransactionTemplate transaction,
-			@Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor, ApplicationEventPublisher events, Clock clock,
+			@Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor, Clock clock,
 			@Value("${documents.read-threads:0}") int readThreads) {
 		this.dossiers = dossiers;
 		this.documents = documents;
@@ -132,7 +129,6 @@ public class DocumentProcessor {
 		this.images = images;
 		this.transaction = transaction;
 		this.taskExecutor = taskExecutor;
-		this.events = events;
 		this.clock = clock;
 		// As many as the processors, up to 4: LibreOffice and Tesseract each take one, and the memory stays low.
 		int threads = readThreads > 0 ? readThreads : Math.clamp(Runtime.getRuntime().availableProcessors(), 1, 4);
@@ -152,15 +148,6 @@ public class DocumentProcessor {
 	}
 
 	/**
-	 * Reads again documents of a dossier already read (one added to the AI by
-	 * a user, its scanned pages now worth OCR), without announcing it: no
-	 * analysis, which is paid, starts by itself for that.
-	 */
-	public void rereadInBackground(Long dossierId) {
-		taskExecutor.execute(() -> process(dossierId, false));
-	}
-
-	/**
 	 * Dossiers left unfinished by a restart are read again.
 	 */
 	@EventListener(ApplicationReadyEvent.class)
@@ -169,18 +156,8 @@ public class DocumentProcessor {
 			.forEach(dossier -> startInBackground(dossier.getId()));
 	}
 
-	/**
-	 * Reads every document still pending in the dossier, then announces it so
-	 * that the analysis can start.
-	 */
+	/** Reads every document still pending in the dossier. */
 	public void process(Long dossierId) {
-		process(dossierId, true);
-	}
-
-	/**
-	 * @param announce whether the analysis may start once read
-	 */
-	private void process(Long dossierId, boolean announce) {
 		// The first of identical files are read first; the others then take their reading.
 		List<List<Long>> waves = transaction.execute(status -> {
 			Dossier dossier = dossiers.findById(dossierId).orElseThrow();
@@ -209,9 +186,6 @@ public class DocumentProcessor {
 				.orElseThrow()
 				.fail("Erreur pendant la lecture du dossier : " + ex.getMessage(), clock.instant()));
 			return;
-		}
-		if (announce) {
-			events.publishEvent(new DossierReadEvent(dossierId));
 		}
 	}
 

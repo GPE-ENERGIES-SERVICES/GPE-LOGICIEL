@@ -83,9 +83,9 @@ class AnalysisApiTests {
 	}
 
 	@Test
-	void analysesARetainedTenderOnceItsDossierIsRead() throws InterruptedException {
+	void analysesATenderOnRequest() throws InterruptedException {
 		Tender tender = tender(true);
-		upload(tender, "RC.pdf", "Règlement", "Les offres devront parvenir avant le 15/11/2026 à 12h00.");
+		requestAnalysis(upload(tender, "RC.pdf", "Règlement", "Les offres devront parvenir avant le 15/11/2026 à 12h00."), false);
 
 		Analysis analysis = waitForAnalysis(tender, 1);
 
@@ -113,6 +113,7 @@ class AnalysisApiTests {
 	void doesNotAnalyseTheSameContentTwiceUnlessAsked() throws InterruptedException {
 		Tender tender = tender(true);
 		Dossier dossier = upload(tender, "RC.pdf", "Les offres devront parvenir avant le 15/11/2026 à 12h00.");
+		requestAnalysis(dossier, false);
 		Analysis first = waitForAnalysis(tender, 1);
 
 		assertThat(requestAnalysis(dossier, false)).hasStatus(HttpStatus.ACCEPTED)
@@ -126,13 +127,30 @@ class AnalysisApiTests {
 	}
 
 	@Test
-	void startsNothingByItselfForATenderSetAsideByTheFilter() throws InterruptedException {
-		Tender tender = tender(false);
+	void startsNothingByItselfOnceADossierIsRead() throws InterruptedException {
+		Tender tender = tender(true);
 		Dossier dossier = upload(tender, "RC.pdf", "Les offres devront parvenir avant le 15/11/2026 à 12h00.");
 		Thread.sleep(500);
 		assertThat(analyses.count()).isZero();
 
 		assertThat(requestAnalysis(dossier, false)).hasStatus(HttpStatus.ACCEPTED);
+		assertThat(waitForAnalysis(tender, 1).getStatus()).isEqualTo(AnalysisStatus.DONE);
+	}
+
+	@Test
+	void sendsAtOnceAnAnalysisWaitingForANewAttempt() throws InterruptedException {
+		Tender tender = tender(true);
+		requestAnalysis(upload(tender, "RC.pdf", "Les offres devront parvenir avant le 15/11/2026 à 12h00."), false);
+		Long id = waitForAnalysis(tender, 1).getId();
+		// Once done, it cannot be sent again this way.
+		assertThat(mvc.post().uri("/api/analyses/{id}/send-now", id).with(TestUsers.user()).with(csrf()))
+			.hasStatus(HttpStatus.CONFLICT);
+		jdbc.update("UPDATE analysis SET status = 'RETRY_WAITING', finished_at = NULL, "
+				+ "next_attempt_at = now() + interval '1 hour' WHERE id = ?", id);
+
+		assertThat(mvc.post().uri("/api/analyses/{id}/send-now", id).with(TestUsers.user()).with(csrf()))
+			.hasStatusOk();
+
 		assertThat(waitForAnalysis(tender, 1).getStatus()).isEqualTo(AnalysisStatus.DONE);
 	}
 
@@ -152,7 +170,7 @@ class AnalysisApiTests {
 	void recordsAnUnreadableAnswerAsAFailureWithItsCost() throws InterruptedException {
 		given(client.complete(any(ExtractionRequest.class))).willReturn(new ModelAnswer("Désolé.", 500, 10));
 		Tender tender = tender(true);
-		upload(tender, "RC.pdf", "Règlement");
+		requestAnalysis(upload(tender, "RC.pdf", "Règlement"), false);
 
 		Analysis analysis = waitForAnalysis(tender, 1);
 
@@ -166,7 +184,7 @@ class AnalysisApiTests {
 	@Test
 	void keepsTheValueOfTheModelWhenAUserCorrectsIt() throws InterruptedException {
 		Tender tender = tender(true);
-		upload(tender, "RC.pdf", "Les offres devront parvenir avant le 15/11/2026 à 12h00.");
+		requestAnalysis(upload(tender, "RC.pdf", "Les offres devront parvenir avant le 15/11/2026 à 12h00."), false);
 		Analysis analysis = waitForAnalysis(tender, 1);
 		Long deadlineId = analysis.getFields()
 			.stream()
@@ -208,7 +226,7 @@ class AnalysisApiTests {
 	@Test
 	void reportsTheCostAndTheDecisionsToTheAdministrator() throws InterruptedException {
 		Tender tender = tender(true);
-		upload(tender, "RC.pdf", "Les offres devront parvenir avant le 15/11/2026 à 12h00.");
+		requestAnalysis(upload(tender, "RC.pdf", "Les offres devront parvenir avant le 15/11/2026 à 12h00."), false);
 		Analysis analysis = waitForAnalysis(tender, 1);
 		Long deadlineId = analysis.getFields()
 			.stream()
@@ -275,7 +293,7 @@ class AnalysisApiTests {
 	@Test
 	void neverChangesWhatTheNoticeSays() throws InterruptedException {
 		Tender tender = tender(true);
-		upload(tender, "RC.pdf", "Les offres devront parvenir avant le 15/11/2026 à 12h00.");
+		requestAnalysis(upload(tender, "RC.pdf", "Les offres devront parvenir avant le 15/11/2026 à 12h00."), false);
 		Long deadline = waitForAnalysis(tender, 1).getFields().stream()
 			.filter(field -> field.getFieldKey().equals("deadline")).findFirst().orElseThrow().getId();
 

@@ -20,7 +20,7 @@ import tools.jackson.databind.node.ObjectNode;
 final class ExtractionPrompt {
 
 	/** Changes whenever the grid or the wording of the instructions changes. */
-	static final String VERSION = ExtractionGrid.VERSION + "/prompt-6";
+	static final String VERSION = ExtractionGrid.VERSION + "/prompt-7";
 
 	static final List<String> STATUSES = List.of("FOUND", "NOT_INDICATED", "AMBIGUOUS", "CONTRADICTORY");
 
@@ -150,6 +150,9 @@ final class ExtractionPrompt {
 				- Une information ne va que dans un seul champ, le plus précis : ne la répète pas dans un autre. Seule \
 				exception : une pièce à fournir figure toujours dans les pièces de candidature ou de l'offre.
 				- Ne calcule ni ne déduis jamais une date, un délai ou un montant qui n'est pas écrit.
+				- Consultation en plusieurs lots : les champs techniques, les délais, les exigences et la décision ne \
+				portent que sur les lots des métiers de l'entreprise (<entreprise>), jamais sur ceux des autres corps \
+				d'état. Quand une valeur diffère d'un de ces lots à l'autre, dis de quel lot il s'agit.
 
 				Grille (clé, forme de la valeur, ce qui est demandé) :
 				%s

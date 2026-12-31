@@ -34,7 +34,7 @@ Dans les mots-clés d'une veille, les guillemets cherchent le mot exact : « "PV
 
 1. **Tableau de bord** : vos appels d'offres à rendre (« À analyser » ou « En préparation ») avec ce
    qu'il reste à faire, les nouveautés de vos veilles (un clic ouvre leurs résultats) et votre travail
-   en cours. En haut de chaque appel d'offres, « Prochaine étape » dit quoi faire et ouvre le bon onglet.
+   en cours.
    Dans le menu, un clic sur le titre d'une partie (Appels d'offres, Chiffrage…) la déplie ou la replie.
 2. **Appels d'offres** : les consultations en cours. Les onglets :
    - **Nouveaux** : retenues par le filtre, sans décision ;
@@ -159,7 +159,7 @@ Chaque fois que vous lancez l'IA, elle attend 3 secondes : « Annuler » l'arrê
 Un travail lancé continue sur le serveur quand on change de page. En bas à gauche de l'écran, une barre montre où il en
 est, puis « terminé » avec un lien vers le résultat. Rien ne s'affiche sur la page qui montre déjà ce travail.
 
-La lecture d'un DCE déposé s'y affiche aussi, puis l'analyse qui part toute seule.
+La lecture d'un DCE déposé s'y affiche aussi. L'analyse, payante, ne part que si on clique sur « Lancer l'analyse ».
 
 **Paramètres › Notifications** : l'ordinateur prévient aussi quand un travail se termine pendant qu'on est sur une autre
 fenêtre, tant que le logiciel reste ouvert dans le navigateur (autorisation demandée une fois ; hors de `localhost`, il
@@ -201,8 +201,7 @@ pannes du serveur y sont aussi. « Réglé » les retire ; elles reviennent si e
 Si vous ne trouvez pas un appel d'offres, le menu « Nouvel AO » le crée avec son nom, et
 si vous les connaissez son acheteur et sa date limite. Il s'ouvre sur la même page que les autres : DCE à
 déposer, fiche IA, analyse financière, chiffrage et mémoire. Il est classé « À analyser » et marqué
-« Ajouté manuellement ». Il ne passe ni par les filtres ni par les veilles, et son analyse ne part jamais
-toute seule. Sans avis publié, la date limite lue dans le DCE n'est comparée à aucune autre.
+« Ajouté manuellement ». Il ne passe ni par les filtres ni par les veilles. Sans avis publié, la date limite lue dans le DCE n'est comparée à aucune autre.
 
 ## Le dossier de réponse
 
@@ -448,6 +447,10 @@ essentielles (RC, avis, AE, CCAP, CCTP) passent d'abord, puis les documents util
 rapport, étude, PGC…). Si le logiciel se trompe, « Forcer l'envoi » ou « Exclure » corrige la
 décision, et « Revenir au choix automatique » l'annule. Ce choix vaut pour la prochaine analyse : il
 n'en lance aucune.
+
+Quand le marché a plusieurs lots, le logiciel reconnaît ceux de vos métiers (électricité, photovoltaïque, bornes de
+recharge) d'après l'avis, les noms des fichiers et le règlement. Les pièces des lots d'un autre métier ne sont pas envoyées ; en
+cas de doute, elles le sont. Un chiffrage est créé pour chaque lot de vos métiers.
 
 Pendant la lecture et l'analyse, un petit rond tourne sur l'onglet concerné ; un « ! » signale un échec.
 

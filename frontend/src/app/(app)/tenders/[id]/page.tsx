@@ -38,7 +38,6 @@ import {
 } from "@/lib/format";
 import { consultationUrl } from "@/lib/dceUrl";
 import { backLink } from "@/lib/navigation";
-import { nextSteps } from "@/lib/nextSteps";
 import { useJourney } from "@/lib/useJourney";
 import { useProcessing } from "@/lib/useProcessing";
 import { useLoader } from "@/lib/useLoader";
@@ -251,10 +250,6 @@ function TenderDetails() {
   const contacts = notice.data?.contacts ?? [];
   const call = contacts.find((contact) => contact.phone)?.phone;
   const write = contacts.find((contact) => contact.email)?.email;
-  const steps =
-    journey.loading || tender.status !== "ACTIVE" || tender.procedureType === "PURCHASE_PROJECT"
-      ? []
-      : nextSteps(journey, tender.followUpStatus);
 
   // What the banner and the line above do not say yet, each leading where it is detailed.
   const keyLinks = (
@@ -534,24 +529,6 @@ function TenderDetails() {
         </div>
       </header>
 
-      {steps.length > 0 && (
-        <section className="card next-step" aria-label="Prochaine étape">
-          <div>
-            <p className="next-step-title">
-              Prochaine étape : <strong>{steps[0].label}</strong>
-            </p>
-            {steps.length > 1 && (
-              <p className="small muted">
-                Ensuite : {steps.slice(1).map((step) => step.label).join(" · ")}
-              </p>
-            )}
-          </div>
-          <a href={`#${steps[0].tab}`} className="button primary">
-            Y aller
-          </a>
-        </section>
-      )}
-
       <Tabs
         label="Sections de l'appel d'offres"
         wide
@@ -581,7 +558,6 @@ function TenderDetails() {
                 <h2>Analyse du DCE</h2>
                 <AnalysisSection
                   tenderId={tender.id}
-                  retained={tender.retained === true}
                   followUp={{ status: tender.followUpStatus, by: tender.followUpBy, at: tender.followUpAt }}
                 />
               </section>

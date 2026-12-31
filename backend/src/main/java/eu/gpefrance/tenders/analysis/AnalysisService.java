@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
@@ -17,8 +16,6 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -30,15 +27,12 @@ import eu.gpefrance.tenders.document.DocumentPage;
 import eu.gpefrance.tenders.document.DocumentPageRepository;
 import eu.gpefrance.tenders.document.DocumentState;
 import eu.gpefrance.tenders.document.Dossier;
-import eu.gpefrance.tenders.document.DossierReadEvent;
 import eu.gpefrance.tenders.document.DossierRepository;
 import eu.gpefrance.tenders.document.DocumentTriage;
 import eu.gpefrance.tenders.document.DocumentTriage.Decision;
 import eu.gpefrance.tenders.document.DossierStatus;
 import eu.gpefrance.tenders.document.PageMethod;
 import eu.gpefrance.tenders.document.PieceType;
-import eu.gpefrance.tenders.tender.Tender;
-import eu.gpefrance.tenders.tender.TenderRepository;
 
 /**
  * Asks for the AI analysis of a dossier: chooses the documents, checks that
@@ -76,8 +70,6 @@ public class AnalysisService {
 
 	private final DocumentPageRepository pages;
 
-	private final TenderRepository tenders;
-
 	private final AnalysisGate gate;
 
 	private final AnalysisWorker worker;
@@ -86,23 +78,17 @@ public class AnalysisService {
 
 	private final AnalysisProperties properties;
 
-	/** Wait before an analysis started by itself is sent: a user may still cancel it. */
-	private final Duration autoStartDelay;
-
 	private final TransactionTemplate transaction;
 
 	private final Clock clock;
 
 	public AnalysisService(AnalysisRepository analyses, DossierRepository dossiers, DocumentPageRepository pages,
-			TenderRepository tenders, AnalysisGate gate, AnalysisWorker worker, AnalysisProperties properties,
-			TransactionTemplate transaction, Clock clock, UserAiBudget people,
-			@Value("${analysis.auto-start-delay:2m}") Duration autoStartDelay) {
-		this.autoStartDelay = autoStartDelay;
+			AnalysisGate gate, AnalysisWorker worker, AnalysisProperties properties,
+			TransactionTemplate transaction, Clock clock, UserAiBudget people) {
 		this.people = people;
 		this.analyses = analyses;
 		this.dossiers = dossiers;
 		this.pages = pages;
-		this.tenders = tenders;
 		this.gate = gate;
 		this.worker = worker;
 		this.properties = properties;
@@ -115,7 +101,7 @@ public class AnalysisService {
 	 * with the same model and instructions is not analysed again unless
 	 * forced (rule RM9), and a tender has only one analysis unfinished at a
 	 * time.
-	 * @param requestedBy the user, null for an automatic request
+	 * @param requestedBy the user: an analysis is paid, none starts by itself
 	 * @return the id of the analysis to follow: the new one or the existing one
 	 */
 	public Long request(Long dossierId, boolean force, String requestedBy) {
@@ -198,9 +184,6 @@ public class AnalysisService {
 		Analysis created = new Analysis(kind, dossier.getTenderId(), dossierId, client.provider(), client.model(),
 				version, selection.documents().stream().map(Document::getId).toList(), fingerprint, requestedBy,
 				clock.instant());
-		if (requestedBy == null) {
-			created.delayUntil(clock.instant().plus(autoStartDelay));
-		}
 		Analysis analysis = analyses.saveAndFlush(created);
 		log.info("Analysis {} ({}) of dossier {} queued ({} documents, {} characters)", analysis.getId(), kind,
 				dossierId, selection.documents().size(), selection.characters());
@@ -208,36 +191,7 @@ public class AnalysisService {
 	}
 
 	/**
-	 * The analysis starts by itself once the documents are read, only for the
-	 * tenders kept by the filter, to control the cost (rule RM8), and only
-	 * when the analysis is allowed: reading a dossier never calls an AI by
-	 * itself otherwise.
-	 */
-	@EventListener
-	public void onDossierRead(DossierReadEvent event) {
-		if (!gate.status().ready()) {
-			return;
-		}
-		Boolean retained = transaction.execute(status -> dossiers.findById(event.dossierId())
-			// A user may have stopped it while the dossier was read.
-			.filter(Dossier::isAutoAnalysis)
-			.flatMap(dossier -> tenders.findById(dossier.getTenderId()))
-			.map(Tender::getRetained)
-			.orElse(null));
-		if (!Boolean.TRUE.equals(retained)) {
-			return;
-		}
-		try {
-			request(event.dossierId(), false, null);
-		}
-		catch (AnalysisRejectedException ex) {
-			log.info("Dossier {} not analysed: {}", event.dossierId(), ex.getBody().getDetail());
-		}
-	}
-
-	/**
-	 * Sends at once an analysis waiting to be sent (started by itself, or
-	 * waiting for a new attempt), instead of waiting for its time.
+	 * Sends at once an analysis waiting for a new attempt, instead of waiting for its time.
 	 * @return the tender of the analysis
 	 */
 	public Long sendNow(Long analysisId) {

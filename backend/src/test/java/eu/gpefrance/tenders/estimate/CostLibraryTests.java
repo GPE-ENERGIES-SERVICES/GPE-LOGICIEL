@@ -119,6 +119,24 @@ class CostLibraryTests {
 					  {}, {}, {}, {}]}""");
 	}
 
+	/** The « PM » and the titles of a schedule ask for no price, and do not hide that it is about a solar plant. */
+	@Test
+	void leavesTheTitlesAndTheRemindersOfASchedule() throws Exception {
+		assertThat(post("/api/tenders/1/estimates", "{}", TestUsers.user())).hasStatus(HttpStatus.CREATED);
+		item("Modules photovoltaïques", "U", 200);
+		item("Structure porteuse", "Ens.", 1);
+		item("Consuel", "PM", 1);
+		for (int i = 0; i < 3; i++) {
+			item("Textes et normes", "PM", 1);
+		}
+		item("Onduleurs", "titre", 1);
+		jdbc.update("UPDATE estimate_item SET quantity = NULL, unit = nullif(unit, 'titre') WHERE unit IN ('PM', 'titre')");
+		assertThat(post("/api/estimates/1/library-price-suggestions", "", TestUsers.user())).hasStatusOk();
+
+		assertThat(jdbc.queryForList("SELECT DISTINCT item_id FROM estimate_suggestion ORDER BY 1", Long.class))
+			.containsExactly(1L, 2L);
+	}
+
 	/** A schedule supplying on some lines, laying on one, its cabling under a single price. */
 	@Test
 	void pricesTheGatheredCablingAndTheLayingOfThePlant() throws Exception {
@@ -286,6 +304,8 @@ class CostLibraryTests {
 		assertThat(WorkFamily.of("Armoire électrique classe II, avec mise à la terre")).isEqualTo(WorkFamily.SWITCHBOARD);
 		assertThat(WorkFamily.of("Onduleur triphasé 33 kVA - garantie 5 ans y compris supports")).isEqualTo(WorkFamily.INVERTER);
 		assertThat(WorkFamily.of("Liaison AC onduleur / TGBT en câble R2V")).isEqualTo(WorkFamily.CABLE_AC);
+		// The uninterruptible supply of a server is no solar inverter.
+		assertThat(WorkFamily.of("Onduleur 230v")).isNull();
 		assertThat(WorkFamily.of("· D.O.E.")).isEqualTo(WorkFamily.STUDIES);
 		assertThat(WorkFamily.of("Tests avant réception")).isEqualTo(WorkFamily.TESTS);
 		assertThat(WorkFamily.of("Fourniture, pose et raccordement de l'armoire AC")).isEqualTo(WorkFamily.SWITCHBOARD);

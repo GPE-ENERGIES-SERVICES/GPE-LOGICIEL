@@ -222,14 +222,6 @@ public class Analysis {
 	}
 
 	/**
-	 * An analysis started by itself waits a little, so that a user may still
-	 * cancel it before anything is sent.
-	 */
-	void delayUntil(Instant time) {
-		nextAttemptAt = time;
-	}
-
-	/**
 	 * A user does not want to wait: it is due now.
 	 */
 	void sendNow(Instant now) {

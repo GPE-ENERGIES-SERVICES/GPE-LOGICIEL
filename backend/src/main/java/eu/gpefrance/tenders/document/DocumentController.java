@@ -102,18 +102,6 @@ public class DocumentController {
 		}
 	}
 
-	/**
-	 * Lets the analysis of a dossier start by itself once read, or stops it
-	 * while the dossier is read: nothing is then sent until a user asks.
-	 */
-	@PutMapping("/api/dossiers/{dossierId}/auto-analysis")
-	public DossierResponse allowAutoAnalysis(@PathVariable Long dossierId, @RequestBody AutoAnalysisRequest request) {
-		return documentService.allowAutoAnalysis(dossierId, request.enabled());
-	}
-
-	public record AutoAnalysisRequest(boolean enabled) {
-	}
-
 	@PutMapping("/api/documents/{documentId}/piece-type")
 	public DossierResponse.DocumentResponse correctPieceType(@PathVariable Long documentId,
 			@Valid @RequestBody PieceTypeRequest request) {
@@ -130,7 +118,7 @@ public class DocumentController {
 			@RequestBody AiChoiceRequest request) {
 		DocumentService.AiChoiceResult result = documentService.chooseForAi(documentId, request.choice());
 		if (result.rereadDossier() != null) {
-			processor.rereadInBackground(result.rereadDossier());
+			processor.startInBackground(result.rereadDossier());
 		}
 		return result.document();
 	}

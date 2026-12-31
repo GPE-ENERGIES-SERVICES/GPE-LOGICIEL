@@ -6184,23 +6184,6 @@ table {
   }
 }
 
-/* What to do next on a tender, and what is left after. */
-.next-step {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-}
-
-.next-step p {
-  margin: 0;
-}
-
-.next-step-title {
-  font-size: 1.05rem;
-}
-
 /* What the AI of the estimate costs or is doing, side by side. */
 .sheet-ai {
   display: flex;
@@ -9409,11 +9392,6 @@ body:has(.full-screen) {
     display: flex;
     align-items: center;
     min-height: 2.75rem;
-  }
-
-  .next-step .button {
-    width: 100%;
-    justify-content: center;
   }
 
   .tabs-select {

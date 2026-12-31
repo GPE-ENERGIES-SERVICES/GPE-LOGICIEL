@@ -40,11 +40,6 @@ export function retryDossier(dossierId: number): Promise<void> {
   return followed(api(`/api/dossiers/${dossierId}/retry`, { method: "POST" }));
 }
 
-/** Lets the analysis of a dossier start by itself once read, or not. */
-export function allowAutoAnalysis(dossierId: number, enabled: boolean): Promise<Dossier> {
-  return api(`/api/dossiers/${dossierId}/auto-analysis`, { method: "PUT", body: { enabled } });
-}
-
 export function changePieceType(documentId: number, pieceType: PieceType): Promise<DocumentInfo> {
   return api(`/api/documents/${documentId}/piece-type`, { method: "PUT", body: { pieceType } });
 }
