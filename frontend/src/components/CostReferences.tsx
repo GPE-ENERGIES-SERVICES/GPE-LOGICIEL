@@ -1,5 +1,6 @@
 "use client";
 
+import { usePaged } from "@/components/Pager";
 import { formatMoney, formatNumber } from "@/lib/estimate";
 import { useLoader } from "@/lib/useLoader";
 import { getCostReferences } from "@/services/priceLibraryApi";
@@ -7,6 +8,7 @@ import { getCostReferences } from "@/services/priceLibraryApi";
 /** What each family of works usually costs in the quotes of the library, computed again as they are added. */
 export function CostReferences() {
   const table = useLoader(() => getCostReferences(), "cost-references");
+  const paged = usePaged(table.data?.references ?? [], "Pages des ouvrages");
   if (table.error) {
     return <p className="banner error">{table.error}</p>;
   }
@@ -17,6 +19,7 @@ export function CostReferences() {
     return <p className="muted">Ajoutez au moins deux devis Esabora dans la bibliothèque de prix.</p>;
   }
   return (
+    <>
     <table>
       <thead>
         <tr>
@@ -29,7 +32,7 @@ export function CostReferences() {
         </tr>
       </thead>
       <tbody>
-        {table.data.references.map((row) => (
+        {paged.rows.map((row) => (
           <tr key={`${row.family} ${row.basis}`}>
             <td>{row.family}</td>
             <td>{row.basis}</td>
@@ -43,5 +46,7 @@ export function CostReferences() {
         ))}
       </tbody>
     </table>
+    {paged.pager}
+    </>
   );
 }

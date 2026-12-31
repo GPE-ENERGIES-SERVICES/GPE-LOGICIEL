@@ -6,6 +6,7 @@ import { AiProgress, useAiRun } from "@/components/AiProgress";
 import { useFinishing } from "@/lib/useFinishing";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
+import { usePhone } from "@/lib/usePhone";
 import { companyFileUrl, getProfile } from "@/services/companyApi";
 import {
   AI_ACTION_LABELS,
@@ -459,6 +460,7 @@ function SectionEditor({
   onSection: (section: MemoirSection) => void;
   onError: (message: string | null) => void;
 }) {
+  const phone = usePhone();
   const body = useRef<HTMLDivElement>(null);
   // The content last put in the editor or saved: a content coming from the server replaces only an editor left alone.
   const shown = useRef<string | null | undefined>(undefined);
@@ -598,7 +600,8 @@ function SectionEditor({
       <div
         ref={body}
         className="memoir-body"
-        contentEditable
+        // On a phone the memoir is read: a finger scrolling must not type in it.
+        contentEditable={!phone}
         suppressContentEditableWarning
         role="textbox"
         aria-multiline="true"

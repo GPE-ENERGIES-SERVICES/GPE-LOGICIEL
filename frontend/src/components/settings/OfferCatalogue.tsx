@@ -243,7 +243,7 @@ export function OfferCatalogue({ suppliers, onChanged }: { suppliers: Supplier[]
                 <td className="number">{offer.discountRate === null ? "—" : formatRate(offer.discountRate)}</td>
                 <td className="number">
                   <strong>{formatMoney(offer.netPrice)}</strong>
-                  {offer.priceSource === "REXEL_TEST" && " (TEST)"}
+                  {offer.priceSource === "REXEL_TEST" && <div className="small muted">TEST</div>}
                 </td>
                 <td>
                   {formatDate(offer.validFrom ?? offer.importedAt)}

@@ -1,6 +1,9 @@
 package eu.gpefrance.tenders.analysis;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,10 +22,26 @@ import jakarta.validation.constraints.Pattern;
 @RestController
 public class AiCallController {
 
+	/** How long a work that ended may still be told to who asked for it. */
+	private static final Duration TOLD = Duration.ofHours(12);
+
 	private final AiAssistant ai;
 
-	public AiCallController(AiAssistant ai) {
+	private final List<AiWork.Source> works;
+
+	private final Clock clock;
+
+	public AiCallController(AiAssistant ai, List<AiWork.Source> works, Clock clock) {
 		this.ai = ai;
+		this.works = works;
+		this.clock = clock;
+	}
+
+	/** What the AI is doing for the user, whatever the page it was asked from, and what it just ended. */
+	@GetMapping("/api/ai-works")
+	public List<AiWork> works(@AuthenticationPrincipal AppUserPrincipal user) {
+		Instant since = clock.instant().minus(TOLD);
+		return works.stream().flatMap(source -> source.works(user.displayName(), since).stream()).toList();
 	}
 
 	/**

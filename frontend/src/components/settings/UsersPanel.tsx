@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { usePaged } from "@/components/Pager";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { formatCost } from "@/lib/aiServices";
 import { formatDateTime } from "@/lib/format";
@@ -358,6 +359,7 @@ function UserDialog({
 export function UsersPanel() {
   const { user: me } = useAuth();
   const { data, error } = useLoader(() => getUsers(), "users");
+  const paged = usePaged(data ?? [], "Pages des utilisateurs");
   const people = useLoader(() => getAiUsageByPerson(), "ai-people");
   const [open, setOpen] = useState<number | "new" | null>(null);
   const opened = data?.find((user) => user.id === open);
@@ -385,7 +387,7 @@ export function UsersPanel() {
             </tr>
           </thead>
           <tbody>
-            {data.map((user) => {
+            {paged.rows.map((user) => {
               const use = aiUse(user.id);
               return (
                 <tr key={user.id} className={user.enabled ? "" : "row-muted"}>
@@ -419,6 +421,7 @@ export function UsersPanel() {
           </tbody>
         </table>
       )}
+      {paged.pager}
       {open === "new" && <NewUserDialog onClose={() => setOpen(null)} />}
       {opened && (
         <UserDialog

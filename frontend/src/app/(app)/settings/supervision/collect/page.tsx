@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { PageHead } from "@/components/PageNav";
+import { usePaged } from "@/components/Pager";
 import { CollectButton } from "@/components/settings/CollectButton";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -26,6 +27,7 @@ const STATUS: Record<CollectRun["status"], { label: string; className: string }>
 /** The last collections of every source, the latest first; the error of a failure is in the server logs. */
 export default function CollectHistoryPage() {
   const journal = useLoader(() => getCollectJournal(HISTORY), "supervision-collect-history");
+  const paged = usePaged(journal.data?.runs ?? [], "Pages des collectes");
   return (
     <>
       <PageHead
@@ -58,7 +60,7 @@ export default function CollectHistoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {journal.data.runs.map((run) => (
+                {paged.rows.map((run) => (
                   <tr key={run.id}>
                     <td>{formatDateTime(run.startedAt)}</td>
                     <td>
@@ -79,6 +81,7 @@ export default function CollectHistoryPage() {
               </tbody>
             </table>
           )}
+          {paged.pager}
         </section>
       )}
     </>

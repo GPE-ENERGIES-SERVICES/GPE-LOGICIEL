@@ -1,3 +1,4 @@
+import type { NoticeDetails } from "@/types/notice";
 import type { Page } from "@/types/common";
 import type { FollowUpStatus, TenderDetail, TenderSummary, TenderTab } from "@/types/tender";
 
@@ -33,6 +34,11 @@ export function createManualTender(body: { title: string; buyer: string | null; 
 
 export function getTender(id: number | string): Promise<TenderDetail> {
   return api(`/api/tenders/${id}`);
+}
+
+/** What its notice says beyond the summary: contacts, criteria, visit, conditions. */
+export function getNoticeDetails(id: number | string): Promise<NoticeDetails> {
+  return api(`/api/tenders/${id}/notice`);
 }
 
 /** Domains chosen by a user (ELECTRICITY, PHOTOVOLTAIC, IRVE; none for none of them): they win over the rules and the AI. */

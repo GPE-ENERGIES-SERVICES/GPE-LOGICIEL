@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
+import { endRun, hideRun, startRun, type AiRun } from "@/lib/aiRuns";
 import { formatCost } from "@/lib/aiServices";
 import { estimatedShare } from "@/lib/progress";
 import { FINISH_MS } from "@/lib/useFinishing";
 import { getAiCallSummary } from "@/services/aiApi";
+import { ApiError, fromPage } from "@/services/http";
 
 /** What a finished treatment took. */
 export type AiResult = { seconds: number | null; cost: number | null };
@@ -189,15 +192,37 @@ export function useAiRun(kind: string, label?: string, name?: string) {
   const [since, setSince] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [finished, setFinished] = useState(false);
+  const page = usePathname();
+  const mounted = useRef(false);
+  const current = useRef<AiRun | null>(null);
+  // The page left, the call goes on: the panel of the works shows it.
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      if (current.current) {
+        hideRun(current.current);
+      }
+    };
+  }, []);
   const track = async <T,>(action: () => Promise<T>): Promise<T> => {
     setSince(new Date().toISOString());
     setRunning(true);
+    const run = startRun(kind, page, mounted.current);
+    current.current = run;
+    // The page tells how it ended, unless it was left or lost the server.
+    let told = true;
     try {
-      const answer = await action();
+      const answer = await fromPage(page, action);
       setFinished(true);
       await new Promise((resolve) => window.setTimeout(resolve, FINISH_MS));
       return answer;
+    } catch (err) {
+      told = !(err instanceof ApiError && err.lost);
+      throw err;
     } finally {
+      current.current = null;
+      endRun(run, told && run.shown);
       setRunning(false);
       setFinished(false);
     }

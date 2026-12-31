@@ -211,6 +211,31 @@ final class EstimateCalculator {
 	}
 
 	/**
+	 * What a cost is worth on the whole item, for our own reading of the job.
+	 * @param quantity to buy or to work, waste included
+	 * @param gain sale minus cost; null, as the sale, when the price of the item was typed and not made from its costs
+	 */
+	record Worth(BigDecimal quantity, BigDecimal cost, BigDecimal sale, BigDecimal gain) {
+	}
+
+	static Worth worth(Cost component, Line line, Map<ComponentType, BigDecimal> coefficients) {
+		if (line.quantity() == null) {
+			return new Worth(null, null, null, null);
+		}
+		BigDecimal waste = component.wasteRate() == null ? BigDecimal.ZERO : component.wasteRate();
+		BigDecimal quantity = component.quantity().multiply(BigDecimal.ONE.add(waste)).multiply(line.quantity())
+			.setScale(COST_SCALE, RoundingMode.HALF_UP);
+		if (component.value() == null) {
+			return new Worth(quantity, null, null, null);
+		}
+		BigDecimal value = component.value().multiply(line.quantity());
+		BigDecimal cost = cents(value);
+		BigDecimal sale = line.mode() == PriceMode.COMPOSED
+				? cents(value.multiply(component.coefficient(coefficients))) : null;
+		return new Worth(quantity, cost, sale, sale == null ? null : sale.subtract(cost));
+	}
+
+	/**
 	 * An item as a costing reader reads it: the supplies (every cost but labour)
 	 * and the labour, for one unit, then for the quantity. A value is null when
 	 * the item has no such cost or one of them is missing.

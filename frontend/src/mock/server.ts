@@ -948,6 +948,9 @@ const ROUTES: Route[] = [
       hasFile: false,
     }),
   ],
+  ["GET", /^\/api\/ai-works$/, () => []],
+  ["GET", /^\/api\/incidents$/, () => []],
+  ["GET", /^\/api\/tenders\/\d+\/notice$/, () => ({ contacts: [], visit: null, criteria: [], facts: [], lotContents: {} })],
   [
     "GET",
     /^\/api\/ai-calls\/summary$/,

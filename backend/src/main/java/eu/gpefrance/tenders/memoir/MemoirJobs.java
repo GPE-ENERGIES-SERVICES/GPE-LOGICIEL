@@ -1,6 +1,7 @@
 package eu.gpefrance.tenders.memoir;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -15,6 +16,8 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.web.ErrorResponseException;
 
+import eu.gpefrance.tenders.analysis.AiWork;
+import eu.gpefrance.tenders.memoir.MemoirStore.JobRow;
 import eu.gpefrance.tenders.memoir.MemoirStore.MemoirRow;
 import eu.gpefrance.tenders.memoir.MemoirStore.SectionRow;
 import jakarta.annotation.PreDestroy;
@@ -29,7 +32,7 @@ import jakarta.annotation.PreDestroy;
  * text of the AI waits as a proposal.
  */
 @Component
-class MemoirJobs {
+class MemoirJobs implements AiWork.Source {
 
 	private static final Logger log = LoggerFactory.getLogger(MemoirJobs.class);
 
@@ -73,7 +76,7 @@ class MemoirJobs {
 		if (memoir.tenderId() == null) {
 			throw MemoirRuleException.invalid("Associez d'abord ce mémoire à un appel d'offres : son DCE sera analysé.");
 		}
-		Long jobId = store.startJob(memoir.id(), "ANALYSIS", 1, user, clock.instant());
+		Long jobId = store.startJob(memoir.id(), "ANALYSIS", 1, List.of(), user, clock.instant());
 		run(jobId, () -> {
 			MemoirAi.Analysis analysis = ai.analyse(memoir, user);
 			store.deleteAiRequirements(memoir.id());
@@ -128,7 +131,8 @@ class MemoirJobs {
 			throw MemoirRuleException.invalid("Toutes les sections ont déjà un texte : demandez plutôt une réécriture "
 					+ "section par section.");
 		}
-		Long jobId = store.startJob(memoir.id(), "WRITING", targets.size(), user, clock.instant());
+		Long jobId = store.startJob(memoir.id(), "WRITING", targets.size(), sectionIds, user,
+				clock.instant());
 		store.setStatus(memoir.id(), MemoirStatus.WRITING);
 		run(jobId, () -> {
 			List<String> missing = new ArrayList<>();
@@ -150,6 +154,27 @@ class MemoirJobs {
 			store.setStatus(memoir.id(), MemoirStatus.TO_REVIEW);
 			return missing.isEmpty() ? null : "À compléter :\n" + String.join("\n", missing);
 		});
+	}
+
+	/**
+	 * Takes up a work that was cut (network, stop of the server) or stopped:
+	 * the sections already written stay, only the missing ones are asked.
+	 */
+	void resume(MemoirRow memoir, String user) {
+		JobRow last = store.lastJob(memoir.id())
+			.filter(job -> "FAILED".equals(job.status()) || "CANCELLED".equals(job.status()))
+			.orElseThrow(() -> MemoirRuleException.conflict("Aucun travail de l'IA à reprendre sur ce mémoire."));
+		if ("ANALYSIS".equals(last.kind())) {
+			startAnalysis(memoir, user);
+		}
+		else {
+			startWriting(memoir, store.jobSections(last.id()), user);
+		}
+	}
+
+	@Override
+	public List<AiWork> works(String user, Instant since) {
+		return store.works(user, since);
 	}
 
 	/** Stops the work after its current step. */

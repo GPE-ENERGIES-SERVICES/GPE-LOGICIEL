@@ -9,6 +9,7 @@ import { ACTIVITY_LABELS, formatAmount, formatDateTime, MARKET_TYPE_LABELS } fro
 import { alertResultsHref } from "@/lib/navigation";
 import { describeDepartments } from "@/lib/regions";
 import { NotConnected } from "@/components/NotConnected";
+import { usePaged } from "@/components/Pager";
 import { useLoader } from "@/lib/useLoader";
 import { createAlert, deleteAlert, getAlerts, markAlertViewed, setAlertMailDays, updateAlert } from "@/services/alertApi";
 import { available } from "@/services/http";
@@ -203,6 +204,7 @@ function AlertList() {
   const searchParams = useSearchParams();
   const fromList = searchParams.get("new") === "1";
   const { data, error, loading, reload } = useLoader(getAlerts, "alerts");
+  const paged = usePaged(data ?? [], "Pages des veilles", "", 10);
   const [creating, setCreating] = useState(fromList);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -264,7 +266,7 @@ function AlertList() {
           Aucune veille. Créez-en une, ou enregistrez une recherche depuis la page Appels d&apos;offres.
         </p>
       )}
-      {data?.map((alert) => (
+      {paged.rows.map((alert) => (
         <Fragment key={alert.id}>
           <AlertItem alert={alert} onEdit={() => edit(alert.id)} onChanged={reload} />
           {editingId === alert.id && (
@@ -305,6 +307,7 @@ function AlertList() {
           )}
         </Fragment>
       ))}
+      {paged.pager}
     </>
   );
 }

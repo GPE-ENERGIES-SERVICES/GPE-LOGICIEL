@@ -2607,13 +2607,6 @@ details summary {
   font-size: 0.88rem;
 }
 
-.price-totals td:nth-child(3),
-.price-totals td:nth-child(4) {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
 .price-totals .badge {
   margin-left: 0;
 }
@@ -2701,6 +2694,11 @@ details summary {
 /* Tabs of a tender: one part at a time, chosen from a row of tabs. */
 .tender-tabs {
   margin-top: 1.25rem;
+}
+
+.tabs-tools {
+  display: flex;
+  justify-content: flex-end;
 }
 
 .tender-tabs .tab {
@@ -3450,6 +3448,11 @@ button.nav-group.current {
   grid-template-columns: minmax(0, 1fr);
 }
 
+/* The outline hidden is hidden in the document too, on the screen only. */
+.memoir-columns.no-panel .memoir-toc {
+  display: none;
+}
+
 @media (max-width: 900px) {
   .memoir-columns {
     grid-template-columns: minmax(0, 1fr);
@@ -3659,6 +3662,11 @@ button.nav-group.current {
 
 .memoir-message {
   white-space: pre-line;
+}
+
+/* On the whole screen, only the title and the tools stay above the text. */
+.memoir-workspace.full-screen .memoir-header > div:first-child > :not(h1) {
+  display: none;
 }
 
 /* The document */
@@ -5541,6 +5549,16 @@ th.number {
 }
 
 /* A gauge: the part spent, its colour from the tone of its card. */
+/* A count in a pill: its figure stays in line with those of the column. */
+.badge.count {
+  margin-right: -0.65rem;
+}
+
+/* Figures of the same width everywhere: they line up from one row to the next. */
+table {
+  font-variant-numeric: tabular-nums;
+}
+
 .gauge {
   display: block;
   grid-column: 2;
@@ -5568,6 +5586,16 @@ th.number {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+}
+
+/* The figures on both sides of the gauge line up too. */
+.share > .nowrap {
+  min-width: 3rem;
+  text-align: right;
+}
+
+.share > strong.nowrap {
+  min-width: 4.5rem;
 }
 
 .step-costs {
@@ -6340,8 +6368,59 @@ a.key-link:hover {
   font-weight: 600;
 }
 
-.notice-lots {
+.notice-more {
+  display: grid;
+  gap: 0.75rem;
   margin-top: 0.75rem;
+}
+
+.notice-more .badge {
+  margin-left: 0.5rem;
+}
+
+.notice-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.notice-criteria p {
+  margin: 0;
+}
+
+.notice-criteria ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notice-criteria li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 1rem;
+}
+
+.notice-contacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 0.75rem;
+}
+
+.notice-more .fold + .fold {
+  margin-top: 0.35rem;
+}
+
+.notice-more .fold-body {
+  padding: 0.35rem 0 0.6rem 1.4rem;
+}
+
+.notice-contacts address {
+  display: grid;
+  align-content: start;
+  gap: 0.1rem;
+  font-style: normal;
+  overflow-wrap: anywhere;
 }
 
 .notice-source {
@@ -7587,7 +7666,7 @@ details.hero-more > summary {
 
 @media (max-width: 900px) {
   .page-with-nav {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
   }
 
@@ -7866,6 +7945,11 @@ details.hero-more > summary {
   overflow-wrap: anywhere;
 }
 
+/* Only there to be hidden: its table is laid out as if it were not. */
+.estimate-sheet:not([hidden]) {
+  display: contents;
+}
+
 /*
  * The costing sheet fits the screen, as a costing software: the head of the page on top,
  * then the sheet and its summary fill the rest, each scrolled in its own frame. The page
@@ -7906,7 +7990,7 @@ details.hero-more > summary {
     flex: none;
   }
 
-  .estimate-main > .estimate-scroll {
+  .estimate-main .estimate-scroll {
     flex: 1 1 auto;
     min-height: 0;
     max-height: none;
@@ -8334,6 +8418,75 @@ button[data-working]:has(> svg:only-child) > svg {
   box-shadow: var(--shadow-lg);
 }
 
+/* The works of the AI, on every page but their own: bottom left, clear of the question button. */
+.ai-works {
+  position: fixed;
+  left: 1.5rem;
+  bottom: 1.25rem;
+  z-index: 25;
+  width: min(23rem, calc(100vw - 3rem));
+  max-height: 50dvh;
+  padding: 0.8rem 1rem;
+  overflow-y: auto;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.9rem;
+}
+
+/* The question button keeps the bottom of a small screen. */
+.app-shell:has(.ask-launcher) .ai-works {
+  bottom: 5rem;
+}
+
+@media (min-width: 961px) {
+  .ai-works,
+  .app-shell:has(.ask-launcher) .ai-works {
+    left: calc(var(--sidebar-width) + 1.5rem);
+    bottom: 1.25rem;
+  }
+
+  .app-shell.nav-collapsed .ai-works {
+    left: 5.5rem;
+  }
+}
+
+.ai-works ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ai-works p,
+.ai-works .progress {
+  margin: 0.25rem 0 0;
+}
+
+.ai-work-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-work-head a {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai-work-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
 .ask-launcher {
   display: inline-flex;
   align-items: center;
@@ -8359,7 +8512,13 @@ button[data-working]:has(> svg:only-child) > svg {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.app-shell .estimate-layout.full-screen {
+/* A part of a page alone on the whole screen (FullScreen.tsx); the page behind does not scroll. */
+body:has(.full-screen) {
+  overflow: hidden;
+}
+
+.app-shell .full-screen {
+  margin: 0;
   position: fixed;
   inset: 0;
   z-index: 60;
@@ -8662,4 +8821,517 @@ button[data-working]:has(> svg:only-child) > svg {
 .code-input {
   font-size: 1.25rem;
   letter-spacing: 0.35em;
+}
+
+/* A page that crashed, or that does not exist: what happened and what to do, nothing else. */
+.page-error {
+  max-width: 34rem;
+  margin: 12vh auto 0;
+  padding: 1.75rem;
+}
+
+.page-error h1 {
+  margin-top: 0;
+  font-size: 1.3rem;
+}
+
+.page-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.incident-list li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+}
+
+.incident-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.incident-list li > div {
+  min-width: 0;
+}
+
+.incident-detail {
+  margin: 0;
+  font-size: 0.78rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Our own reading of an estimate: the lines stand out, their costs below them are quieter. */
+.estimate-work {
+  width: 100%;
+  min-width: 68rem;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.estimate-work thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.estimate-work .work-chapter > * {
+  background: var(--surface-2);
+  font-weight: 700;
+  text-align: left;
+}
+
+.estimate-work .work-item > td {
+  font-weight: 600;
+}
+
+.estimate-work .work-cost > td {
+  padding-block: 0.25rem;
+  color: var(--muted);
+}
+
+.estimate-work .work-cost > td:nth-child(2) {
+  padding-left: 1.75rem;
+}
+
+.estimate-work tfoot th {
+  text-align: left;
+}
+
+.estimate-work .work-total > * {
+  font-weight: 700;
+}
+
+.estimate-work :is(tbody, tfoot) td.number {
+  text-align: right;
+}
+
+.estimate-work td.gain-loss {
+  color: var(--danger);
+}
+
+/*
+ * Phones: to read and decide, with one thumb. The daily pages in a bar at the
+ * bottom, tables as cards, windows as sheets rising from the bottom, targets
+ * of 44 px at least. The same width as in lib/usePhone.ts.
+ */
+.phone-bar,
+.phone-only,
+.tabs-select {
+  display: none;
+}
+
+@media (max-width: 700px) {
+  :root {
+    --topbar-height: 0rem;
+    --phone-bar-height: calc(3.75rem + env(safe-area-inset-bottom));
+  }
+
+  .app-topbar,
+  .full-screen-button,
+  .tabs-tools {
+    display: none;
+  }
+
+  .app-main {
+    padding: calc(1rem + env(safe-area-inset-top)) 1rem calc(var(--phone-bar-height) + 5rem);
+  }
+
+  .app-main h1 {
+    font-size: 1.35rem;
+    overflow-wrap: anywhere;
+  }
+
+  .phone-only {
+    display: block;
+  }
+
+  .button.phone-only {
+    display: inline-flex;
+  }
+
+  /* Bar of the daily pages */
+  .phone-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 28;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--phone-bar-height);
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .phone-bar > * {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .phone-bar > .active {
+    color: var(--accent);
+    font-weight: 650;
+  }
+
+  .phone-bar .nav-badge {
+    position: absolute;
+    top: 0.3rem;
+    left: calc(50% + 0.35rem);
+    min-width: 1.1rem;
+    padding: 0 0.25rem;
+    font-size: 0.65rem;
+  }
+
+  .app-sidebar {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .app-nav a:not(.nav-rail),
+  .nav-group {
+    min-height: 2.75rem;
+  }
+
+  /* Above the bar: the question button, reduced to its icon, and the works of the AI. */
+  .ask-launcher {
+    right: 1rem;
+    bottom: calc(var(--phone-bar-height) + 0.75rem);
+    width: 3.25rem;
+    height: 3.25rem;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+  }
+
+  .ask-launcher-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ask-box {
+    inset: 0;
+    z-index: 45;
+    width: 100%;
+    height: 100dvh;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    border: 0;
+    border-radius: 0;
+  }
+
+  .ai-works,
+  .app-shell:has(.ask-launcher) .ai-works {
+    left: 1rem;
+    bottom: calc(var(--phone-bar-height) + 0.75rem);
+    width: calc(100vw - 6.25rem);
+  }
+
+  /* Fingers: tall enough to touch; under 16 px a phone zooms into the field, whatever set its size. */
+  button:not(.link-button, .icon-button, .phone-bar > *, .filter-chip *),
+  .button,
+  select,
+  input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2.75rem;
+  }
+
+  .icon-button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Rows of choices slide under the finger, up to the edge of the screen: the one cut there says there are more. */
+  .filter-chips,
+  .tabs,
+  .page-nav nav {
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    scroll-padding-inline: 1rem;
+    overflow: auto hidden;
+    border-bottom: 0;
+    scrollbar-width: none;
+  }
+
+  .card .tabs {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+
+  .filter-chip {
+    flex-shrink: 0;
+    min-height: 2.75rem;
+  }
+
+  .tabs .tab {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+  }
+
+  /* The page opens with the current one in sight. */
+  .tabs .tab.active {
+    border-color: var(--accent);
+    scroll-initial-target: nearest;
+  }
+
+  .list-toolbar label + label {
+    display: none;
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .stat strong {
+    font-size: 1.35rem;
+  }
+
+  .estimate-page .stats .stat {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.85rem 1rem;
+  }
+
+  .estimate-page .stats .stat > span {
+    grid-area: auto;
+  }
+
+  .pager {
+    justify-content: center;
+  }
+
+  /* Windows and filters rise from the bottom. */
+  .map-dialog,
+  .settings-dialog,
+  .settings-dialog.wide,
+  .filter-drawer {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 92dvh;
+    margin: auto 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    border: 0;
+    border-radius: 1rem 1rem 0 0;
+  }
+
+  .filter-drawer form {
+    max-height: calc(92dvh - env(safe-area-inset-bottom));
+  }
+
+  .map-dialog[open],
+  .filter-drawer[open] {
+    animation: sheet-in 0.22s ease-out;
+  }
+
+  .filter-drawer-foot .primary {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* A tender: call or write first, its steps in one list that stays in sight. */
+  .hero-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .hero-actions > :not(.phone-only) {
+    grid-column: 1 / -1;
+  }
+
+  .hero-actions > .button {
+    display: flex;
+  }
+
+  .key-links {
+    display: grid;
+    margin-bottom: 0.75rem;
+  }
+
+  .hero-more > summary {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  .next-step .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .tabs-select {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0 -1rem 1rem;
+    padding: calc(0.5rem + env(safe-area-inset-top)) 1rem 0.5rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--background);
+    font-weight: 600;
+  }
+
+  /* Out of sight but in place: a link to « #dce » still leads there. */
+  .tender-tabs.wide {
+    position: relative;
+  }
+
+  .tender-tabs.wide > .tabs {
+    position: absolute;
+    top: 0;
+    visibility: hidden;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .tender-tabs.wide .tab {
+    scroll-margin-top: 0;
+  }
+
+  /* The memoir and the estimate are read. */
+  .memoir-toolbar,
+  .memoir-writing,
+  .memoir-section-tools,
+  .memoir-panel,
+  .memoir-header-actions .danger,
+  .memoir-header-actions [aria-expanded] {
+    display: none;
+  }
+
+  .estimate-scroll {
+    max-height: none;
+    overflow: visible;
+    border: 0;
+  }
+
+
+  .tender-banner-main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .tender-banner-main > :is(.tender-banner-buyer, .tender-banner-place) {
+    grid-column: 2;
+    margin: 0;
+  }
+
+  /* Tables: one card per row, drawn from what components/PhoneTables.tsx wrote on the cells.
+     The attribute twice: over the alignment and the tints each table sets on its own cells. */
+  /* A wide table of a memoir slides within its page. */
+  .memoir-body table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  table[data-cards],
+  table[data-cards] > tbody,
+  table[data-cards] > tfoot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  table[data-cards] > thead {
+    display: none;
+  }
+
+  table[data-cards][data-cards] > :is(tbody, tfoot) > tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem 1rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+
+  /* What makes up each price: on a larger screen. */
+  table[data-cards][data-cards] > tbody > .work-cost {
+    display: none;
+  }
+
+  table[data-cards][data-cards] > :is(tbody, tfoot) > tr > :is(td, th) {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    font-weight: 400;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  table[data-cards][data-cards] > :is(tbody, tfoot) > tr > [data-wide] {
+    grid-column: 1 / -1;
+  }
+
+  table[data-cards][data-cards] > :is(tbody, tfoot) > tr > [data-title] {
+    order: -1;
+    font-weight: 600;
+  }
+
+  table[data-cards][data-cards] > :is(tbody, tfoot) > tr > [data-empty] {
+    display: none;
+  }
+
+  table[data-cards][data-cards] > :is(tbody, tfoot) > tr > [data-label]:not([data-label=""])::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 500;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) {
+  .map-dialog[open],
+  .filter-drawer[open] {
+    animation: none;
+  }
 }

@@ -85,8 +85,10 @@ class EstimateApiTests {
 			.isLenientlyEqualTo("""
 					{"totalCost": 606.90, "totalHt": 883.68, "totalVat": 176.74, "totalTtc": 1060.42,
 					 "margin": 276.78, "incompleteItems": 0,
-					 "items": [{"unitCost": 14.4500, "unitPrice": 21.04, "amount": 883.68,
-					            "components": [{"position": 1, "supplierRef": "LEG077121"}, {"position": 2}]}]}""");
+					 "items": [{"unitCost": 14.4500, "unitPrice": 21.04, "amount": 883.68, "totalCost": 606.90, "gain": 276.78,
+					            "components": [{"position": 1, "supplierRef": "LEG077121",
+					                            "total": {"quantity": 42, "cost": 134.40, "sale": 174.72, "gain": 40.32}},
+					                           {"position": 2, "total": {"quantity": 10.5, "cost": 472.50, "sale": 708.75}}]}]}""");
 
 		// The coefficient of labour changed: every price is computed again.
 		assertThat(mvc.put().uri("/api/estimates/1").with(csrf()).with(TestUsers.admin())

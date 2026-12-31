@@ -15,13 +15,16 @@ import { BRAND, PRODUCT_NAME } from "@/lib/brand";
 import { useLoader } from "@/lib/useLoader";
 import { getAlerts } from "@/services/alertApi";
 import { companyFileUrl, getOverview, getProfile } from "@/services/companyApi";
+import { getIncidents, INCIDENTS } from "@/services/incidentApi";
 import { getAdministrativeForms } from "@/services/responseApi";
 import { available } from "@/services/http";
 
+import { AiWorksPanel } from "./AiWorksPanel";
 import { AskBox } from "./AskBox";
 import { useAuth } from "./AuthProvider";
 import { useSeesCosts } from "./CostsOnly";
 import { Icon, type IconName } from "./Icon";
+import { PhoneTables } from "./PhoneTables";
 
 /**
  * @param group the part of the menu that unfolds to show it, or none
@@ -321,6 +324,45 @@ function SectionNavWithOrigin({
   );
 }
 
+/** What is opened every day, under the thumb on a phone; the rest is in the menu. */
+const PHONE_PAGES: { href: string; label: string; icon: IconName }[] = [
+  { href: "/", label: "Accueil", icon: "dashboard" },
+  { href: "/tenders", label: "AO", icon: "briefcase" },
+  { href: "/follows", label: "Suivis", icon: "star" },
+  { href: "/alerts", label: "Veilles", icon: "alerts" },
+];
+
+function PhoneBar({
+  sections,
+  badges,
+  menuOpen,
+  onMenu,
+}: {
+  sections: Section[];
+  badges: Record<string, number>;
+  menuOpen: boolean;
+  onMenu: () => void;
+}) {
+  const pathname = usePathname();
+  const active = activeSection(sections, useOrigin(sections) ?? pathname)?.href;
+  const elsewhere = !PHONE_PAGES.some(({ href }) => href === active);
+  return (
+    <nav className="phone-bar" aria-label="Accès rapide">
+      {PHONE_PAGES.map(({ href, label, icon }) => (
+        <Link key={href} href={href} className={href === active ? "active" : undefined} aria-current={href === active ? "page" : undefined}>
+          <Icon name={icon} size={22} />
+          {label}
+          <NavBadge count={badges[href] ?? 0} />
+        </Link>
+      ))}
+      <button type="button" className={elsewhere ? "active" : undefined} aria-controls="app-sidebar" aria-expanded={menuOpen} onClick={onMenu}>
+        <Icon name="menu" size={22} />
+        Menu
+      </button>
+    </nav>
+  );
+}
+
 function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   return (
@@ -349,7 +391,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const forms = useLoader(() => getAdministrativeForms(), "nav-administrative");
   // shortcut: read when the application opens, not again after each change; a reload updates it.
   const company = useLoader(() => getOverview(), "nav-company");
+  const incidents = useLoader(() => (user.role === "ADMIN" ? getIncidents() : Promise.resolve([])), INCIDENTS);
   const badges = {
+    "/settings": incidents.data?.length ?? 0,
     "/company": company.data?.expiries.length ?? 0,
     "/administrative": (forms.data ?? []).filter(
       (form) => form.status === "TO_VALIDATE",
@@ -476,6 +520,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      <Suspense>
+        <PhoneBar sections={sections} badges={badges} menuOpen={menuOpen} onMenu={openMenu} />
+      </Suspense>
+      <PhoneTables />
+      <AiWorksPanel />
       <AskBox />
     </div>
   );

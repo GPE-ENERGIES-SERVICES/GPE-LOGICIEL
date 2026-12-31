@@ -1,4 +1,16 @@
-import { api } from "./http";
+import type { AiWork } from "@/types/aiWork";
+
+import { api, fromPage } from "./http";
+
+/** What the AI is doing for the user, and what it ended in the last hours. */
+export function getAiWorks(): Promise<AiWork[]> {
+  return api("/api/ai-works");
+}
+
+/** Takes up a work where it was cut. */
+export function resumeAiWork(work: AiWork): Promise<unknown> {
+  return fromPage(work.page.split("#")[0], () => api(work.resumePath!, { method: "POST" }));
+}
 
 /**
  * The calls of a kind a user made since a moment, and how long such a call

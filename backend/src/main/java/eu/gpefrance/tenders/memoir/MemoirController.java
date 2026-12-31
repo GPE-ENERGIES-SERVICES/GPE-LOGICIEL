@@ -250,6 +250,14 @@ public class MemoirController {
 		return service.workspace(id);
 	}
 
+	/** Takes up the last work of the AI where it was cut. */
+	@PostMapping("/api/memoirs/{id}/job/resumption")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	public Workspace resume(@PathVariable Long id, @AuthenticationPrincipal AppUserPrincipal user) {
+		jobs.resume(service.found(id), user.displayName());
+		return service.workspace(id);
+	}
+
 	@PostMapping("/api/memoirs/{id}/job/cancellation")
 	public Workspace cancel(@PathVariable Long id) {
 		jobs.cancel(id);

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { DomainFilter } from "@/components/DomainFilter";
-import { Pager, pageOf } from "@/components/Pager";
+import { usePaged } from "@/components/Pager";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { ACTIVITY_LABELS, formatDate, normalizeText } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -28,13 +28,13 @@ export default function MemoirLibraryPage() {
   const [error, setError] = useState<string | null>(null);
   const [domain, setDomain] = useState("");
   const [filter, setFilter] = useState("");
-  const [page, setPage] = useState(0);
   const words = normalizeText(filter).split(/\s+/).filter(Boolean);
   const listed = (library.data ?? []).filter(
     (entry) =>
       (!domain || entry.activityCode === domain) &&
       words.every((word) => normalizeText(`${entry.title} ${entry.context ?? ""} ${entry.fileName}`).includes(word)),
   );
+  const paged = usePaged(listed, "Pages des mémoires", `${domain} ${filter}`);
   const forAi = listed.filter((entry) => entry.useForAi && entry.textChars > 0).length;
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -90,19 +90,10 @@ export default function MemoirLibraryPage() {
         </p>
         {library.data && library.data.length > 0 && (
           <div className="inline-form">
-            <DomainFilter
-              value={domain}
-              onChange={(value) => {
-                setDomain(value);
-                setPage(0);
-              }}
-            />
+            <DomainFilter value={domain} onChange={setDomain} />
             <input
               value={filter}
-              onChange={(event) => {
-                setFilter(event.target.value);
-                setPage(0);
-              }}
+              onChange={(event) => setFilter(event.target.value)}
               placeholder="Affaire, acheteur, fichier…"
               aria-label="Filtrer les mémoires"
             />
@@ -127,7 +118,7 @@ export default function MemoirLibraryPage() {
               </tr>
             </thead>
             <tbody>
-              {pageOf(listed, page).map((entry) => (
+              {paged.rows.map((entry) => (
                 <tr key={entry.id}>
                   <td>
                     <a href={formerMemoirUrl(entry.id)} target="_blank" rel="noopener noreferrer" title={entry.fileName}>
@@ -176,7 +167,7 @@ export default function MemoirLibraryPage() {
             </tbody>
           </table>
         )}
-        <Pager page={page} total={listed.length} label="Pages des mémoires" onChange={setPage} />
+        {paged.pager}
       </section>
 
       {adding && (

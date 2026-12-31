@@ -16,6 +16,7 @@ import {
 } from "@/lib/estimate";
 import { useAiRun } from "@/components/AiProgress";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { usePaged } from "@/components/Pager";
 import { formatDate } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import {
@@ -64,6 +65,7 @@ function LibraryPricePicker({
 }) {
   const [open, setOpen] = useState(false);
   const [results, setResults] = useState<PriceLibraryItem[] | null>(null);
+  const paged = usePaged(results ?? [], "Pages des prix trouvés", results?.map((line) => line.id).join(), 10);
   const [error, setError] = useState<string | null>(null);
 
   const search = async (event: FormEvent<HTMLFormElement>) => {
@@ -131,7 +133,7 @@ function LibraryPricePicker({
       {results && results.length > 0 && (
         <table>
           <tbody>
-            {results.map((line) => (
+            {paged.rows.map((line) => (
               <tr key={line.id}>
                 <td>
                   {line.designation}
@@ -169,6 +171,7 @@ function LibraryPricePicker({
           </tbody>
         </table>
       )}
+      {paged.pager}
     </div>
   );
 }

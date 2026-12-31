@@ -22,6 +22,7 @@ import { available, DEMO_DATA } from "@/services/http";
 import type { AiChoice, AiUse, DocumentInfo, Dossier, PieceType } from "@/types/document";
 
 import { Fold } from "./Fold";
+import { usePaged } from "./Pager";
 import { ProgressBar } from "./ProgressBar";
 import { DocumentSearch } from "./DocumentSearch";
 
@@ -130,7 +131,7 @@ function DocumentRow({ document, onChanged }: { document: DocumentInfo; onChange
       <td className="ai-cell">
         <AiCell document={document} onChanged={onChanged} />
       </td>
-      <td>{document.pageCount ?? "–"}</td>
+      <td className="number">{document.pageCount ?? "–"}</td>
       <td className="actions">
         {!DEMO_DATA && <a href={`/api/documents/${document.id}/file`}>Télécharger</a>}
       </td>
@@ -146,6 +147,32 @@ const NATURES: { title: string; types: PieceType[] }[] = [
   { title: "Plans", types: ["PLAN"] },
   { title: "Autres pièces", types: ["OTHER"] },
 ];
+
+function DocumentTable({ documents, onChanged }: { documents: DocumentInfo[]; onChanged: () => void }) {
+  const paged = usePaged(documents, "Pages des fichiers");
+  return (
+    <>
+      <table>
+        <thead>
+          <tr>
+            <th>Fichier</th>
+            <th>Type de pièce</th>
+            <th>État</th>
+            <th>Envoi à l&apos;IA</th>
+            <th className="number">Pages</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {paged.rows.map((document) => (
+            <DocumentRow key={document.id} document={document} onChanged={onChanged} />
+          ))}
+        </tbody>
+      </table>
+      {paged.pager}
+    </>
+  );
+}
 
 function DossierView({ dossier, onChanged }: { dossier: Dossier; onChanged: () => void }) {
   const [retrying, setRetrying] = useState(false);
@@ -237,23 +264,7 @@ function DossierView({ dossier, onChanged }: { dossier: Dossier; onChanged: () =
               count={`${documents.length} fichier${documents.length > 1 ? "s" : ""}`}
               className="dossier-files"
             >
-              <table>
-                <thead>
-                  <tr>
-                    <th>Fichier</th>
-                    <th>Type de pièce</th>
-                    <th>État</th>
-                    <th>Envoi à l&apos;IA</th>
-                    <th>Pages</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {documents.map((document) => (
-                    <DocumentRow key={document.id} document={document} onChanged={onChanged} />
-                  ))}
-                </tbody>
-              </table>
+              <DocumentTable documents={documents} onChanged={onChanged} />
             </Fold>
           );
         })}

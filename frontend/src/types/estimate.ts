@@ -34,6 +34,8 @@ export type EstimateComponent = {
   rateCode: string | null;
   /** The offer of a supplier its cost was copied from. */
   offerId: number | null;
+  /** On the whole quantity of the item, computed by the backend; no sale when the price of the item was typed. */
+  total: { quantity: number | null; cost: number | null; sale: number | null; gain: number | null };
 };
 
 export type EstimateItem = {
@@ -69,6 +71,9 @@ export type EstimateItem = {
   laborAmount: number | null;
   /** GREEN from a rate or a supplier, ORANGE estimated, old or to check, RED without price. */
   priceLevel: PriceLevel;
+  /** Its cost for the whole quantity, and what its sale leaves; null when a cost is not known. */
+  totalCost: number | null;
+  gain: number | null;
 };
 
 export type PriceLevel = "GREEN" | "ORANGE" | "RED";

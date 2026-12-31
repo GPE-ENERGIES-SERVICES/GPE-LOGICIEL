@@ -3,6 +3,7 @@
 import { DceProgress, isAnalysing } from "@/components/analysis/DceProgress";
 import { KeyValues, PartTitle, type Tone } from "@/components/analysis/PartTitle";
 import { Icon, type IconName } from "@/components/Icon";
+import { usePaged } from "@/components/Pager";
 import { SubSteps } from "@/components/SubSteps";
 import { useFinishing } from "@/lib/useFinishing";
 import { refreshData, useLoader } from "@/lib/useLoader";
@@ -169,6 +170,8 @@ export function RcCcapSection({ tenderId }: { tenderId: number }) {
 /** The CCTP read for the costing: equipment, choices imposed, power, site, what to watch, then the choices of GPE. */
 export function CctpSection({ tenderId, choices }: { tenderId: number; choices?: React.ReactNode }) {
   const { data, error } = useLoader(() => getCctpAnalysis(tenderId), String(tenderId));
+  const pagedEquipment = usePaged(data?.equipment ?? [], "Pages du matériel");
+  const pagedPower = usePaged(data?.power ?? [], "Pages des puissances");
   const running = isAnalysing(data?.analysis ?? null);
   const finishing = useFinishing(running, data?.analysis.latest?.status === "DONE");
   if (error) {
@@ -211,19 +214,19 @@ export function CctpSection({ tenderId, choices }: { tenderId: number; choices?:
                     <tr>
                       <th>Désignation</th>
                       <th>Exigence du CCTP</th>
-                      <th>Quantité</th>
+                      <th className="number">Quantité</th>
                       <th>Source</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.equipment.map((line, index) => (
+                    {pagedEquipment.rows.map((line, index) => (
                       <tr key={index}>
                         <td>
-                          {line.designation !== data.equipment[index - 1]?.designation && <strong>{line.designation}</strong>}
+                          {line.designation !== pagedEquipment.rows[index - 1]?.designation && <strong>{line.designation}</strong>}
                         </td>
                         <td>{line.requirement ?? <span className="muted">Libre</span>}</td>
-                        <td className="nowrap">
-                          {line.quantity ?? "—"} <Source source={line.quantitySource ?? null} />
+                        <td className="number nowrap">
+                          <Source source={line.quantitySource ?? null} /> {line.quantity ?? "—"}
                         </td>
                         <td>
                           <Source source={line.source} />
@@ -233,6 +236,7 @@ export function CctpSection({ tenderId, choices }: { tenderId: number; choices?:
                   </tbody>
                 </table>
               )}
+              {pagedEquipment.pager}
             </Block>
           ),
         },
@@ -259,15 +263,15 @@ export function CctpSection({ tenderId, choices }: { tenderId: number; choices?:
                   <thead>
                     <tr>
                       <th>Poste</th>
-                      <th>Puissance</th>
+                      <th className="number">Puissance</th>
                       <th>Source</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.power.map((line, index) => (
+                    {pagedPower.rows.map((line, index) => (
                       <tr key={index}>
-                        <td>{line.item !== data.power[index - 1]?.item && line.item}</td>
-                        <td className="nowrap">
+                        <td>{line.item !== pagedPower.rows[index - 1]?.item && line.item}</td>
+                        <td className="number nowrap">
                           <strong>{line.power}</strong>
                         </td>
                         <td>
@@ -278,6 +282,7 @@ export function CctpSection({ tenderId, choices }: { tenderId: number; choices?:
                   </tbody>
                 </table>
               )}
+              {pagedPower.pager}
               {data.totalPower && (
                 <p className="read-total">
                   Total : <KeyValues text={data.totalPower} />

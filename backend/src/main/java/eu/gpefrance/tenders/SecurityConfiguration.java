@@ -43,6 +43,8 @@ public class SecurityConfiguration {
 			.requestMatchers("/api/users/**").hasRole("ADMIN")
 			.requestMatchers("/api/duplicates", "/api/duplicates/**").hasRole("ADMIN")
 			.requestMatchers("/api/ai-usage", "/api/ai-usage/**").hasRole("ADMIN")
+			.requestMatchers(HttpMethod.POST, "/api/incidents").authenticated()
+			.requestMatchers("/api/incidents", "/api/incidents/**").hasRole("ADMIN")
 			.requestMatchers("/api/dce/**").hasRole("ADMIN")
 			.requestMatchers(HttpMethod.POST, "/api/dce-links/*/retry").hasRole("ADMIN")
 			.requestMatchers(HttpMethod.GET, "/api/analyses", "/api/analyses/quality", "/api/analyses/configuration")

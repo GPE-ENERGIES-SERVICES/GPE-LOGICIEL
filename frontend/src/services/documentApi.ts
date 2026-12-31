@@ -9,6 +9,8 @@ import type {
   PieceType,
 } from "@/types/document";
 
+import { followed } from "@/lib/aiRuns";
+
 import { api, upload } from "./http";
 
 /** Where the consultation file can be obtained, as the notices of each source give it: links, not files. */
@@ -25,7 +27,7 @@ export function getDossiers(tenderId: number): Promise<Dossier[]> {
 export function uploadDossier(tenderId: number, files: FileList): Promise<Dossier> {
   const form = new FormData();
   Array.from(files).forEach((file) => form.append("files", file));
-  return upload(`/api/tenders/${tenderId}/dossiers`, form);
+  return followed(upload(`/api/tenders/${tenderId}/dossiers`, form));
 }
 
 /** Reads again the documents whose reading failed. */
@@ -35,7 +37,7 @@ export function deleteDossier(dossierId: number): Promise<void> {
 }
 
 export function retryDossier(dossierId: number): Promise<void> {
-  return api(`/api/dossiers/${dossierId}/retry`, { method: "POST" });
+  return followed(api(`/api/dossiers/${dossierId}/retry`, { method: "POST" }));
 }
 
 /** Lets the analysis of a dossier start by itself once read, or not. */

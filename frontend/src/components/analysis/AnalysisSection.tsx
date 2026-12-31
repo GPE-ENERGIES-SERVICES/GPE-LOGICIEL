@@ -559,8 +559,8 @@ export function AnalysisSection({
               </>
             ))}
           {canStart && (
-            <button type="button" className={analysis ? "secondary" : "primary"} onClick={start} disabled={starting}>
-              {analysis ? "Relancer l'analyse" : "Lancer l'analyse"}
+            <button type="button" className={analysis && analysis.status !== "FAILED" ? "secondary" : "primary"} onClick={start} disabled={starting}>
+              {analysis?.status === "FAILED" ? "Reprendre l'analyse" : analysis ? "Relancer l'analyse" : "Lancer l'analyse"}
             </button>
           )}
           {canStart && <AiCostHint kinds={["DCE_SUMMARY"]} />}

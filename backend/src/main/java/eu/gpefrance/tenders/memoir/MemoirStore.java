@@ -16,6 +16,8 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import eu.gpefrance.tenders.analysis.AiWork;
+
 /**
  * The tables of the memoirs, read and written with plain SQL. The outline is
  * a tree: it is read whole and given in reading order, each section with its
@@ -304,12 +306,12 @@ class MemoirStore {
 	// Jobs
 
 	/** @throws MemoirRuleException when a work of the AI is already running on the memoir */
-	Long startJob(Long memoirId, String kind, int totalSteps, String user, Instant now) {
+	Long startJob(Long memoirId, String kind, int totalSteps, List<Long> sectionIds, String user, Instant now) {
 		try {
 			return jdbc.queryForObject("""
-					INSERT INTO memoir_job (memoir_id, kind, status, total_steps, started_by, started_at)
-					VALUES (?, ?, 'RUNNING', ?, ?, ?) RETURNING id""", Long.class, memoirId, kind, totalSteps, user,
-					ts(now));
+					INSERT INTO memoir_job (memoir_id, kind, status, total_steps, section_ids, started_by, started_at)
+					VALUES (?, ?, 'RUNNING', ?, CAST(? AS bigint[]), ?, ?) RETURNING id""", Long.class, memoirId, kind,
+					totalSteps, sectionIds.isEmpty() ? null : sectionIds.toArray(Long[]::new), user, ts(now));
 		}
 		catch (DuplicateKeyException ex) {
 			throw MemoirRuleException.conflict("L'IA travaille déjà sur ce mémoire : attendez la fin ou arrêtez-la.");
@@ -319,6 +321,30 @@ class MemoirStore {
 	Optional<JobRow> lastJob(Long memoirId) {
 		return jdbc.query("SELECT * FROM memoir_job WHERE memoir_id = ? ORDER BY id DESC LIMIT 1", MemoirStore::mapJob,
 				memoirId).stream().findFirst();
+	}
+
+	/** The sections a work was asked for, empty for every section without text. */
+	List<Long> jobSections(Long jobId) {
+		return jdbc.queryForList("SELECT unnest(section_ids) FROM memoir_job WHERE id = ?", Long.class, jobId);
+	}
+
+	/** The last work on each memoir, when this person started it and it runs or ended since the given time. */
+	List<AiWork> works(String user, Instant since) {
+		return jdbc.query("""
+				SELECT * FROM (
+				    SELECT DISTINCT ON (j.memoir_id) j.*, m.title FROM memoir_job j JOIN memoir m ON m.id = j.memoir_id
+				    ORDER BY j.memoir_id, j.id DESC) last
+				WHERE started_by = ? AND (status = 'RUNNING' OR (status IN ('DONE', 'FAILED') AND finished_at >= ?))
+				ORDER BY id""", (row, n) -> {
+			boolean writing = "WRITING".equals(row.getString("kind"));
+			AiWork.State state = AiWork.State.valueOf(row.getString("status"));
+			String page = "/memoirs/" + row.getLong("memoir_id");
+			boolean failed = state == AiWork.State.FAILED;
+			return new AiWork("memoir-" + row.getLong("id"), writing ? "MEMOIR_SECTION" : "MEMOIR_ANALYSIS", state,
+					row.getString("title"), page, row.getTimestamp("started_at").toInstant(),
+					writing ? row.getInt("done_steps") : null, writing ? row.getInt("total_steps") : null,
+					failed ? row.getString("message") : null, failed ? "/api" + page + "/job/resumption" : null);
+		}, user, ts(since));
 	}
 
 	void progress(Long jobId, Long sectionId, int doneSteps) {

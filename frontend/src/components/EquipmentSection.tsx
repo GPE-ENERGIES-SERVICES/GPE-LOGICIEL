@@ -282,8 +282,8 @@ export function EquipmentSection({
               <th>Matériel</th>
               <th>Marque</th>
               <th>Référence</th>
-              <th>Quantité</th>
-              <th>Puissance unitaire</th>
+              <th className="number">Quantité</th>
+              <th className="number">Puissance unitaire</th>
               <th>Remarque</th>
               <th />
             </tr>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import { ValidityBadge } from "@/components/company/RecordTable";
+import { usePaged } from "@/components/Pager";
 import { EXPIRY_KIND_LABELS } from "@/lib/company";
 import { formatDate } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -11,6 +12,7 @@ import { getOverview } from "@/services/companyApi";
 /** What expires or has expired: documents, certifications, habilitations, checks. */
 export default function CompanyOverviewPage() {
   const overview = useLoader(() => getOverview(), "company-overview");
+  const paged = usePaged(overview.data?.expiries ?? [], "Pages des échéances");
 
   if (overview.error) {
     return <p className="banner error">{overview.error}</p>;
@@ -43,7 +45,7 @@ export default function CompanyOverviewPage() {
               </tr>
             </thead>
             <tbody>
-              {expiries.map((expiry) => (
+              {paged.rows.map((expiry) => (
                 <tr key={`${expiry.kind}-${expiry.id}`}>
                   <td>
                     <Link href={EXPIRY_KIND_LABELS[expiry.kind].href}>{EXPIRY_KIND_LABELS[expiry.kind].label}</Link>
@@ -61,6 +63,7 @@ export default function CompanyOverviewPage() {
             </tbody>
           </table>
         )}
+        {paged.pager}
       </section>
     </>
   );

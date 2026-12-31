@@ -12,6 +12,7 @@ import { DocumentsSection } from "@/components/DocumentsSection";
 import { EstimatesSection } from "@/components/estimate/EstimatesSection";
 import { MemoirsSection } from "@/components/memoir/MemoirsSection";
 import { Fold } from "@/components/Fold";
+import { NoticeDetails, NoticeLots, NOTHING_MORE } from "@/components/NoticeDetails";
 import { NoticeHistory } from "@/components/NoticeHistory";
 import { AdministrativeSection } from "@/components/AdministrativeSection";
 import { TechnicalSection } from "@/components/TechnicalSection";
@@ -31,7 +32,6 @@ import {
   formatAmount,
   formatDate, formatPlace,
   formatDateTime,
-  lotTitle,
   MARKET_TYPE_LABELS,
   PROCEDURE_LABELS,
 } from "@/lib/format";
@@ -41,9 +41,11 @@ import { nextSteps } from "@/lib/nextSteps";
 import { useJourney } from "@/lib/useJourney";
 import { useProcessing } from "@/lib/useProcessing";
 import { useLoader } from "@/lib/useLoader";
+import { usePhone } from "@/lib/usePhone";
 import { getTenderAwards } from "@/services/awardApi";
 import { available } from "@/services/http";
 import {
+  getNoticeDetails,
   getTender,
   MANUAL_SOURCE,
   setTenderActivities,
@@ -182,6 +184,8 @@ function TenderDetails() {
     // Reloaded when the status changes: « Attribué » adds an award.
     `${id}/${saved?.followUpStatus ?? ""}`,
   );
+  const notice = useLoader(() => getNoticeDetails(id), `notice-${id}`);
+  const phone = usePhone();
   const journey = useJourney(Number(id));
   const processing = useProcessing(Number(id));
   const tender = saved ?? loaded.data;
@@ -220,11 +224,6 @@ function TenderDetails() {
   );
   const deadlineChanged = announcedDeadlines.size > 1;
 
-  const lotAmounts = tender.lots.map((lot) => lot.estimatedAmount);
-  const lotTotal = lotAmounts.reduce<number>(
-    (sum, amount) => sum + (amount ?? 0),
-    0,
-  );
   const awardsByLot = new Map(
     (awards.data ?? []).map((award) => [award.lotNumber, award]),
   );
@@ -246,11 +245,65 @@ function TenderDetails() {
     tender.cpv ?? tender.cpvCodes.map((code) => ({ code, label: "" }));
   // Once the DCE is analysed, the notice is folded: the work is in the tabs below.
   const analysed = journey.summary === "done";
-  const Notice = analysed ? "details" : "div";
+  const folded = analysed || phone;
+  const Notice = folded ? "details" : "div";
+  const contacts = notice.data?.contacts ?? [];
+  const call = contacts.find((contact) => contact.phone)?.phone;
+  const write = contacts.find((contact) => contact.email)?.email;
   const steps =
     journey.loading || tender.status !== "ACTIVE" || tender.procedureType === "PURCHASE_PROJECT"
       ? []
       : nextSteps(journey, tender.followUpStatus);
+
+  // What the banner and the line above do not say yet, each leading where it is detailed.
+  const keyLinks = (
+    <nav className="key-links" aria-label="Repères">
+      <a href="#infos" className="key-link">
+        Montant estimé{" "}
+        <strong>
+          {tender.estimatedAmount !== null
+            ? formatAmount(tender.estimatedAmount)
+            : "Non indiqué"}
+        </strong>
+      </a>
+      <a href="#infos" className="key-link">
+        <strong>
+          {tender.lots.length
+            ? `${tender.lots.length} lots`
+            : "Lot unique"}
+        </strong>
+        {tender.lots.length > 0 && " voir le détail"}
+      </a>
+      {visit?.required && (
+        <a href="#infos" className="key-link warning">
+          Visite obligatoire{" "}
+          <strong>
+            {visit.date ? formatDateTime(visit.date) : "date dans le DCE"}
+          </strong>
+        </a>
+      )}
+      {notice.data?.visit?.required && (
+        <a href="#infos" className="key-link warning">
+          <strong>Visite obligatoire</strong>
+        </a>
+      )}
+      {platform &&
+        (tender.platformUrl ? (
+          <a
+            href={consultationUrl(tender.platformUrl)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="key-link"
+          >
+            Dépôt sur <strong>{platform}</strong> ↗
+          </a>
+        ) : (
+          <span className="key-link">
+            Dépôt sur <strong>{platform}</strong>
+          </span>
+        ))}
+    </nav>
+  );
 
   return (
     <article className="tender-page">
@@ -304,6 +357,16 @@ function TenderDetails() {
               </div>
             </div>
             <div className="hero-actions">
+              {call && (
+                <a href={`tel:${call.replace(/[^\d+]/g, "")}`} className="button phone-only">
+                  Appeler
+                </a>
+              )}
+              {write && (
+                <a href={`mailto:${write}`} className="button phone-only">
+                  Écrire
+                </a>
+              )}
               {tender.platformUrl && (
                 <a
                   href={consultationUrl(tender.platformUrl)}
@@ -331,50 +394,10 @@ function TenderDetails() {
               )}
             </div>
           </div>
+          {phone && keyLinks}
           <Notice className="hero-more">
-          {analysed && <summary>Détails de l&apos;avis</summary>}
-          {/* What the banner and the line above do not say yet, each leading where it is detailed. */}
-          <nav className="key-links" aria-label="Repères">
-            <a href="#infos" className="key-link">
-              Montant estimé{" "}
-              <strong>
-                {tender.estimatedAmount !== null
-                  ? formatAmount(tender.estimatedAmount)
-                  : "Non indiqué"}
-              </strong>
-            </a>
-            <a href="#infos" className="key-link">
-              <strong>
-                {tender.lots.length
-                  ? `${tender.lots.length} lots`
-                  : "Lot unique"}
-              </strong>
-              {tender.lots.length > 0 && " voir le détail"}
-            </a>
-            {visit?.required && (
-              <a href="#infos" className="key-link warning">
-                Visite obligatoire{" "}
-                <strong>
-                  {visit.date ? formatDateTime(visit.date) : "date dans le DCE"}
-                </strong>
-              </a>
-            )}
-            {platform &&
-              (tender.platformUrl ? (
-                <a
-                  href={consultationUrl(tender.platformUrl)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="key-link"
-                >
-                  Dépôt sur <strong>{platform}</strong> ↗
-                </a>
-              ) : (
-                <span className="key-link">
-                  Dépôt sur <strong>{platform}</strong>
-                </span>
-              ))}
-          </nav>
+          {folded && <summary>Détails de l&apos;avis</summary>}
+          {!phone && keyLinks}
           <div className="hero-notice" id="infos">
             <p className="hero-object">
               {tender.description ?? "Description non disponible dans l'avis."}
@@ -418,11 +441,12 @@ function TenderDetails() {
                   )}
                   <Fact label="CPV">
                     {cpv.length > 0 &&
-                      cpv.map((item) => (
-                        <div key={item.code}>
+                      cpv.map((item, index) => (
+                        <span key={item.code}>
+                          {index > 0 && " · "}
                           <strong>{item.code}</strong>
                           {item.label && ` ${item.label}`}
-                        </div>
+                        </span>
                       ))}
                   </Fact>
                   <Fact label="Domaine">
@@ -476,44 +500,25 @@ function TenderDetails() {
                 )}
             </div>
 
-            {tender.lots.length > 0 && (
-              <section className="notice-block tone-info notice-lots">
-                <h2>{tender.lots.length} lots</h2>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>N°</th>
-                      <th>Intitulé</th>
-                      <th>Montant estimé</th>
-                      {awardsByLot.size > 0 && <th>Attribution</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tender.lots.map((lot) => {
-                      const award = awardsByLot.get(lot.number);
-                      return (
-                        <tr key={lot.number}>
-                          <td>{lot.number}</td>
-                          <td>{lotTitle(lot.number, lot.title) ?? "Sans intitulé"}</td>
-                          <td className="nowrap">{formatAmount(lot.estimatedAmount)}</td>
-                          {awardsByLot.size > 0 && <td>{award ? awardText(award) : "Non attribué"}</td>}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  {lotAmounts.some((amount) => amount !== null) && (
-                    <tfoot>
-                      <tr>
-                        <td />
-                        <td>{lotAmounts.every((amount) => amount !== null) ? "Total" : "Total des montants indiqués"}</td>
-                        <td className="nowrap">{formatAmount(lotTotal)}</td>
-                        {awardsByLot.size > 0 && <td />}
-                      </tr>
-                    </tfoot>
-                  )}
-                </table>
-              </section>
-            )}
+            <NoticeDetails
+              details={notice.data ?? NOTHING_MORE}
+              lots={
+                tender.lots.length > 0 && (
+                  <NoticeLots
+                    lots={tender.lots}
+                    contents={notice.data?.lotContents ?? {}}
+                    award={
+                      awardsByLot.size > 0
+                        ? (number) => {
+                            const award = awardsByLot.get(number);
+                            return award ? awardText(award) : "Non attribué";
+                          }
+                        : null
+                    }
+                  />
+                )
+              }
+            />
 
             <p className="notice-source">
               {tender.source === MANUAL_SOURCE
@@ -548,6 +553,7 @@ function TenderDetails() {
 
       <Tabs
         label="Sections de l'appel d'offres"
+        wide
         tabs={[
           {
             id: "dce",

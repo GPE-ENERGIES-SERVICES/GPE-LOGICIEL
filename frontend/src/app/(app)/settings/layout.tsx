@@ -4,13 +4,15 @@ import type { ReactNode } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { PageWithNav, type PageNavGroup } from "@/components/PageNav";
+import { useLoader } from "@/lib/useLoader";
+import { getIncidents, INCIDENTS } from "@/services/incidentApi";
 
 const PERSONAL: PageNavGroup = {
   title: "Personnel",
   items: [
     { href: "/settings/account", label: "Mon compte", icon: "user" },
     { href: "/settings/preferences", label: "Préférences", icon: "sliders" },
-    { href: "/settings/notifications", label: "Rappels par mail", icon: "alerts" },
+    { href: "/settings/notifications", label: "Notifications", icon: "alerts" },
   ],
 };
 
@@ -23,6 +25,8 @@ const ADMINISTRATION: PageNavGroup = {
   ],
 };
 
+const INCIDENTS_PAGE = "/settings/supervision/incidents";
+
 /** What an administrator checks: the collect and the AI are running, what they cost, the duplicates. */
 const SUPERVISION: PageNavGroup = {
   title: "Supervision",
@@ -30,6 +34,7 @@ const SUPERVISION: PageNavGroup = {
     { href: "/settings/supervision", label: "Vue d'ensemble", icon: "dashboard" },
     { href: "/settings/supervision/ai", label: "Consommation IA", icon: "sparkle" },
     { href: "/settings/supervision/collect", label: "Suivi de la collecte", icon: "refresh" },
+    { href: INCIDENTS_PAGE, label: "Pannes", icon: "warning" },
     { href: "/settings/supervision/duplicates", label: "Doublons", icon: "copy" },
   ],
 };
@@ -46,7 +51,13 @@ const MORE: PageNavGroup = {
 export default function SettingsLayout({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const admin = user.role === "ADMIN";
-  const groups = admin ? [PERSONAL, ADMINISTRATION, SUPERVISION, MORE] : [PERSONAL, MORE];
+  const incidents = useLoader(() => (admin ? getIncidents() : Promise.resolve([])), INCIDENTS);
+  const count = incidents.data?.length || null;
+  const supervision = {
+    ...SUPERVISION,
+    items: SUPERVISION.items.map((item) => (item.href === INCIDENTS_PAGE ? { ...item, badge: count } : item)),
+  };
+  const groups = admin ? [PERSONAL, ADMINISTRATION, supervision, MORE] : [PERSONAL, MORE];
   return (
     <PageWithNav title="Paramètres" groups={groups}>
       {children}

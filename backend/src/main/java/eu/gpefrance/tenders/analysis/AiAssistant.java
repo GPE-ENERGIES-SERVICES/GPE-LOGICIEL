@@ -101,6 +101,9 @@ public class AiAssistant {
 			.ifPresent(message -> {
 				throw problem(HttpStatus.CONFLICT, message);
 			});
+		if (ledger.alreadyRunning()) {
+			throw problem(HttpStatus.CONFLICT, "L'IA travaille déjà sur cette demande : attendez sa réponse.");
+		}
 		ExtractionRequest request = new ExtractionRequest(kind, promptVersion, instructions, content, outputSchema,
 				maxOutputTokens, 0, min(properties.requestTimeout(), timeout));
 		long call = ledger.start(kind, client.model(), tenderId, user);

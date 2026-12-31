@@ -49,6 +49,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** No answer of the application itself: what was asked may still be going on. */
+    readonly lost = false,
   ) {
     super(message);
   }
@@ -73,8 +75,13 @@ async function ensureCsrfToken(): Promise<string | null> {
 /** The server cannot be reached: the browser only says « Failed to fetch ». */
 function send(path: string, init: RequestInit): Promise<Response> {
   return fetch(path, init).catch(() => {
-    throw new ApiError(0, "Le logiciel est injoignable : vérifiez votre connexion internet, puis réessayez.");
+    throw new ApiError(0, "Le logiciel est injoignable : vérifiez votre connexion internet, puis réessayez.", true);
   });
+}
+
+/** An error of the proxy, not of the application: the server did not answer. */
+function isLost(response: Response): boolean {
+  return response.status >= 500 && !response.headers.get("Content-Type")?.includes("json");
 }
 
 /** Why it failed, in plain words: never a code. */
@@ -129,9 +136,25 @@ async function sendFiles<T>(path: string, form: FormData): Promise<T> {
     body: form,
   });
   if (!response.ok) {
-    throw new ApiError(response.status, await errorMessage(response));
+    throw new ApiError(response.status, await errorMessage(response), isLost(response));
   }
   return (await response.json()) as T;
+}
+
+let askingPage: string | null = null;
+
+/**
+ * Says to the server which page a call to the AI comes from, so that its
+ * progress and its end can be told on the others. The request must be sent
+ * by the action at once, not after a wait.
+ */
+export function fromPage<T>(page: string, action: () => Promise<T>): Promise<T> {
+  askingPage = page;
+  try {
+    return action();
+  } finally {
+    askingPage = null;
+  }
 }
 
 type Options = { method?: string; body?: unknown };
@@ -152,6 +175,9 @@ async function call<T>(path: string, options: Options): Promise<T> {
   if (options.body !== undefined) {
     headers["Content-Type"] = "application/json";
   }
+  if (askingPage) {
+    headers["X-Page"] = askingPage;
+  }
   if (UNSAFE_METHODS.has(method)) {
     const token = await ensureCsrfToken();
     if (token) {
@@ -167,7 +193,7 @@ async function call<T>(path: string, options: Options): Promise<T> {
   });
 
   if (!response.ok) {
-    throw new ApiError(response.status, await errorMessage(response));
+    throw new ApiError(response.status, await errorMessage(response), isLost(response));
   }
   const text = await response.text();
   return (text ? JSON.parse(text) : undefined) as T;

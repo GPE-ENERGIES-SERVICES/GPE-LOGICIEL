@@ -86,7 +86,8 @@ public class LibraryPriceService {
 	 * of GPE, lump sums included (no AI); for the others, chosen by the AI among the lines
 	 * found by the application, when the AI is available.
 	 */
-	@Transactional
+	// What was already found stays when the AI is cut.
+	@Transactional(noRollbackFor = org.springframework.web.ErrorResponseException.class)
 	public List<EstimateSuggestion.Response> suggest(Long estimateId, String user) {
 		Estimate estimate = draft(estimateId);
 		BigDecimal rate = settings.current().getPriceIndexRate();

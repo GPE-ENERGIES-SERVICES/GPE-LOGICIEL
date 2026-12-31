@@ -16,8 +16,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import eu.gpefrance.tenders.analysis.ExtractionClient.ModelAnswer;
+import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * The ledger of the AI: every call to a provider, analyses and assistance
@@ -63,11 +66,38 @@ public class AiLedger {
 	 * @return the line of the call, to close with {@link #done} or {@link #failed}
 	 */
 	public long start(String kind, String model, Long tenderId, String user) {
+		Asked asked = asked();
 		return insert("""
 				INSERT INTO ai_call (kind, model, input_tokens, output_tokens, created_by, created_at, tender_id, user_id,
-				                     status)
-				VALUES (?, ?, 0, 0, ?, ?, ?, ?, 'RUNNING')""", kind, model, user, Timestamp.from(clock.instant()), tenderId,
-				people.account(user));
+				                     page, request_path, resumable, status)
+				VALUES (?, ?, 0, 0, ?, ?, ?, ?, ?, ?, ?, 'RUNNING')""", kind, model, user, Timestamp.from(clock.instant()),
+				tenderId, people.account(user), asked.page(), asked.path(), asked.resumable());
+	}
+
+	/** Whether the request being answered already waits for the AI: asked twice, it would be paid twice. */
+	public boolean alreadyRunning() {
+		String path = asked().path();
+		return path != null && Boolean.TRUE.equals(jdbc.queryForObject(
+				"SELECT EXISTS (SELECT 1 FROM ai_call WHERE request_path = ? AND status = 'RUNNING')", Boolean.class, path));
+	}
+
+	/**
+	 * The request a call answers.
+	 * @param page the page of the interface it comes from, as the interface says it
+	 * @param resumable it carries nothing but its address
+	 */
+	private record Asked(String page, String path, boolean resumable) {
+	}
+
+	private static Asked asked() {
+		if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
+			return new Asked(null, null, false);
+		}
+		HttpServletRequest request = attributes.getRequest();
+		String page = request.getHeader("X-Page");
+		String path = request.getRequestURI();
+		return new Asked(page != null && page.matches("/(?!/)[\\w/-]{0,199}") ? page : null,
+				path.length() <= 200 ? path : null, request.getContentType() == null);
 	}
 
 	/** An attempt of an analysis about to be sent: its tender and who asked come from the analysis. */

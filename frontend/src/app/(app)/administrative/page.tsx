@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { DeadlineBadge } from "@/components/DeadlineBadge";
+import { usePaged } from "@/components/Pager";
 import { FORM_STATUS_CLASSES, FORM_STATUS_LABELS } from "@/components/FormPanel";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -16,6 +17,7 @@ export default function AdministrativePage() {
   const [status, setStatus] = useState<FormStatus | "">("");
   const list = (forms.data ?? []).filter((form) => !status || form.status === status);
   const tenders = Map.groupBy(list, (form) => form.tenderId);
+  const paged = usePaged([...tenders.values()], "Pages des appels d'offres", status, 10);
   const count = (wanted: FormStatus) => (forms.data ?? []).filter((form) => form.status === wanted).length;
 
   return (
@@ -45,7 +47,7 @@ export default function AdministrativePage() {
           </p>
         )}
       </section>
-      {[...tenders.values()].map((own) => {
+      {paged.rows.map((own) => {
         const { tenderId, tenderTitle, buyer, deadline } = own[0];
         const all = (forms.data ?? []).filter((form) => form.tenderId === tenderId);
         const done = all.filter((form) => form.status === "VALIDATED").length;
@@ -89,6 +91,7 @@ export default function AdministrativePage() {
           </section>
         );
       })}
+      {paged.pager}
     </div>
   );
 }

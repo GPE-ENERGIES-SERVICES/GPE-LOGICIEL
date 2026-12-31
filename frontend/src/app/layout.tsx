@@ -19,6 +19,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // Under the notch and the bar of a phone: the layout keeps clear of them.
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f5f5fc" },
     { media: "(prefers-color-scheme: dark)", color: "#0b0b2e" },

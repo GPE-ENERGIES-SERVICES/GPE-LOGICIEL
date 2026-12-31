@@ -147,8 +147,8 @@ function SheetCheck({ check }: { check: PriceCheck }) {
             <tr>
               <th>Total écrit</th>
               <th>Cellule</th>
-              <th>Écrit</th>
-              <th>Calculé</th>
+              <th className="number">Écrit</th>
+              <th className="number">Calculé</th>
               <th />
             </tr>
           </thead>
@@ -159,8 +159,8 @@ function SheetCheck({ check }: { check: PriceCheck }) {
                   {total.label} <span className="muted">({TOTAL_LABELS[total.kind]})</span>
                 </td>
                 <td>{total.ref}</td>
-                <td>{amount(total.declared)}</td>
-                <td>{amount(total.computed)}</td>
+                <td className="number nowrap">{amount(total.declared)}</td>
+                <td className="number nowrap">{amount(total.computed)}</td>
                 <td>
                   {total.consistent === true && <span className="badge verified">Cohérent</span>}
                   {total.consistent === false && <span className="badge urgent">Incohérent</span>}
@@ -342,7 +342,11 @@ export function FinancialSection({ tenderId }: { tenderId: number }) {
       {data.configured && readable.length > 0 && latestDossier?.status === "DONE" && !running && (
         <div className="form-actions">
           <button type="button" className={analysis ? "secondary" : "primary"} onClick={start} disabled={starting}>
-            {analysis ? "Relancer l'analyse financière" : "Lancer l'analyse financière"}
+            {analysis?.status === "FAILED"
+              ? "Reprendre l'analyse financière"
+              : analysis
+                ? "Relancer l'analyse financière"
+                : "Lancer l'analyse financière"}
           </button>
           <span className="hint">Appel à l&apos;IA, payant : lancé seulement sur ce bouton.</span>
         </div>

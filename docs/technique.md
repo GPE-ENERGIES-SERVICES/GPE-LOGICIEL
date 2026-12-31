@@ -542,7 +542,7 @@ comme les chiffrages. Migration V38.
 | `memoir_section_requirement` | Couverture des exigences par les parties |
 | `memoir_section_revision` | Contenu remplacé : rien n'est perdu |
 | `memoir_file` | Images insérées (PNG, JPEG) |
-| `memoir_job` | Travail de l'IA (analyse, rédaction) : progression, arrêt demandé, message ; un seul en cours par mémoire |
+| `memoir_job` | Travail de l'IA (analyse, rédaction) : progression, arrêt demandé, message, sections demandées (pour la reprise, `POST /api/memoirs/{id}/job/resumption`) ; un seul en cours par mémoire |
 | `memoir_library` | Anciens mémoires (PDF, Word), texte lu à l'import (PDFBox, POI), « utilisable par l'IA » |
 
 **Règles.** Le contenu est du HTML restreint, nettoyé côté serveur (`MemoirHtml`, jsoup) : titres,
@@ -552,6 +552,19 @@ remplace jamais un contenu : il le remplit s'il est vide (mise à jour condition
 requête), sinon il attend en proposition (`Remplacer`, `Ajouter à la suite`, `Ignorer`). Tout
 contenu remplacé est gardé en révision et peut être proposé à nouveau. Modifier le sommaire après sa
 validation le remet « à valider ».
+
+**Avis complet.** `GET /api/tenders/{id}/notice` relit l'avis d'origine à chaque affichage (rien n'est recopié en base) :
+BOAMP et APProch depuis `raw_notice`, TED depuis son XML public. `NoticeDetailsReader` lit les quatre schémas (eForms,
+FNSimple, MAPA, DSP) et laisse de côté ce qui renvoie seulement au règlement de consultation.
+
+**Pannes.** `IncidentJournal` écoute les erreurs du journal du serveur (hors collecte, qui se rattrape seule, et hors
+erreurs de bibliothèques que le logiciel traite) et reçoit les pages plantées (`POST /api/incidents`, envoyé par
+`PageError`). Une même panne est comptée dans `incident` tant qu'elle n'est pas réglée ; un seul mail aux
+administrateurs, sans le détail technique. Gardées 90 jours.
+
+**Suivi des travaux de l'IA.** `GET /api/ai-works` réunit les `AiWork.Source` (lecture du DCE, analyses et appels directs, mémoires,
+guide) de la personne ; `AiWorksPanel` l'affiche sur toutes les pages et n'interroge le serveur que si un travail tourne.
+Un appel direct est suivi quand la page l'envoie par `useAiRun` (en-tête `X-Page`, gardé dans `ai_call.page`).
 
 **IA.** Par `analysis.AiAssistant` (même garde-fou, même plafond mensuel, tokens dans `ai_call`) :
 analyse du DCE (une requête : exigences avec citation vérifiée sur la page, sommaire par niveaux,

@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 /**
  * Removes markup and stray whitespace from texts published by the BOAMP.
  */
-final class TextCleaner {
+public final class TextCleaner {
 
 	private static final Pattern TAG = Pattern.compile("<[^>]+>");
 
@@ -19,7 +19,7 @@ final class TextCleaner {
 	/**
 	 * @return the cleaned text, or {@code null} if nothing meaningful is left
 	 */
-	static String clean(String text) {
+	public static String clean(String text) {
 		if (text == null) {
 			return null;
 		}
@@ -39,7 +39,7 @@ final class TextCleaner {
 	/**
 	 * Same as {@link #clean(String)} for a value displayed on a single line.
 	 */
-	static String cleanLine(String text) {
+	public static String cleanLine(String text) {
 		String cleaned = clean(text);
 		return cleaned == null ? null : cleaned.replace('\n', ' ');
 	}

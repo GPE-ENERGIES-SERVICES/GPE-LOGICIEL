@@ -1,5 +1,6 @@
 "use client";
 
+import { useFullScreen } from "@/components/FullScreen";
 import { releaseScroll, smoothly } from "@/lib/smoothly";
 import { useEffect, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 
@@ -33,8 +34,10 @@ function open(id: string) {
 /**
  * Parts of a page shown one at a time. The open tab is the one named in the
  * address ("#dce"), the first one otherwise; arrows move between tabs.
+ * @param wide what they hold is dense: they can be shown alone on the whole screen
  */
-export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
+export function Tabs({ label, tabs, wide = false }: { label: string; tabs: Tab[]; wide?: boolean }) {
+  const fullScreen = useFullScreen();
   const current = useSyncExternalStore(subscribe, hash, () => "");
   const active = tabs.find((tab) => `#${tab.id}` === current) ?? tabs[0];
 
@@ -51,7 +54,23 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }) {
   };
 
   return (
-    <div className="tender-tabs">
+    <div className={`tender-tabs${wide ? " wide" : ""}${fullScreen.className}`}>
+      {wide && <div className="tabs-tools">{fullScreen.button}</div>}
+      {/* On a phone, instead of the row of tabs. */}
+      {wide && (
+        <label className="tabs-select">
+          Étape
+          <select value={active.id} onChange={(event) => open(event.target.value)}>
+            {tabs.map((tab, index) => (
+              <option key={tab.id} value={tab.id}>
+                {tab.step ? `${index + 1}. ` : ""}
+                {tab.label}
+                {tab.processing === "running" ? " (en cours)" : tab.processing === "failed" ? " (à reprendre)" : tab.step === "done" ? " ✓" : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <div className={tabs.some((tab) => tab.step) ? "tabs journey" : "tabs"} role="tablist" aria-label={label} onKeyDown={onKeyDown}>
         {tabs.map((tab) => (
           <button

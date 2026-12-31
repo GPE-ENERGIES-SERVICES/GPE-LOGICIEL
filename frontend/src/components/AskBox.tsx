@@ -104,7 +104,7 @@ export function AskBox() {
     return (
       <button ref={launcher} type="button" className="ask-launcher" onClick={() => setOpen(true)}>
         <Icon name="chat" />
-        Poser une question
+        <span className="ask-launcher-label">Poser une question</span>
       </button>
     );
   }

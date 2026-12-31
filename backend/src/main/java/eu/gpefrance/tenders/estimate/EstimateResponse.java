@@ -102,25 +102,29 @@ public record EstimateResponse(Long id, Long tenderId, String lotNumber, int ver
 			BigDecimal unitCost, BigDecimal unitPrice, BigDecimal amount, Long sourceDocumentId, String sourceSheet,
 			Integer sourceRow, boolean toCheck, List<Component> components, TechnicalSolution technical,
 			BigDecimal supplyUnitCost, BigDecimal supplyCoefficient, BigDecimal supplyAmount, BigDecimal laborHours,
-			BigDecimal laborRate, BigDecimal laborCoefficient, BigDecimal laborAmount, PriceLevel priceLevel) {
+			BigDecimal laborRate, BigDecimal laborCoefficient, BigDecimal laborAmount, PriceLevel priceLevel,
+			BigDecimal totalCost, BigDecimal gain) {
 
 		Item withoutCosts() {
 			return new Item(id, position, chapter, reference, designation, unit, quantity, priceMode, fixedUnitPrice,
 					textPrice, option, null, unitPrice, amount, sourceDocumentId, sourceSheet, sourceRow, toCheck, List.of(),
-					technical, null, null, null, null, null, null, null, priceLevel);
+					technical, null, null, null, null, null, null, null, priceLevel, null, null);
 		}
 
 		static Item from(EstimateItem item) {
 			EstimateCalculator.Split split = EstimateCalculator.split(item.line(),
 					item.getEstimate().getCoefficients());
+			BigDecimal totalCost = item.getUnitCost() == null || item.getQuantity() == null ? null
+					: EstimateCalculator.cents(item.getUnitCost().multiply(item.getQuantity()));
 			return new Item(item.getId(), item.getPosition(), item.getChapter(), item.getReference(),
 					item.getDesignation(), item.getUnit(), item.getQuantity(), item.getPriceMode(),
 					item.getFixedUnitPrice(), item.getTextPrice(), item.isOption(), item.getUnitCost(),
 					item.getUnitPrice(), item.getAmount(), item.getSourceDocumentId(), item.getSourceSheet(),
 					item.getSourceRow(), item.isToCheck(),
-					item.getComponents().stream().map(Component::from).toList(), item.technical(),
+					item.getComponents().stream().map(component -> Component.from(component, item)).toList(), item.technical(),
 					split.supplyUnitCost(), split.supplyCoefficient(), split.supplyAmount(), split.laborHours(),
-					split.laborRate(), split.laborCoefficient(), split.laborAmount(), level(item));
+					split.laborRate(), split.laborCoefficient(), split.laborAmount(), level(item),
+					totalCost, totalCost == null || item.getAmount() == null ? null : item.getAmount().subtract(totalCost));
 		}
 
 		static PriceLevel level(EstimateItem item) {
@@ -137,16 +141,19 @@ public record EstimateResponse(Long id, Long tenderId, String lotNumber, int ver
 
 	}
 
+	/** @param total what this cost is worth on the whole quantity of the item */
 	public record Component(Long id, int position, ComponentType type, String label, BigDecimal quantity,
 			String unit, BigDecimal unitCost, BigDecimal wasteRate, BigDecimal coefficient, String supplierName,
-			String supplierRef, String manufacturerRef, LocalDate costDate, String rateCode, Long offerId) {
+			String supplierRef, String manufacturerRef, LocalDate costDate, String rateCode, Long offerId,
+			EstimateCalculator.Worth total) {
 
-		static Component from(EstimateComponent component) {
+		static Component from(EstimateComponent component, EstimateItem item) {
 			return new Component(component.getId(), component.getPosition(), component.getType(),
 					component.getLabel(), component.getQuantity(), component.getUnit(), component.getUnitCost(),
 					component.getWasteRate(), component.getCoefficient(), component.getSupplierName(),
 					component.getSupplierRef(), component.getManufacturerRef(), component.getCostDate(),
-					component.getRateCode(), component.getOfferId());
+					component.getRateCode(), component.getOfferId(), EstimateCalculator.worth(component.cost(), item.line(),
+							item.getEstimate().getCoefficients()));
 		}
 
 	}

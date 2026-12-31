@@ -23,6 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import eu.gpefrance.tenders.analysis.AiAssistant;
+import eu.gpefrance.tenders.analysis.AiWork;
 import jakarta.annotation.PreDestroy;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -44,7 +45,7 @@ import tools.jackson.databind.node.ObjectNode;
  * date.
  */
 @Component
-public class MemoirGuides {
+public class MemoirGuides implements AiWork.Source {
 
 	private static final Logger log = LoggerFactory.getLogger(MemoirGuides.class);
 
@@ -72,6 +73,12 @@ public class MemoirGuides {
 	private final Clock clock;
 
 	private final AtomicReference<Progress> progress = new AtomicReference<>(Progress.IDLE);
+
+	/** Who asked for the last update since the start of the server, and when; null before any. */
+	private volatile Update last;
+
+	private record Update(String user, Instant startedAt, Instant endedAt) {
+	}
 
 	private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
 		Thread thread = new Thread(runnable, "memoir-guide");
@@ -153,6 +160,7 @@ public class MemoirGuides {
 		if (current.running() || !progress.compareAndSet(current, new Progress(true, 0, 0, null))) {
 			throw MemoirRuleException.invalid("Le guide de rédaction est déjà en cours de mise à jour.");
 		}
+		last = new Update(user, clock.instant(), null);
 		if (properties.async()) {
 			executor.submit(() -> build(user));
 		}
@@ -235,6 +243,37 @@ public class MemoirGuides {
 					detail == null ? "La mise à jour du guide a échoué : réessayez plus tard." : detail));
 			log.warn("Memoir guide update stopped", ex);
 		}
+		finally {
+			last = new Update(user, last.startedAt(), clock.instant());
+		}
+	}
+
+	@Override
+	public List<AiWork> works(String user, Instant since) {
+		Update update = last;
+		Progress now = progress.get();
+		if (update == null) {
+			// A stop of the server forgets the update: the calls it cut remain.
+			return jdbc.query("""
+					SELECT * FROM (SELECT * FROM ai_call WHERE kind IN ('MEMOIR_DIGEST', 'MEMOIR_GUIDE') ORDER BY id DESC LIMIT 1) c
+					WHERE status = 'INTERRUPTED' AND created_by = ? AND created_at >= ?""",
+					(row, n) -> work(row.getTimestamp("created_at").toInstant(), AiWork.State.FAILED, null,
+							"Le serveur s'est arrêté pendant ce travail."),
+					user, java.sql.Timestamp.from(since));
+		}
+		if (!update.user().equals(user) || (update.endedAt() != null && update.endedAt().isBefore(since))) {
+			return List.of();
+		}
+		AiWork.State state = now.running() ? AiWork.State.RUNNING
+				: now.error() == null ? AiWork.State.DONE : AiWork.State.FAILED;
+		return List.of(work(update.startedAt(), state, now, now.error()));
+	}
+
+	/** The notes already written are kept: the same request goes on with the others. */
+	private static AiWork work(Instant startedAt, AiWork.State state, Progress steps, String message) {
+		return new AiWork("guide-" + startedAt.toEpochMilli(), "MEMOIR_GUIDE", state, null, "/settings/guides", startedAt,
+				steps == null ? null : steps.done(), steps == null ? null : steps.total(), message,
+				state == AiWork.State.FAILED ? "/api/memoir-library/guide" : null);
 	}
 
 	/** The notes to merge, and the guide in use when GPE corrected it. */

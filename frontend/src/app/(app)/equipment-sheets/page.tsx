@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
-import { Pager, pageOf } from "@/components/Pager";
+import { usePaged } from "@/components/Pager";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { normalizeText } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -131,7 +131,6 @@ export default function EquipmentSheetsPage() {
   const sheets = useLoader(() => getEquipmentSheets(), "equipment-sheets");
   const [category, setCategory] = useState("");
   const [filter, setFilter] = useState("");
-  const [page, setPage] = useState(0);
   const [adding, setAdding] = useState(false);
   const [edited, setEdited] = useState<EquipmentSheet | null>(null);
   const [busy, setBusy] = useState(false);
@@ -146,6 +145,7 @@ export default function EquipmentSheetsPage() {
         ).includes(word),
       ),
   );
+  const paged = usePaged(listed, "Pages des fiches techniques", `${category} ${filter}`);
 
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -213,18 +213,12 @@ export default function EquipmentSheetsPage() {
               <CategorySelect
                 value={category}
                 all
-                onChange={(value) => {
-                  setCategory(value);
-                  setPage(0);
-                }}
+                onChange={setCategory}
               />
             </label>
             <input
               value={filter}
-              onChange={(event) => {
-                setFilter(event.target.value);
-                setPage(0);
-              }}
+              onChange={(event) => setFilter(event.target.value)}
               placeholder="Marque, référence, fichier…"
               aria-label="Filtrer les fiches"
             />
@@ -271,7 +265,7 @@ export default function EquipmentSheetsPage() {
               </tr>
             </thead>
             <tbody>
-              {pageOf(listed, page).map((sheet) => (
+              {paged.rows.map((sheet) => (
                 <tr key={sheet.id}>
                   <td>{EQUIPMENT_CATEGORY_LABELS[sheet.category] ?? sheet.category}</td>
                   <td>{sheet.brand ?? "–"}</td>
@@ -290,12 +284,7 @@ export default function EquipmentSheetsPage() {
             </tbody>
           </table>
         )}
-        <Pager
-          page={page}
-          total={listed.length}
-          label="Pages des fiches techniques"
-          onChange={setPage}
-        />
+        {paged.pager}
       </section>
     </div>
   );

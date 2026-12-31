@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { useSeesCosts } from "@/components/CostsOnly";
 import { DomainFilter } from "@/components/DomainFilter";
 import { LibraryCost } from "@/components/LibraryCost";
-import { Pager, pageOf } from "@/components/Pager";
+import { usePaged } from "@/components/Pager";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { formatMoney } from "@/lib/estimate";
 import { ACTIVITY_LABELS, normalizeText } from "@/lib/format";
@@ -34,13 +34,15 @@ export default function PriceLibraryPage() {
   const [domain, setDomain] = useState("");
   const [listDomain, setListDomain] = useState("");
   const [listFilter, setListFilter] = useState("");
-  const [listPage, setListPage] = useState(0);
   const listWords = normalizeText(listFilter).split(/\s+/).filter(Boolean);
   const listed = (imports.data ?? []).filter(
     (entry) =>
       (!listDomain || entry.domain === listDomain) &&
       listWords.every((word) => normalizeText(`${entry.label} ${entry.fileName}`).includes(word)),
   );
+
+  const paged = usePaged(listed, "Pages des fichiers", `${listDomain} ${listFilter}`);
+  const pagedResults = usePaged(results ?? [], "Pages des prix trouvés", results?.map((item) => item.id).join());
 
   const search = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -131,7 +133,7 @@ export default function PriceLibraryPage() {
               </tr>
             </thead>
             <tbody>
-              {results.map((item) => (
+              {pagedResults.rows.map((item) => (
                 <tr key={item.id}>
                   <td>
                     {item.designation}
@@ -151,6 +153,7 @@ export default function PriceLibraryPage() {
             </tbody>
           </table>
         )}
+        {pagedResults.pager}
       </section>
 
       <section className="card">
@@ -169,19 +172,10 @@ export default function PriceLibraryPage() {
         </div>
         {imports.data && imports.data.length > 0 && (
           <div className="inline-form">
-            <DomainFilter
-              value={listDomain}
-              onChange={(value) => {
-                setListDomain(value);
-                setListPage(0);
-              }}
-            />
+            <DomainFilter value={listDomain} onChange={setListDomain} />
             <input
               value={listFilter}
-              onChange={(event) => {
-                setListFilter(event.target.value);
-                setListPage(0);
-              }}
+              onChange={(event) => setListFilter(event.target.value)}
               placeholder="Affaire, fichier…"
               aria-label="Filtrer les fichiers"
             />
@@ -208,7 +202,7 @@ export default function PriceLibraryPage() {
               </tr>
             </thead>
             <tbody>
-              {pageOf(listed, listPage).map((entry) => (
+              {paged.rows.map((entry) => (
                 <tr key={entry.id}>
                   <td>
                     {entry.hasFile && (seesCosts || !entry.quoteNumber) ? (
@@ -240,7 +234,7 @@ export default function PriceLibraryPage() {
             </tbody>
           </table>
         )}
-        <Pager page={listPage} total={listed.length} label="Pages des fichiers" onChange={setListPage} />
+        {paged.pager}
       </section>
 
       {adding && (

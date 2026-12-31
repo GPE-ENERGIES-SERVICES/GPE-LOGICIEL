@@ -1,10 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
 import { PageHead, SettingsCard } from "@/components/PageNav";
+import {
+  chooseDesktopNotice,
+  readDesktopNotice,
+  subscribeDesktopNotice,
+  type DesktopNotice,
+} from "@/lib/desktopNotice";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import { getNotificationSettings, saveNotificationSettings, sendTestMail } from "@/services/notificationApi";
@@ -17,10 +23,40 @@ export default function NotificationsPage() {
   const settings = useLoader(getNotificationSettings, "notification-settings");
   return (
     <>
-      <PageHead title="Rappels par mail" lead="Ce que le logiciel vous écrit. Chacun règle les siens." />
+      <PageHead title="Notifications" lead="Ce dont le logiciel vous prévient, à l'écran et par mail. Chacun règle les siennes." />
+      <DesktopNoticeCard />
       {settings.error && <p className="banner error">{settings.error}</p>}
       {settings.data && <Settings initial={settings.data} />}
     </>
+  );
+}
+
+const DESKTOP: Record<DesktopNotice, string> = {
+  on: "Activées sur ce navigateur.",
+  off: "Désactivées sur ce navigateur.",
+  "never-asked": "Pas encore activées : le navigateur vous demandera l'autorisation.",
+  blocked: "Bloquées par le navigateur : autorisez-les avec l'icône à gauche de l'adresse du logiciel, puis rechargez la page.",
+  unsupported: "Pas possibles à cette adresse : le navigateur les réserve aux connexions sécurisées (https).",
+};
+
+/** Said by the computer when a work of the AI ends while another window is in front; kept in this browser. */
+function DesktopNoticeCard() {
+  const state = useSyncExternalStore(subscribeDesktopNotice, readDesktopNotice, () => null);
+  if (state === null) {
+    return null;
+  }
+  return (
+    <SettingsCard
+      title="Travaux de l'IA"
+      lead="Une notification de l'ordinateur quand une analyse, un mémoire ou un chiffrage se termine pendant que vous êtes sur une autre fenêtre."
+    >
+      <p>{DESKTOP[state]}</p>
+      {(state === "on" || state === "off" || state === "never-asked") && (
+        <button type="button" className="secondary" onClick={() => chooseDesktopNotice(state !== "on")}>
+          {state === "on" ? "Désactiver" : "Activer"}
+        </button>
+      )}
+    </SettingsCard>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import {
   COMPONENT_TYPE_LABELS,
@@ -19,6 +19,10 @@ import {
   textOrNull,
 } from "@/lib/estimate";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
+import { useFullScreen } from "@/components/FullScreen";
+import { usePhone } from "@/lib/usePhone";
+import { EstimatePhone } from "./EstimatePhone";
+import { usePaged } from "@/components/Pager";
 import { useAiRun } from "@/components/AiProgress";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -59,6 +63,7 @@ import { AvailabilityLine } from "./ComponentsPanel";
 import { EstimateGrid } from "./EstimateGrid";
 import { EstimateSaleView } from "./EstimateSaleView";
 import { EstimateSummary } from "./EstimateSummary";
+import { EstimateWork } from "./EstimateWork";
 
 type Panel = "prices" | "checks" | "import" | "settings" | "history" | "supplier" | null;
 
@@ -80,6 +85,7 @@ export function EstimateEditor({ id }: { id: number }) {
   // Bumped after each change: the journal and the proposals are read again.
   const [revision, setRevision] = useState(0);
   const events = useLoader(() => (seesCosts ? getEstimateEvents(id) : Promise.resolve([])), `${id}#${revision}`);
+  const pagedEvents = usePaged(events.data ?? [], "Pages de l'historique");
   const suggestions = useLoader(() => (seesCosts ? getSuggestions(id) : Promise.resolve([])), `${id}#${revision}`);
   const [saved, setSaved] = useState<Estimate | null>(null);
   const [busy, setBusy] = useState(false);
@@ -89,32 +95,10 @@ export function EstimateEditor({ id }: { id: number }) {
   const [error, setError] = useState<string | null>(null);
   // The table and its summary alone on the whole screen; Échap leaves it.
   const [summaryHidden, setSummaryHidden] = useState(false);
-  const [fullScreen, setFullScreen] = useState(false);
-  useEffect(() => {
-    if (!fullScreen) {
-      return;
-    }
-    const left = () => {
-      if (!document.fullscreenElement) {
-        setFullScreen(false);
-      }
-    };
-    // Échap first closes a window opened over the table.
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !document.querySelector("dialog[open]")) {
-        setFullScreen(false);
-      }
-    };
-    document.addEventListener("fullscreenchange", left);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("fullscreenchange", left);
-      document.removeEventListener("keydown", key);
-      if (document.fullscreenElement) {
-        document.exitFullscreen();
-      }
-    };
-  }, [fullScreen]);
+  const fullScreen = useFullScreen();
+  const phone = usePhone();
+  // The costing sheet, or what the job costs and leaves us line by line.
+  const [view, setView] = useState<"sheet" | "work">("sheet");
   const libraryAi = useAiRun(
     "ESTIMATE_PRICE",
     "Thomas cherche les prix dans la bibliothèque…",
@@ -143,6 +127,9 @@ export function EstimateEditor({ id }: { id: number }) {
 
   if (!seesCosts) {
     return <EstimateSaleView estimate={estimate} />;
+  }
+  if (phone) {
+    return <EstimatePhone estimate={estimate} />;
   }
 
   const editable = estimate.status === "DRAFT";
@@ -190,6 +177,17 @@ export function EstimateEditor({ id }: { id: number }) {
   // A list of proposals closes with its last one.
   const shown =
     (panel === "prices" && prices.length === 0) || (panel === "checks" && checks.length === 0) ? null : panel;
+
+  const viewActions = (
+    <span className="estimate-view">
+      {view === "sheet" && (
+        <button type="button" className="secondary" onClick={() => setSummaryHidden(!summaryHidden)}>
+          {summaryHidden ? "Afficher le récapitulatif" : "Masquer le récapitulatif"}
+        </button>
+      )}
+      {fullScreen.button}
+    </span>
+  );
 
   return (
     <article className="estimate-page">
@@ -253,8 +251,13 @@ export function EstimateEditor({ id }: { id: number }) {
           </button>
         )}
         {!DEMO_DATA && (
-          <a className="button" href={estimateExportUrl(estimate.id)} download>
-            Exporter Excel
+          <a
+            className="button"
+            href={estimateExportUrl(estimate.id)}
+            download
+            title="Coûts, coefficients et marges : à garder dans l'entreprise, jamais à envoyer à l'acheteur"
+          >
+            Exporter notre travail
           </a>
         )}
         {!DEMO_DATA && <FilledScheduleLinks estimate={estimate} />}
@@ -433,7 +436,7 @@ export function EstimateEditor({ id }: { id: number }) {
           <div className="settings-dialog-body">
           {events.data && events.data.length > 0 ? (
             <ul className="plain-list">
-              {events.data.map((event) => (
+              {pagedEvents.rows.map((event) => (
                 <li key={event.id}>
                   {formatDateTime(event.createdAt)} —{" "}
                   <strong>{EVENT_LABELS[event.kind]}</strong>
@@ -447,6 +450,7 @@ export function EstimateEditor({ id }: { id: number }) {
           ) : (
             <p className="muted">Aucun événement.</p>
           )}
+          {pagedEvents.pager}
           </div>
         </SettingsDialog>
       )}
@@ -619,8 +623,24 @@ export function EstimateEditor({ id }: { id: number }) {
           </button>
         )}
       </p>
-      <div className={`estimate-layout${summaryHidden ? " summary-hidden" : ""}${fullScreen ? " full-screen" : ""}`}>
+      <div className={`estimate-layout${summaryHidden || view === "work" ? " summary-hidden" : ""}${fullScreen.className}`}>
         <div className="estimate-main">
+          <div className="tabs" role="tablist" aria-label="Tableaux du chiffrage">
+            {(["sheet", "work"] as const).map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                className={view === name ? "tab active" : "tab"}
+                aria-selected={view === name}
+                onClick={() => setView(name)}
+              >
+                {name === "sheet" ? "Chiffrage" : "Notre travail"}
+              </button>
+            ))}
+          </div>
+          {/* Hidden, not removed: a cell being saved still says if it was refused. */}
+          <div className="estimate-sheet" hidden={view !== "sheet"}>
           <EstimateGrid
             estimate={estimate}
             editable={editable}
@@ -629,29 +649,13 @@ export function EstimateEditor({ id }: { id: number }) {
             suggestions={suggestions.data ?? []}
             onChanged={changed}
             onSuggestions={() => setRevision((value) => value + 1)}
-            actions={
-              <span className="estimate-view">
-                <button type="button" className="secondary" onClick={() => setSummaryHidden(!summaryHidden)}>
-                  {summaryHidden ? "Afficher le récapitulatif" : "Masquer le récapitulatif"}
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() => {
-                    setFullScreen(!fullScreen);
-                    if (!fullScreen) {
-                      // Refused by the browser, the table still fills its window.
-                      document.documentElement.requestFullscreen().catch(() => undefined);
-                    }
-                  }}
-                >
-                  {fullScreen ? "Quitter le plein écran" : "Plein écran"}
-                </button>
-              </span>
-            }
+            actions={viewActions}
           />
+          </div>
+          {view === "work" && <EstimateWork estimate={estimate} actions={viewActions} />}
         </div>
-        {!summaryHidden && <EstimateSummary
+        {/* The work has its own totals: it takes the whole width, its gains in view. */}
+        {!summaryHidden && view === "sheet" && <EstimateSummary
           estimate={estimate}
           editable={editable}
           revising={revising}
@@ -687,6 +691,7 @@ function SupplierPricesPanel({
     () => checkSupplierPrices(estimate.id),
     String(estimate.id),
   );
+  const paged = usePaged(lines.data ?? [], "Pages des fournitures");
   const [copying, setCopying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -736,7 +741,7 @@ function SupplierPricesPanel({
           </tr>
         </thead>
         <tbody>
-          {lines.data.map((line) => (
+          {paged.rows.map((line) => (
             <tr key={line.componentId}>
               <td>{line.itemReference ?? line.itemDesignation}</td>
               <td>{line.label}</td>
@@ -767,6 +772,7 @@ function SupplierPricesPanel({
           ))}
         </tbody>
       </table>
+      {paged.pager}
       <div className="form-actions">
         <button
           type="button"

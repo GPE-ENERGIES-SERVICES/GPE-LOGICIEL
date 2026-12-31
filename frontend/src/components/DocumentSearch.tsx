@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 
+import { usePaged } from "@/components/Pager";
 import { normalizeText, PIECE_TYPE_LABELS } from "@/lib/format";
 import { searchDocuments } from "@/services/documentApi";
 import { DEMO_DATA } from "@/services/http";
@@ -27,6 +28,8 @@ export function DocumentSearch({ tenderId }: { tenderId: number }) {
   const [hits, setHits] = useState<DocumentHit[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const paged = usePaged(hits ?? [], "Pages des résultats", text, 10);
 
   const search = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -66,7 +69,7 @@ export function DocumentSearch({ tenderId }: { tenderId: number }) {
             {hits.length} page{hits.length > 1 ? "s" : ""} pour « {text} »
           </p>
           <ul className="search-hits">
-            {hits.map((hit) => {
+            {paged.rows.map((hit) => {
               const where = `${hit.fileName} — page ${hit.pageNumber}`;
               return (
                 <li key={`${hit.documentId}-${hit.pageNumber}`}>
@@ -83,6 +86,7 @@ export function DocumentSearch({ tenderId }: { tenderId: number }) {
               );
             })}
           </ul>
+          {paged.pager}
         </>
       )}
     </div>

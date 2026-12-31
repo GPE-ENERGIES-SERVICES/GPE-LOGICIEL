@@ -141,6 +141,18 @@ class EstimateCalculatorTests {
 	}
 
 	@Test
+	void aCostOfATypedPriceHasNoSaleOfItsOwn() {
+		Cost cable = new Cost(ComponentType.SUPPLY, d("2"), d("10"), d("0.10"), null);
+
+		EstimateCalculator.Worth worth = EstimateCalculator.worth(cable,
+				new Line(PriceMode.FIXED, d("5"), d("90"), false, List.of(cable)), K);
+		assertThat(worth.quantity()).isEqualByComparingTo("11");
+		assertThat(worth.cost()).isEqualTo(d("110.00"));
+		assertThat(worth.sale()).isNull();
+		assertThat(worth.gain()).isNull();
+	}
+
+	@Test
 	void keepsAFixedPriceAndItsCostForTheMargin() {
 		LineResult line = EstimateCalculator.line(new Line(PriceMode.FIXED, d("2"), d("1500.00"), false, SOCKET), K);
 

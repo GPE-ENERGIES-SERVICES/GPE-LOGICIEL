@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import { EquipmentSection } from "@/components/EquipmentSection";
 import { Fold } from "@/components/Fold";
+import { usePaged } from "@/components/Pager";
 import { ReadText } from "@/components/ReadText";
 import { FormDialog } from "@/components/settings/FormDialog";
 import { SourceMark } from "@/components/SourceMark";
@@ -209,6 +210,9 @@ function Choices({
   );
 }
 
+/** The columns of figures, lined up on the right. */
+const FIGURES = new Set(["Valeur", "Modules", "Inclinaison"]);
+
 const KINDS: Record<LineKind, { text: string; add: string; columns: string[] }> = {
   REQUIREMENT: { text: "Ce que le DCE impose", add: "Ajouter une exigence", columns: ["État", "Réponse de GPE"] },
   QUESTION: { text: "Question", add: "Ajouter une question", columns: ["État", "Réponse de l'acheteur"] },
@@ -342,6 +346,8 @@ function Lines({
   const statuses = STATUSES[kind];
   // The lines of a subject together, in the order the subjects first come.
   const groups = [...Map.groupBy(lines, subjectOf)];
+  // Paged once in that order: a long subject goes on at the next page under its title.
+  const paged = usePaged(groups.flatMap(([, group]) => group), "Pages des lignes");
   const none = <span className="muted">—</span>;
 
   const setStatus = async (line: TechnicalLine, status: string) => {
@@ -361,12 +367,14 @@ function Lines({
           <thead>
             <tr>
               {[text, ...columns].map((column) => (
-                <th key={column}>{column}</th>
+                <th key={column} className={FIGURES.has(column) ? "number" : undefined}>
+                  {column}
+                </th>
               ))}
               <th />
             </tr>
           </thead>
-          {groups.map(([subject, group]) => (
+          {[...Map.groupBy(paged.rows, subjectOf)].map(([subject, group]) => (
             <tbody key={group[0].id}>
               {subject && (
                 <tr>
@@ -408,13 +416,13 @@ function Lines({
                     </>
                   )}
                   {kind === "QUANTITY" && (
-                    <td>{line.value === null ? none : `${decimal.format(line.value)} ${line.unit ?? ""}`}</td>
+                    <td className="number">{line.value === null ? none : `${decimal.format(line.value)} ${line.unit ?? ""}`}</td>
                   )}
                   {kind === "PLANE" && (
                     <>
-                      <td>{line.moduleCount ?? none}</td>
+                      <td className="number">{line.moduleCount ?? none}</td>
                       <td>{line.orientation ?? none}</td>
-                      <td>{line.tilt === null ? none : `${decimal.format(line.tilt)}°`}</td>
+                      <td className="number">{line.tilt === null ? none : `${decimal.format(line.tilt)}°`}</td>
                     </>
                   )}
                   <td className="row-actions">
@@ -428,6 +436,7 @@ function Lines({
           ))}
         </table>
       )}
+      {paged.pager}
       <button type="button" className="tech-add" onClick={() => setOpen("new")}>
         {add}
       </button>
@@ -721,8 +730,8 @@ export function TechnicalSection({ tenderId }: { tenderId: number }) {
               const unit = item && unitOf(item);
               return (
                 <>
-                  <td>{item?.quantity ? decimal.format(item.quantity) : <span className="muted">À renseigner</span>}</td>
-                  <td>{unit && item.unitPower !== null ? `${decimal.format(item.unitPower)} ${unit}` : <span className="muted">—</span>}</td>
+                  <td className="number">{item?.quantity ? decimal.format(item.quantity) : <span className="muted">À renseigner</span>}</td>
+                  <td className="number">{unit && item.unitPower !== null ? `${decimal.format(item.unitPower)} ${unit}` : <span className="muted">—</span>}</td>
                   <td>{item?.note ?? <span className="muted">—</span>}</td>
                   <td className="row-actions">
                     <button type="button" className="secondary" disabled={!item} onClick={() => setDetailed(sheetId)}>

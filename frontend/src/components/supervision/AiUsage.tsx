@@ -135,7 +135,7 @@ function ByService({ overview }: { overview: AiUsageOverview }) {
                   <td>{serviceLabel(use.kind)}</td>
                   <td className="muted nowrap">{serviceStep(use.kind)}</td>
                   <td className="number">{use.calls}</td>
-                  <td className="number">{use.failed > 0 ? <span className="badge danger">{use.failed}</span> : 0}</td>
+                  <td className="number">{use.failed > 0 ? <span className="badge danger count">{use.failed}</span> : 0}</td>
                   <td className="number">{formatCost(use.cost)}</td>
                   <td className="number">{formatCost(use.averageCost)}</td>
                   <td className="share-cell">

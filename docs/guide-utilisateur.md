@@ -28,7 +28,7 @@ l'attestation de vigilance URSSAF 6 mois : « durée habituelle, à vérifier »
 fichier est gardée ; un fichier de remplacement met les dates à jour. Le chiffre à côté d'**Entreprise** dans le menu
 compte ce qui a expiré ou expire bientôt.
 
-**Paramètres › Rappels par mail** : chacun choisit d'être prévenu avant l'échéance (15, 30, 60 ou 90 jours avant, puis
+**Paramètres › Notifications** : chacun choisit d'être prévenu avant l'échéance (15, 30, 60 ou 90 jours avant, puis
 7 jours avant, puis à l'expiration) et l'adresse d'envoi. Pour les veilles, les jours d'envoi se cochent sur chaque veille.
 Dans les mots-clés d'une veille, les guillemets cherchent le mot exact : « "PV" » ne trouve pas « PVC ». Rien ne part quand il n'y a rien de nouveau. « Envoyer un mail d'essai » vérifie que tout marche.
 
@@ -105,7 +105,9 @@ Dans les mots-clés d'une veille, les guillemets cherchent le mot exact : « "PV
    pondération, informations importantes (visite et sa date, documents demandés, qualifications,
    certifications, conditions particulières), documents du DCE, plateforme de dépôt, suivi,
    analyse du DCE et historique des publications dans l'ordre chronologique (un rectificatif qui
-   change la date limite est signalé). Une information absente de l'avis n'est pas affichée ou est
+   change la date limite est signalé). Avant même le DCE, elle montre tout ce que dit l'avis publié : visite du site,
+   contenu de chaque lot, critères et pondération lot par lot, durée, conditions, pièces demandées et contacts.
+   Une information absente de l'avis n'est pas affichée ou est
    signalée comme non indiquée. « Retour aux résultats » ramène à la page d'où la fiche a été
    ouverte, avec sa recherche, ses filtres, son tri et sa page.
 8. **Dépôt du DCE** : télécharger le dossier sur la plateforme de l'acheteur, puis le déposer
@@ -149,6 +151,32 @@ et sans rien dépenser.
 - Elle ne lit pas le contenu des DCE et ne raisonne pas : elle retrouve.
 
 Elle se masque dans Paramètres › Préférences, pour ce navigateur seulement.
+
+## Suivre un travail de l'IA
+
+Un travail lancé continue sur le serveur quand on change de page. En bas à gauche de l'écran, une barre montre où il en
+est, puis « terminé » avec un lien vers le résultat. Rien ne s'affiche sur la page qui montre déjà ce travail.
+
+La lecture d'un DCE déposé s'y affiche aussi, puis l'analyse qui part toute seule.
+
+**Paramètres › Notifications** : l'ordinateur prévient aussi quand un travail se termine pendant qu'on est sur une autre
+fenêtre, tant que le logiciel reste ouvert dans le navigateur (autorisation demandée une fois ; hors de `localhost`, il
+faut une adresse en https).
+
+Si la connexion coupe, le travail continue et l'avancement revient avec elle. S'il s'est vraiment arrêté (l'IA ne répond
+plus, le serveur redémarre), la barre dit pourquoi et propose « Reprendre » :
+
+- mémoire : seules les parties qui manquent sont écrites, les autres sont gardées ;
+- guide de rédaction : les mémoires déjà lus ne sont pas relus ;
+- analyse du DCE, pré-chiffrage, relecture : la demande est renvoyée en entier, car l'IA y répond en une seule fois.
+
+Le même travail ne peut pas être lancé deux fois en même temps.
+
+## Quand quelque chose ne marche pas
+
+Une page qui plante laisse la place à un message clair, le menu reste utilisable, et les administrateurs sont prévenus :
+un chiffre sur « Paramètres », la liste dans Supervision › Pannes, et un mail si une boîte d'envoi est configurée. Les
+pannes du serveur y sont aussi. « Réglé » les retire ; elles reviennent si elles se reproduisent.
 
 ## Les paramètres
 
@@ -344,6 +372,11 @@ Les **paramètres de chiffrage** (TVA et coefficients par défaut, coûts horair
 « Chiffrage › Paramètres du chiffrage », bouton « Modifier » ; les **fournisseurs** (création, import d'un fichier de prix CSV ou XLSX) dans
 « Chiffrage › Tarifs fournisseurs ».
 
+**Notre travail.** À côté de l'onglet « Chiffrage », « Notre travail » montre le même marché pour vous : ce qu'il faut
+acheter et poser pour chaque ligne, le fournisseur, le coût, la vente et le gain, en euros et en pourcentage, par ligne,
+par chapitre et au total. Une ligne vendue à perte est en rouge. Il ne se modifie pas ici : les prix se changent dans
+« Chiffrage ». « Exporter notre travail » en donne l'Excel interne, à ne jamais envoyer à l'acheteur.
+
 ## Le mémoire technique
 
 « Mémoire technique › Mémoires » liste les mémoires et en crée un, rattaché à un appel d'offres (et
@@ -389,6 +422,18 @@ modifier : « Modifier », puis « Mettre à jour ». L'IA suit la nouvelle vers
 - **Mémoires**, un par domaine : consignes générales (suivies en priorité), ton, plan habituel et thèmes. Après l'import
   d'un nouveau mémoire dans la bibliothèque, « Lire les nouveaux mémoires » complète le guide : l'IA ne lit que ceux-là
   (payant) et part de votre version, en gardant vos corrections.
+
+**Écrire au large.** « Masquer le sommaire » enlève le panneau de gauche et le sommaire du document, à l'écran seulement :
+l'export Word garde le sien. « Plein écran » ne laisse que le mémoire ; Échap en sort. Le même bouton existe dans le
+chiffrage et au-dessus des onglets d'un appel d'offres.
+
+## Sur téléphone
+
+Le même logiciel, présenté pour consulter et décider : Accueil, AO, Suivis, Veilles et Menu en bas de l'écran, les tableaux
+en fiches, les filtres et les fenêtres qui montent du bas. Sur un appel d'offres, « Appeler » et « Écrire » joignent le
+contact de l'avis, et la liste « Étape » remplace les onglets. Un chiffrage et un mémoire se lisent ; ils se modifient sur
+un ordinateur. Le logiciel doit d'abord être hébergé en HTTPS pour être ouvert depuis un téléphone ; il s'ajoute alors à
+l'écran d'accueil.
 
 ## Ce qui est envoyé à l'IA
 

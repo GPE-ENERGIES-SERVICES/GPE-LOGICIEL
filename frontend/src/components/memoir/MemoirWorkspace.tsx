@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { useFullScreen } from "@/components/FullScreen";
 import { MEMOIR_STATUS_LABELS } from "@/lib/memoir";
 import { useLoader } from "@/lib/useLoader";
-import { deleteMemoir, getWorkspace, updateMemoir } from "@/services/memoirApi";
+import { deleteMemoir, getWorkspace, resumeJob, updateMemoir } from "@/services/memoirApi";
 import type { MemoirSection, MemoirStatus, MemoirWorkspace } from "@/types/memoir";
 
 import { DocumentEditor } from "./DocumentEditor";
@@ -25,6 +26,7 @@ export function MemoirWorkspaceView({ id }: { id: number }) {
   const [saved, setSaved] = useState<MemoirWorkspace | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState(true);
+  const fullScreen = useFullScreen();
   const workspace = saved ?? loaded.data;
   const running = workspace?.job?.status === "RUNNING";
 
@@ -69,7 +71,7 @@ export function MemoirWorkspaceView({ id }: { id: number }) {
   };
 
   return (
-    <div className="memoir-workspace">
+    <div className={`memoir-workspace${fullScreen.className}`}>
       <header className="memoir-header">
         <div>
           <Link href="/memoirs">← Mémoires techniques</Link>
@@ -92,9 +94,16 @@ export function MemoirWorkspaceView({ id }: { id: number }) {
               ))}
             </select>
           </label>
-          <button type="button" className="secondary" onClick={() => setPanel(!panel)} aria-expanded={panel}>
-            {panel ? "Masquer la préparation" : "Afficher la préparation"}
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => setPanel(!panel)}
+            aria-expanded={panel}
+            title="Le sommaire et les exigences du DCE, à l'écran seulement : l'export Word garde son sommaire"
+          >
+            {panel ? "Masquer le sommaire" : "Afficher le sommaire"}
           </button>
+          {fullScreen.button}
           <a className="button" href={`/api/memoirs/${memoir.id}/export`}>
             Exporter en Word
           </a>
@@ -125,8 +134,27 @@ export function MemoirWorkspaceView({ id }: { id: number }) {
         </p>
       )}
       {workspace.job?.status === "FAILED" && workspace.job.message && (
-        <p className="banner warning">Le dernier travail de l&apos;IA s&apos;est arrêté : {workspace.job.message}</p>
+        <p className="banner warning">
+          Le dernier travail de l&apos;IA s&apos;est arrêté : {workspace.job.message}{" "}
+          <button
+            type="button"
+            className="link-button"
+            disabled={!workspace.ai.available}
+            title={workspace.ai.available ? undefined : workspace.ai.message}
+            onClick={async () => {
+              setError(null);
+              try {
+                setSaved(await resumeJob(memoir.id));
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Reprise impossible.");
+              }
+            }}
+          >
+            Reprendre où il en était
+          </button>
+        </p>
       )}
+      <p className="hint phone-only">Sur téléphone, le mémoire se lit. Pour l&apos;écrire, ouvrez-le sur un ordinateur.</p>
       <div className={panel ? "memoir-columns" : "memoir-columns no-panel"}>
         {panel && (
           <OutlinePanel
