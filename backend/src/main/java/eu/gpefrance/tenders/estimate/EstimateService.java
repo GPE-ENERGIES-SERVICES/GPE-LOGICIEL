@@ -191,6 +191,12 @@ public class EstimateService {
 				user, clock.instant()));
 	}
 
+	/** The prices were checked against the technical choices as they are now. */
+	@Transactional
+	public EstimateResponse technicalSeen(Long id, String user) {
+		return change(id, user, estimate -> estimate.technicalSeen(clock.instant()));
+	}
+
 	/** The families whose coefficient a margin revision changes. */
 	public enum MarginTarget {
 

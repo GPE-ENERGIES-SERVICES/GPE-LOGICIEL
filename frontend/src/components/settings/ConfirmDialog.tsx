@@ -10,6 +10,7 @@ export function ConfirmDialog({
   title,
   action,
   danger = false,
+  first,
   onConfirm,
   onClose,
   children,
@@ -18,6 +19,8 @@ export function ConfirmDialog({
   /** What the button does, in its own words. */
   action: string;
   danger?: boolean;
+  /** The better thing to do, shown as the main button; the action then steps back. */
+  first?: ReactNode;
   onConfirm: () => Promise<void>;
   onClose: () => void;
   children: ReactNode;
@@ -47,13 +50,14 @@ export function ConfirmDialog({
         </button>
         <button
           type="button"
-          className={danger ? "secondary danger" : "primary"}
+          className={danger ? "secondary danger" : first ? "secondary" : "primary"}
           disabled={working}
           aria-busy={working}
           onClick={confirm}
         >
           {action}
         </button>
+        {first}
       </footer>
     </SettingsDialog>
   );

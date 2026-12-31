@@ -23,7 +23,7 @@ public record EstimateResponse(Long id, Long tenderId, String lotNumber, int ver
 		long itemsToCheck,
 		String createdBy, Instant createdAt, String updatedBy, Instant updatedAt, String validatedBy,
 		Instant validatedAt, Breakdown breakdown, List<Item> items, BigDecimal baseHt, BigDecimal siteCostsHt,
-		List<Extra> siteCosts, List<Extra> fixedCharges) {
+		List<Extra> siteCosts, List<Extra> fixedCharges, Instant technicalSeenAt) {
 
 	/**
 	 * A site cost or a fixed charge typed by the estimator.
@@ -46,7 +46,8 @@ public record EstimateResponse(Long id, Long tenderId, String lotNumber, int ver
 		return new EstimateResponse(id, tenderId, lotNumber, version, status, label, vatRate, Map.of(), null, totalHt,
 				totalVat, totalTtc, optionsHt, null, incompleteItems, itemsToCheck, createdBy, createdAt, updatedBy, updatedAt,
 				validatedBy, validatedAt, new Breakdown(none, none, none, none, none, baseHt),
-				items.stream().map(Item::withoutCosts).toList(), baseHt, none, List.of(), List.of());
+				items.stream().map(Item::withoutCosts).toList(), baseHt, none, List.of(), List.of(),
+				technicalSeenAt);
 	}
 
 	/** How sure the price of an item is: GREEN from a rate or a supplier, ORANGE estimated, old or to check, RED none. */
@@ -181,7 +182,8 @@ public record EstimateResponse(Long id, Long tenderId, String lotNumber, int ver
 				estimate.getCreatedBy(), estimate.getCreatedAt(), estimate.getUpdatedBy(), estimate.getUpdatedAt(),
 				estimate.getValidatedBy(), estimate.getValidatedAt(), Breakdown.of(estimate),
 				estimate.getItems().stream().map(Item::from).toList(), estimate.getBaseHt(), estimate.getSiteCostsHt(),
-				Extra.of(estimate, ExtraCost.Kind.SITE), Extra.of(estimate, ExtraCost.Kind.FIXED));
+				Extra.of(estimate, ExtraCost.Kind.SITE), Extra.of(estimate, ExtraCost.Kind.FIXED),
+				estimate.getTechnicalSeenAt());
 	}
 
 }

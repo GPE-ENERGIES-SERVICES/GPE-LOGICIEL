@@ -163,6 +163,12 @@ public class EstimateController {
 		return service.validate(id, user.displayName());
 	}
 
+	/** The prices were checked against the technical choices, changed since. */
+	@PostMapping("/api/estimates/{id}/technical-check")
+	public EstimateResponse technicalSeen(@PathVariable Long id, @AuthenticationPrincipal AppUserPrincipal user) {
+		return service.technicalSeen(id, user.displayName());
+	}
+
 	/** A new draft copied from this version. */
 	@PostMapping("/api/estimates/{id}/versions")
 	@ResponseStatus(HttpStatus.CREATED)

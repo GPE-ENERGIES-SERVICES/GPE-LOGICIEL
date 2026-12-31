@@ -70,6 +70,11 @@ export function validateEstimate(id: number): Promise<Estimate> {
   return api(`/api/estimates/${id}/validation`, { method: "POST" });
 }
 
+/** The prices were checked against the technical choices, changed since. */
+export function technicalCheck(id: number): Promise<Estimate> {
+  return api(`/api/estimates/${id}/technical-check`, { method: "POST" });
+}
+
 export function newEstimateVersion(id: number): Promise<Estimate> {
   return api(`/api/estimates/${id}/versions`, { method: "POST" });
 }

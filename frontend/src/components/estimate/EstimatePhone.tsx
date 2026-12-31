@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { TechnicalChanged } from "@/components/TechnicalGuard";
 import { ESTIMATE_STATUS_LABELS, formatMoney } from "@/lib/estimate";
 import { workTotals } from "@/lib/estimateWork";
 import type { Estimate } from "@/types/estimate";
@@ -24,6 +25,7 @@ export function EstimatePhone({ estimate }: { estimate: Estimate }) {
           {ESTIMATE_STATUS_LABELS[estimate.status]}
         </span>
       </div>
+      <TechnicalChanged estimate={estimate} />
       <div className="stats">
         <p className="card stat">
           <span className="stat-head">

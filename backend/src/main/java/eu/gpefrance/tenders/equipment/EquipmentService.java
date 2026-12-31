@@ -179,15 +179,26 @@ public class EquipmentService {
 		}
 		List<Long> ids = sheetIds.stream().distinct().toList();
 		ids.forEach(this::find);
-		jdbc.update("DELETE FROM tender_equipment WHERE tender_id = ? AND NOT (sheet_id = ANY (?))", tenderId,
+		int changed = jdbc.update("DELETE FROM tender_equipment WHERE tender_id = ? AND NOT (sheet_id = ANY (?))", tenderId,
 				ids.toArray(Long[]::new));
 		Timestamp now = Timestamp.from(clock.instant());
 		for (Long sheetId : ids) {
-			jdbc.update("""
+			changed += jdbc.update("""
 					INSERT INTO tender_equipment (tender_id, sheet_id, chosen_by, chosen_at) VALUES (?, ?, ?, ?)
 					ON CONFLICT (tender_id, sheet_id) DO NOTHING""", tenderId, sheetId, user, now);
 		}
+		if (changed > 0) {
+			choicesChanged(tenderId, user);
+		}
 		return ofTender(tenderId);
+	}
+
+	/** The equipment is one of the technical choices: another one, and their validation is to give again. */
+	private void choicesChanged(Long tenderId, String user) {
+		jdbc.update("""
+				INSERT INTO technical_choice (tender_id, updated_by, updated_at) VALUES (?, ?, ?)
+				ON CONFLICT (tender_id) DO UPDATE SET updated_by = excluded.updated_by, updated_at = excluded.updated_at,
+				    validated_by = NULL, validated_at = NULL""", tenderId, user, Timestamp.from(clock.instant()));
 	}
 
 	/**

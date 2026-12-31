@@ -4,7 +4,7 @@
 export function CodeField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return (
     <label>
-      Code à 6 chiffres
+      <span className="field-name">Code à 6 chiffres</span>
       <input
         className="code-input"
         inputMode="numeric"
@@ -12,6 +12,7 @@ export function CodeField({ value, onChange }: { value: string; onChange: (value
         value={value}
         // Pasted from the mail, it may carry spaces.
         onChange={(event) => onChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
+        placeholder=" "
         autoFocus
         required
       />

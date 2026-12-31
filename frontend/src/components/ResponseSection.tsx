@@ -7,6 +7,9 @@ import { ActionError } from "@/components/ActionError";
 import { useAiRun } from "@/components/AiProgress";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
+import { download } from "@/lib/download";
+import { ConfirmDialog } from "@/components/settings/ConfirmDialog";
+import { getTechnicalChoices } from "@/services/technicalApi";
 import { DEMO_DATA } from "@/services/http";
 import {
   addPiece,
@@ -406,6 +409,8 @@ export function ResponseSection({ tenderId }: { tenderId: number }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [single, setSingle] = useState(false);
+  // What is not ready, shown before the download.
+  const [recap, setRecap] = useState<string[] | null>(null);
   const data = saved ?? loaded.data;
 
   const run = async (action: () => Promise<ResponseView>) => {
@@ -443,7 +448,31 @@ export function ResponseSection({ tenderId }: { tenderId: number }) {
 
   const needed = data.pieces.filter((piece) => piece.state !== "NOT_NEEDED");
   const ready = needed.filter((piece) => piece.state === "READY").length;
-  const problems = needed.filter((piece) => piece.state !== "READY");
+  const archive = `/api/tenders/${tenderId}/response/archive${single ? "?single=true" : ""}`;
+
+  const exportArchive = async () => {
+    // Read again: a step may have been finished in another tab. Unreadable, what is shown here counts.
+    const [latest, technical] = await Promise.all([
+      getResponse(tenderId).catch(() => data),
+      getTechnicalChoices(tenderId).catch(() => null),
+    ]);
+    const labels = (states: PieceState[]) =>
+      latest.pieces.filter((piece) => states.includes(piece.state)).map((piece) => piece.label).join(", ");
+    const lines = [
+      ["Pièces manquantes", labels(["MISSING"])],
+      ["Pièces expirées", labels(["EXPIRED"])],
+      ["Pièces à vérifier", labels(["TO_CHECK"])],
+      ["Choix techniques", technical && !technical.validatedAt ? "pas encore validés." : ""],
+      ...latest.steps.filter((step) => !step.ready).map((step) => [step.title, step.detail]),
+    ]
+      .filter(([, detail]) => detail)
+      .map(([title, detail]) => `${title} : ${detail}`);
+    if (lines.length > 0) {
+      setRecap(lines);
+    } else {
+      download(archive);
+    }
+  };
 
   return (
     <div aria-busy={busy}>
@@ -539,22 +568,23 @@ export function ResponseSection({ tenderId }: { tenderId: number }) {
             Une seule enveloppe (quand le règlement de la consultation ne sépare
             pas candidature et offre)
           </label>{" "}
-          <a
-            className="button"
-            href={`/api/tenders/${tenderId}/response/archive${single ? "?single=true" : ""}`}
-            onClick={(event) => {
-              if (
-                problems.length > 0 &&
-                !window.confirm(
-                  `${problems.length} pièce(s) ne sont pas prêtes : ${problems.map((piece) => piece.label).join(", ")}. Exporter quand même ?`,
-                )
-              ) {
-                event.preventDefault();
-              }
-            }}
-          >
+          <button type="button" onClick={exportArchive}>
             Télécharger le dossier (ZIP)
-          </a>
+          </button>
+          {recap && (
+            <ConfirmDialog
+              title="Le dossier n'est pas complet"
+              action="Télécharger quand même"
+              onClose={() => setRecap(null)}
+              onConfirm={async () => download(archive)}
+            >
+              <ul className="plain-list">
+                {recap.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </ConfirmDialog>
+          )}
         </>
       )}
     </div>

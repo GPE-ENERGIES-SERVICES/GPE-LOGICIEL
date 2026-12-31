@@ -219,7 +219,7 @@ nouvelles et ne change jamais ce que vous avez modifié.
 
 Une pièce est **prête** quand un fichier est joint et que vous avez coché « Vérifiée » ; changer le fichier
 ou le document enlève la coche. Un document expiré est signalé. Le ZIP contient les fichiers joints, rangés
-en Candidature et Offre, avec un avertissement si des pièces ne sont pas prêtes. L'export du chiffrage, qui
+en Candidature et Offre ; avant le téléchargement, une fenêtre récapitule ce qui manque ou n'est pas validé. L'export du chiffrage, qui
 contient vos coûts, n'en fait jamais partie : reportez vos prix sur le bordereau de l'acheteur et déposez-le.
 Les formulaires du DCE (DC1, DC2, acte d'engagement, déclarations, attestation de visite, cadre de réponse, fiche
 de liaison…) se remplissent dans l'onglet **Administratif** de l'appel d'offres, si le DCE les donne en Word ; le
@@ -377,7 +377,8 @@ Les **paramètres de chiffrage** (TVA et coefficients par défaut, coûts horair
 **Afficher les gains** ajoute au tableau le coût total, le gain et la marge de chaque ligne et de chaque chapitre ;
 le même bouton les masque. Une ligne vendue à perte est en rouge.
 
-**Deux exports.** « Exporter DPGF » donne le fichier du maître d'œuvre rempli, à rendre.
+**Deux exports.** « Exporter DPGF » donne le fichier du maître d'œuvre rempli, à rendre ; si le chiffrage
+n'est pas validé ou s'il reste des lignes sans prix, une fenêtre le dit avant l'export.
 « Exporter les coûts » donne l'Excel de vos achats, heures, coefficients et marges : à ne jamais envoyer.
 
 ## Le mémoire technique
@@ -464,6 +465,10 @@ Pour vérifier ce que dit l'IA, cliquez sur le ✓ puis sur le document : il s'o
 passage surligné en jaune. Sur une page scannée sans texte, il s'ouvre à la bonne page sans surlignage.
 
 ## Nos choix techniques
+
+Lancer Thomas ou la rédaction du mémoire avant de les valider ouvre un avertissement : on peut continuer quand
+même. S'ils changent après le chiffrage (un autre onduleur, une autre quantité…), leur validation est à refaire et le
+chiffrage l'affiche, jusqu'à « C'est vérifié ».
 
 Dans « CCTP et choix techniques », six parties, une seule ouverte à la fois ; à droite du titre, ce qui reste à
 faire : installation et quantités, matériel retenu, prestations du DPGF, exigences du DCE, chantier, questions à

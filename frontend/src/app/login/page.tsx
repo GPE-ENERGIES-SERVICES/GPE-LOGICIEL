@@ -5,7 +5,7 @@ import { Suspense, useState, type FormEvent } from "react";
 
 import { CodeField } from "@/components/settings/CodeField";
 import { PasswordField } from "@/components/settings/PasswordField";
-import { BRAND } from "@/lib/brand";
+import { PRODUCT_NAME } from "@/lib/brand";
 import { readStartPage } from "@/lib/startPage";
 import { confirmLogin, forgotPassword, login } from "@/services/authApi";
 
@@ -80,12 +80,13 @@ function LoginForm() {
   );
   const emailField = (
     <label>
-      Adresse e-mail
+      <span className="field-name">Adresse e-mail</span>
       <input
         type="email"
         autoComplete="username"
         required
         maxLength={255}
+        placeholder=" "
         value={email}
         onChange={(event) => setEmail(event.target.value)}
       />
@@ -120,8 +121,7 @@ function LoginForm() {
       {step === "password" && (
         <>
           <div className="login-brand">
-            <h1>Connexion</h1>
-            <p className="muted">Avec votre compte {BRAND.name}.</p>
+            <h1>Se connecter à {PRODUCT_NAME}</h1>
           </div>
           {emailField}
           <PasswordField label="Mot de passe" value={password} onChange={setPassword} current />

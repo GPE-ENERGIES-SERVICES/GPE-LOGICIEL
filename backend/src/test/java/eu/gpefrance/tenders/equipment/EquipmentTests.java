@@ -228,6 +228,19 @@ class EquipmentTests {
 			.with(TestUsers.user())
 			.with(csrf())).bodyJson()
 			.isLenientlyEqualTo("{\"validatedBy\": null, \"questions\": []}");
+		// The same equipment chosen again changes nothing; one less does.
+		mvc.post().uri("/api/tenders/{id}/technical-choices/validation", tenderId).with(TestUsers.user()).with(csrf()).exchange();
+		for (String sheets : java.util.List.of("1, 2, 3", "1, 2")) {
+			mvc.put()
+				.uri("/api/tenders/{id}/equipment", tenderId)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"sheetIds\": [" + sheets + "]}")
+				.with(TestUsers.user())
+				.with(csrf())
+				.exchange();
+			assertThat(jdbc.queryForObject("SELECT validated_at IS NULL FROM technical_choice WHERE tender_id = ?", Boolean.class,
+					tenderId)).isEqualTo(sheets.equals("1, 2"));
+		}
 
 		assertThat(put("{\"valorisation\": \"VENTE\"}")).hasStatus(HttpStatus.BAD_REQUEST);
 		assertThat(line("ROBOT", "{\"text\": \"x\"}")).hasStatus(HttpStatus.BAD_REQUEST);

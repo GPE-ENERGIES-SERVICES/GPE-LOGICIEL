@@ -139,6 +139,8 @@ export type Estimate = {
   updatedAt: string;
   validatedBy: string | null;
   validatedAt: string | null;
+  /** The technical choices changed after this may no longer be those priced. */
+  technicalSeenAt: string;
   breakdown: Breakdown;
   items: EstimateItem[];
   /** Total of the items before the site costs. */

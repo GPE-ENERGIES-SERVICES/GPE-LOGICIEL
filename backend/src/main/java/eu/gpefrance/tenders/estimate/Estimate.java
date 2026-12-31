@@ -107,6 +107,10 @@ public class Estimate {
 	@Column(name = "updated_at", nullable = false)
 	private Instant updatedAt;
 
+	/** The technical choices changed after this moment may no longer be those priced. */
+	@Column(name = "technical_seen_at", nullable = false)
+	private Instant technicalSeenAt;
+
 	@Column(name = "validated_by")
 	private String validatedBy;
 
@@ -150,6 +154,19 @@ public class Estimate {
 	void touched(String user, Instant now) {
 		this.updatedBy = user;
 		this.updatedAt = now;
+		if (totalHt.signum() == 0) {
+			// Nothing priced yet: the first price starts from the choices as they are now.
+			technicalSeenAt = now;
+		}
+	}
+
+	/** A user checked the prices against the technical choices as they are now. */
+	void technicalSeen(Instant now) {
+		technicalSeenAt = now;
+	}
+
+	Instant getTechnicalSeenAt() {
+		return technicalSeenAt;
 	}
 
 	boolean isDraft() {
@@ -177,6 +194,7 @@ public class Estimate {
 		Estimate copy = new Estimate(tenderId, lotNumber, newVersion, label, vatRate, coefficients, user, now);
 		items.forEach(item -> copy.add(item.copy()));
 		copy.extraCosts.addAll(extraCosts);
+		copy.technicalSeenAt = technicalSeenAt;
 		copy.recalculate();
 		return copy;
 	}

@@ -169,6 +169,30 @@ class EstimateWorkflowTests {
 			.isLenientlyEqualTo("[{\"kind\": \"VALIDATED\"}, {\"kind\": \"NEW_VERSION\", \"detail\": \"Copie de la version 1\"}]");
 	}
 
+	@Test
+	void remembersTheTechnicalChoicesItWasPricedOnUntilAUserChecksThem() {
+		send("/api/tenders/" + tenderId + "/estimates", "{}");
+		send("/api/estimates/1/items", """
+				{"designation": "Prise", "unit": "u", "quantity": 10, "priceMode": "FIXED", "fixedUnitPrice": 20}""");
+		// The clock of the tests stands still: priced a month before.
+		var priced = java.time.Instant.parse("2026-10-01T08:00:00Z");
+		jdbc.update("UPDATE estimate SET technical_seen_at = ?", java.sql.Timestamp.from(priced));
+		// Priced: another change of the estimate says nothing of the technical choices.
+		put("/api/estimates/1", "{\"label\": \"Base\", \"coefficients\": {}}", TestUsers.user()).exchange();
+		assertThat(seenAt(1)).isEqualTo(priced);
+		post("/api/estimates/1/validation", "", TestUsers.user()).exchange();
+		post("/api/estimates/1/versions", "", TestUsers.user()).exchange();
+		assertThat(seenAt(2)).isEqualTo(priced);
+
+		assertThat(post("/api/estimates/2/technical-check", "", TestUsers.user())).hasStatusOk();
+		assertThat(seenAt(2)).isAfter(priced);
+	}
+
+	private java.time.Instant seenAt(long estimate) {
+		return jdbc.queryForObject("SELECT technical_seen_at FROM estimate WHERE id = ?", java.sql.Timestamp.class, estimate)
+			.toInstant();
+	}
+
 	@Autowired
 	private org.springframework.context.ApplicationEventPublisher events;
 

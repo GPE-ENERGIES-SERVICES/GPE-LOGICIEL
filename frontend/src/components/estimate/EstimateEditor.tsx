@@ -20,6 +20,8 @@ import {
   percentInput,
   textOrNull,
 } from "@/lib/estimate";
+import { TechnicalChanged, useTechnicalGuard } from "@/components/TechnicalGuard";
+import { ConfirmDialog } from "@/components/settings/ConfirmDialog";
 import { SettingsDialog } from "@/components/settings/SettingsDialog";
 import { useFullScreen } from "@/components/FullScreen";
 import { usePhone } from "@/lib/usePhone";
@@ -27,6 +29,7 @@ import { EstimatePhone } from "./EstimatePhone";
 import { LEVEL_LABELS, PriceLevelsDialog } from "./PriceLevels";
 import { usePaged } from "@/components/Pager";
 import { useAiRun } from "@/components/AiProgress";
+import { download } from "@/lib/download";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
 import { getDossiers } from "@/services/documentApi";
@@ -120,6 +123,7 @@ export function EstimateEditor({ id }: { id: number }) {
     (!loaded.data || saved.updatedAt >= loaded.data.updatedAt)
       ? saved
       : loaded.data;
+  const technical = useTechnicalGuard(estimate?.tenderId ?? null, "le chiffrage", "Chiffrer quand même");
   const levels = useLoader(
     () => (seesCosts && estimate ? getPriceLevels(id) : Promise.resolve([])),
     `${id}#${estimate?.updatedAt}#levels`,
@@ -273,13 +277,13 @@ export function EstimateEditor({ id }: { id: number }) {
             disabled={busy}
             title="Thomas, le chiffreur : pour chaque ligne sans prix, ce qu'elle coûte d'habitude dans vos devis, ramené à la taille du chantier ; sinon le même ouvrage de la bibliothèque ; l'IA seulement pour le reste. Chaque proposition est à accepter, et l'IA ne donne jamais de prix."
             onClick={() =>
-              run(async () => {
+              technical.guard(() => run(async () => {
                 await libraryAi.track(() => suggestLibraryPrices(estimate.id));
                 if (aiAvailable) {
                   await draftAi.follow(() => draftEstimateWithAi(estimate.id));
                 }
                 show("prices");
-              })
+              }))
             }
           >
             <Icon name="sparkle" size={15} />
@@ -395,6 +399,8 @@ export function EstimateEditor({ id }: { id: number }) {
             <Link href="/estimate-settings">Paramètres du chiffrage</Link>.
           </p>
         )}
+      <TechnicalChanged estimate={estimate} onChecked={changed} />
+      {technical.dialog}
       <div className="sheet-ai">
         {libraryAi.view}
         {draftAi.view}
@@ -947,12 +953,20 @@ function FilledSchedule({
   many: boolean;
 }) {
   const [checking, setChecking] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [result, setResult] = useState<{
     problems: string[];
     total: number | null;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const href = `/api/estimates/${estimate.id}/schedules/${document.id}`;
+  // What is still to do before this file is the one to send.
+  const left = [
+    estimate.status === "DRAFT" && "Le chiffrage n'est pas validé.",
+    estimate.status === "SUPERSEDED" && "Une version plus récente de ce chiffrage a été validée.",
+    estimate.incompleteItems > 0 && `Lignes sans prix ou sans quantité : ${estimate.incompleteItems}.`,
+    estimate.itemsToCheck > 0 && `Lignes importées à vérifier : ${estimate.itemsToCheck}.`,
+  ].filter((line) => line !== false);
 
   const check = async () => {
     setChecking(true);
@@ -972,6 +986,12 @@ function FilledSchedule({
         className="button"
         href={href}
         download
+        onClick={(event) => {
+          if (left.length > 0) {
+            event.preventDefault();
+            setAsking(true);
+          }
+        }}
         title={`« ${document.fileName} » rempli avec les quantités et les prix de ce chiffrage : le fichier à rendre à l'acheteur`}
       >
         {many ? `Exporter DPGF : ${document.fileName}` : "Exporter DPGF"}
@@ -984,6 +1004,20 @@ function FilledSchedule({
       >
         {checking ? "Contrôle…" : "Contrôler le DPGF"}
       </button>
+      {asking && (
+        <ConfirmDialog
+          title="Ce DPGF n'est pas prêt à envoyer"
+          action="Exporter quand même"
+          onClose={() => setAsking(false)}
+          onConfirm={async () => download(href)}
+        >
+          <ul className="plain-list">
+            {left.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </ConfirmDialog>
+      )}
       {/* In a window: among the buttons, it pushed them away. */}
       {(error || result) && (
         <SettingsDialog

@@ -8491,6 +8491,10 @@ button[data-working]:has(> svg:only-child) > svg {
   gap: 0.5rem;
 }
 
+.password-field .icon-button {
+  align-self: center;
+}
+
 .password-field input {
   flex: 1;
   min-width: 0;
@@ -8959,10 +8963,88 @@ body:has(.full-screen) {
   padding-left: 1.1rem;
 }
 
-/* Before signing in: secondary choices as plain links, and the code spaced to be read back. */
-.login-card .link-button {
-  align-self: flex-start;
+/* Before signing in: large rounded fields, their name inside, which moves up once something is typed. */
+.login-main .login-card {
+  gap: 1rem;
+  width: min(30rem, 100%);
 }
+
+.login-card h1 {
+  font-size: 1.3rem;
+}
+
+.login-card label {
+  position: relative;
+  display: block;
+}
+
+.login-card .field-name {
+  position: absolute;
+  top: 0.6rem;
+  left: 1.25rem;
+  z-index: 1;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  pointer-events: none;
+  transition: top var(--transition), font-size var(--transition);
+}
+
+.login-card label:has(input:placeholder-shown:not(:focus, :autofill)) .field-name {
+  top: 1.15rem;
+  font-size: 1rem;
+}
+
+.login-card input {
+  width: 100%;
+  height: 3.75rem;
+  padding: 1.5rem 1.25rem 0.4rem;
+  border-radius: 1.1rem;
+  font-size: 1rem;
+}
+
+.login-card .password-field input {
+  padding-right: 3.75rem;
+}
+
+.login-card .password-field .icon-button {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--foreground);
+}
+
+.login-card button[type="submit"],
+.login-card .button.primary {
+  min-height: 2.9rem;
+  margin-top: 0.5rem;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Paler while a field is empty; still a real button, as the browser may fill the fields without saying so. */
+.login-card:has(input:placeholder-shown:not(:autofill)) button[type="submit"] {
+  opacity: 0.55;
+}
+
+.login-card .link-button,
+.login-card > a:not(.button) {
+  align-self: center;
+  margin-top: 0.4rem;
+  color: var(--foreground);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.login-card .link-button:hover,
+.login-card > a:not(.button):hover {
+  text-decoration: underline;
+}
+
+/* The code, spaced to be read back. */
 
 .code-input {
   font-size: 1.25rem;

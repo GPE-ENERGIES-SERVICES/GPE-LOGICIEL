@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/Icon";
 import { AiProgress, useAiRun } from "@/components/AiProgress";
+import { useTechnicalGuard } from "@/components/TechnicalGuard";
 import { useFinishing } from "@/lib/useFinishing";
 import { formatDateTime } from "@/lib/format";
 import { useLoader } from "@/lib/useLoader";
@@ -56,6 +57,7 @@ export function DocumentEditor({
   onError,
 }: Props) {
   const { memoir, sections, job, ai } = workspace;
+  const technical = useTechnicalGuard(memoir.tenderId, "le mémoire", "Rédiger quand même");
   // The logo of the company as entered in Entreprise; the one of the template memoir until there is one.
   const profile = useLoader(() => getProfile(), "company-profile");
   const logo = profile.data?.logo
@@ -295,6 +297,7 @@ export function DocumentEditor({
         />
       </div>
 
+      {technical.dialog}
       <div className="memoir-writing">
         {writing ? (
           <>
@@ -336,7 +339,7 @@ export function DocumentEditor({
                       ? "Validez d'abord le sommaire"
                       : undefined
                 }
-                onClick={() => run(() => startWriting(memoir.id))}
+                onClick={() => technical.guard(() => run(() => startWriting(memoir.id)))}
               >
                 <Icon name="sparkle" size={15} />
                 Rédiger les {empty} section(s) vide(s) avec l&apos;IA
@@ -473,6 +476,7 @@ function SectionEditor({
   const [requirementId, setRequirementId] = useState<string>("");
   const [revisions, setRevisions] = useState<MemoirRevision[] | null>(null);
   // Writing a section and changing its text are two kinds of calls, each with its usual duration.
+  const technical = useTechnicalGuard(workspace.memoir.tenderId, "le mémoire", "Rédiger quand même");
   const writeAi = useAiRun("MEMOIR_SECTION", "L'IA rédige la section…");
   const editAi = useAiRun("MEMOIR_EDIT", "L'IA retravaille le texte…");
   const [lastAi, setLastAi] = useState<"write" | "edit">("edit");
@@ -630,6 +634,7 @@ function SectionEditor({
         }}
       />
 
+      {technical.dialog}
       <div className="memoir-section-tools">
         <span className={`memoir-save ${state}`}>
           {state === "saving"
@@ -657,17 +662,25 @@ function SectionEditor({
               return;
             }
             const followed = action === "WRITE" ? writeAi : editAi;
-            setLastAi(action === "WRITE" ? "write" : "edit");
-            act(() =>
-              followed.track(() =>
-                askAi(section.id, {
-                  action,
-                  instruction: null,
-                  requirementId:
-                    action === "ADAPT" ? Number(requirementId) : null,
-                }),
-              ),
-            );
+            const ask = () => {
+              setLastAi(action === "WRITE" ? "write" : "edit");
+              act(() =>
+                followed.track(() =>
+                  askAi(section.id, {
+                    action,
+                    instruction: null,
+                    requirementId:
+                      action === "ADAPT" ? Number(requirementId) : null,
+                  }),
+                ),
+              );
+            };
+            // Only the writing starts from the technical choices.
+            if (action === "WRITE") {
+              technical.guard(ask);
+            } else {
+              ask();
+            }
           }}
         >
           <option value="">
